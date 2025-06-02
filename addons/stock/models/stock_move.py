@@ -1420,7 +1420,7 @@ Please change the quantity done or the rounding precision in your settings.""",
             ('printed', '=', False),
             ('state', 'in', ['draft', 'confirmed', 'waiting', 'partially_available', 'assigned'])]
         if self.partner_id:
-            picking_partner_id = self.env.context.get('move_picking_partner_id', self.partner_id).id
+            picking_partner_id = self.env.context.get('default_move_picking_partner_id', self.partner_id).id
             domain += [('partner_id', '=', picking_partner_id)]
         return domain
 
@@ -1555,7 +1555,7 @@ Please change the quantity done or the rounding precision in your settings.""",
             'origin': origin,
             'company_id': self.mapped('company_id').id,
             'user_id': False,
-            'partner_id': self.env.context.get('move_picking_partner_id', partner).id,
+            'partner_id': self.env.context.get('default_move_picking_partner_id', partner).id,
             'picking_type_id': self.mapped('picking_type_id').id,
             'location_id': self.mapped('location_id').id,
         }
