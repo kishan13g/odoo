@@ -39,10 +39,10 @@ class TestHttpEchoReplyHttpNoDB(TestHttpBase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.text, '{}')
 
+    @mute_logger('odoo.http')
     def test_echohttp5_post_csrf(self):
         res = self.nodb_url_open('/test_http/echo-http-csrf?race=Asgard', data={'commander': 'Thor'})
-        self.assertEqual(res.status_code, 303)
-        self.assertURLEqual(res.headers.get('Location'), '/web/database/selector')
+        self.assertEqual(res.status_code, 400)
 
     def test_echohttp6_json_over_http(self):
         payload = json.dumps({'commander': 'Thor'})
@@ -51,6 +51,11 @@ class TestHttpEchoReplyHttpNoDB(TestHttpBase):
         self.assertEqual(res.text, payload)
         mimetype = res.headers['Content-Type'].partition(';')[0]
         self.assertEqual(mimetype, 'application/json')
+
+    def test_public_nodb(self):
+        res = self.nodb_url_open('/test_http/42/setname', data={'name': 'bob'})
+        self.assertEqual(res.status_code, 303)
+        self.assertURLEqual(res.headers.get('Location'), '/web/database/selector')
 
 
 @tagged('post_install', '-at_install')
