@@ -55,5 +55,14 @@
             />
         </BuilderRow>
     </xpath>
+    <xpath expr="//BuilderRow[@label.translate=&quot;Section Title&quot;]/BuilderButtonGroup" position="replace">
+        <BuilderButtonGroup applyTo="'.s_dynamic_snippet_title'" action="'sectionTitlePosition'">
+            <t t-set="left">Left</t>
+            <t t-set="right">Right</t>
+            <BuilderButton label.translate="Top" actionParam="'top'" classAction="dynamicOptionParams.getSnippetTitleClasses('top')" />
+            <BuilderButton label="this.env.langDir.content === 'ltr' ? left : right" actionParam="'left'" classAction="dynamicOptionParams.getSnippetTitleClasses('left')" />
+            <BuilderButton label.translate="None" title.translate="No title" actionParam="'none'" classAction="dynamicOptionParams.getSnippetTitleClasses('none')" />
+        </BuilderButtonGroup>
+    </xpath>
 </t>
 </templates>
