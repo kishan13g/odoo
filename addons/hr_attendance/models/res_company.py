@@ -43,6 +43,11 @@ class ResCompany(models.Model):
     absence_management = fields.Boolean(string="Absence Management", default=False)
     attendance_device_tracking = fields.Boolean(string="Device & Location Tracking", default=False)
     attendance_capture_check_in = fields.Boolean(string="Take Pictures on Check-In", default=False)
+    attendance_break_management = fields.Boolean(
+        string="Break Management on Checkout",
+        help="If enabled, employees are prompted to enter their total break duration whenever they check out.",
+        default=False,
+    )
 
     @api.depends("attendance_kiosk_key")
     def _compute_attendance_kiosk_url(self):

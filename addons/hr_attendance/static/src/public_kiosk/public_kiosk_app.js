@@ -5,6 +5,7 @@ import { KioskManualSelection } from "@hr_attendance/components/manual_selection
 import { makeEnv, startServices } from "@web/env";
 import { getTemplate } from "@web/core/templates";
 import { _t, appTranslateFn } from "@web/core/l10n/translation";
+import { deserializeDateTime } from "@web/core/l10n/dates";
 import { MainComponentsContainer } from "@web/core/main_components_container";
 import { rpc } from "@web/core/network/rpc";
 import { useService, useBus } from "@web/core/utils/hooks";
@@ -17,7 +18,10 @@ import { browser } from "@web/core/browser/browser";
 import { isIosApp } from "@web/core/browser/feature_detection";
 import { DocumentationLink } from "@web/views/widgets/documentation_link/documentation_link";
 import { NewEmployeeDialog } from "@hr_attendance/components/new_employee_dialog/new_employee_dialog";
+import { BreakDurationDialog } from "@hr_attendance/components/break_duration_dialog/break_duration_dialog";
 import { session } from "@web/session";
+
+const { DateTime } = luxon;
 
 class kioskAttendanceApp extends Component {
     static template = "hr_attendance.public_kiosk_app";
@@ -31,6 +35,7 @@ class kioskAttendanceApp extends Component {
         fromTrialMode: { type: Boolean },
         deviceTrackingEnabled: { type: Boolean },
         captureCheckInImage: { type: Boolean },
+        breakManagementEnabled: { type: Boolean },
     };
     static components = {
         KioskBarcodeScanner,
@@ -56,6 +61,7 @@ class kioskAttendanceApp extends Component {
             displayDemoMessage:
                 browser.localStorage.getItem("hr_attendance.ShowDemoMessage") !== "false",
             isStreamAvailable: false,
+            employeeData: null,
         });
         this.lockScanner = false;
         this.cameraCapture = null;
@@ -112,7 +118,7 @@ class kioskAttendanceApp extends Component {
             employee_id: employeeId,
         });
         if (employee && employee.employee_name) {
-            this.employeeData = employee;
+            this.state.employeeData = employee;
             return employee;
         }
         return null;
@@ -123,8 +129,10 @@ class kioskAttendanceApp extends Component {
         if (employee) {
             if (employee.use_pin) {
                 this.switchDisplay("pin");
-            } else {
+            } else if (this.props.captureCheckInImage && employee.attendance_state !== "checked_in") {
                 this.switchDisplay("confirmation");
+            } else {
+                await this.onManualSelection(employeeId, false);
             }
         }
     }
@@ -148,6 +156,13 @@ class kioskAttendanceApp extends Component {
         } else {
             this.switchDisplay("main");
         }
+    }
+
+    shouldRequestBreakDuration(employeeData) {
+        return Boolean(
+            employeeData?.break_management_enabled
+            && employeeData.attendance_state === "checked_in"
+        );
     }
 
     displayNotification(text) {
@@ -191,15 +206,42 @@ class kioskAttendanceApp extends Component {
     }
 
     async onManualSelection(employeeId, enteredPin) {
-        const checkInImage = await this.cameraCapture?.();
+        let pendingEmployee = this.state.employeeData;
+        if (pendingEmployee?.use_pin && this.shouldRequestBreakDuration(pendingEmployee)) {
+            const preview = await rpc("manual_selection_preview", {
+                token: this.props.token,
+                employee_id: employeeId,
+                pin_code: enteredPin,
+            });
+            if (!(preview && preview.employee_name)) {
+                this.displayNotification(_t("Wrong Pin"));
+                return;
+            }
+            pendingEmployee = preview;
+        }
+        let breakDurationHours = null;
+        const isCheckingIn = pendingEmployee?.attendance_state !== "checked_in";
+        if (this.shouldRequestBreakDuration(pendingEmployee)) {
+            const minutes = await this.requestBreakDuration(
+                pendingEmployee.employee_name,
+                this._getAttendanceMaxBreakMinutes(pendingEmployee)
+            );
+            if (minutes === null) {
+                return;
+            }
+            breakDurationHours = (Number(minutes) || 0) / 60;
+        }
+        const checkInImage =
+            isCheckingIn && this.props.captureCheckInImage ? await this.cameraCapture?.() : null;
         const result = await this.makeRpcWithGeolocation("manual_selection", {
             token: this.props.token,
             employee_id: employeeId,
             pin_code: enteredPin,
+            break_duration: breakDurationHours,
             check_in_image: checkInImage,
         });
         if (result && result.attendance) {
-            this.employeeData = result;
+            this.state.employeeData = result;
             this.displayServerNotification(result.notification);
             this.switchDisplay("greet");
         } else {
@@ -213,20 +255,45 @@ class kioskAttendanceApp extends Component {
         if (this.lockScanner || this.state.active_display !== "main") {
             return;
         }
-        const checkInImage = await this.cameraCapture?.();
         this.lockScanner = true;
         this.ui.block();
 
-        let result;
         try {
-            result = await rpc("attendance_barcode_scanned", {
+            const preview = this.props.breakManagementEnabled
+                ? await rpc("attendance_barcode_preview", {
+                      barcode: barcode,
+                      token: this.props.token,
+                  })
+                : null;
+            if (this.props.breakManagementEnabled && !(preview && preview.employee_name)) {
+                this.displayNotification(
+                    _t("No employee corresponding to Badge ID '%(barcode)s.'", { barcode })
+                );
+                return;
+            }
+            let breakDurationHours = null;
+            const isCheckingIn = !preview || preview.attendance_state !== "checked_in";
+            if (this.shouldRequestBreakDuration(preview)) {
+                const minutes = await this.requestBreakDuration(
+                    preview.employee_name,
+                    this._getAttendanceMaxBreakMinutes(preview)
+                );
+                if (minutes === null) {
+                    return;
+                }
+                breakDurationHours = (Number(minutes) || 0) / 60;
+            }
+            const checkInImage =
+                isCheckingIn && this.props.captureCheckInImage ? await this.cameraCapture?.() : null;
+            const result = await rpc("attendance_barcode_scanned", {
                 barcode: barcode,
                 token: this.props.token,
+                break_duration: breakDurationHours,
                 check_in_image: checkInImage,
             });
 
             if (result && result.employee_name) {
-                this.employeeData = result;
+                this.state.employeeData = result;
                 this.displayServerNotification(result.notification);
                 this.switchDisplay("greet");
             } else {
@@ -235,7 +302,7 @@ class kioskAttendanceApp extends Component {
                 );
             }
         } catch (error) {
-            this.displayNotification(error.data.message);
+            this.displayNotification(error?.data?.message || error?.message);
         } finally {
             this.lockScanner = false;
             this.ui.unblock();
@@ -246,6 +313,45 @@ class kioskAttendanceApp extends Component {
         this.state.displayDemoMessage = false;
         browser.localStorage.setItem("hr_attendance.ShowDemoMessage", "false");
         return;
+    }
+
+    _getAttendanceMaxBreakMinutes(employeeData) {
+        const attendance = employeeData?.attendance;
+        if (!attendance?.check_in) {
+            return null;
+        }
+        const checkInDate = deserializeDateTime(attendance.check_in);
+        const checkOutDate = attendance.check_out ? deserializeDateTime(attendance.check_out) : DateTime.now();
+        if (!(checkInDate?.isValid && checkOutDate?.isValid)) {
+            return null;
+        }
+        const durationMinutes = checkOutDate.diff(checkInDate, "minutes").minutes;
+        return Math.max(Math.floor(durationMinutes || 0), 0);
+    }
+
+    async requestBreakDuration(employeeName, maxMinutes = null) {
+        return new Promise((resolve) => {
+            let settled = false;
+            const finalize = (value) => {
+                if (!settled) {
+                    settled = true;
+                    resolve(value);
+                }
+            };
+            this.dialogService.add(
+                BreakDurationDialog,
+                {
+                    employeeName,
+                    defaultMinutes: 0,
+                    maxMinutes: typeof maxMinutes === "number" ? maxMinutes : undefined,
+                    onConfirm: (minutes) => finalize(minutes),
+                    onCancel: () => finalize(null),
+                },
+                {
+                    onClose: () => finalize(null),
+                }
+            );
+        });
     }
 
     setCameraCapture(capturePicture) {
@@ -275,6 +381,7 @@ export async function createPublicKioskAttendance(document, kiosk_backend_info) 
             fromTrialMode: kiosk_backend_info.from_trial_mode,
             deviceTrackingEnabled: kiosk_backend_info.device_tracking_enabled,
             captureCheckInImage: kiosk_backend_info.capture_check_in_image,
+            breakManagementEnabled: kiosk_backend_info.break_management_enabled,
         },
         dev: env.debug,
         translateFn: appTranslateFn,

@@ -1,6 +1,6 @@
 .att_container {
-    .o_att_today_wrap table {
-        --#{$prefix}table-bg: none;
-        --#{$prefix}table-border-color: #{$gray-400};
+    .o_attendance_review_box,
+    .o_attendance_review_summary {
+        background-color: transparent;
     }
 }
