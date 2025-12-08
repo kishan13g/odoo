@@ -83,6 +83,9 @@ patch(SetContainerWidthAction.prototype, {
         const parentEl = editingElement.parentElement;
         parentEl.dataset.numberOfElements =
             className !== "container-fluid" && titleAsideEl ? "2" : "4";
+        const carouselEl = editingElement.querySelector(".carousel");
+        // Ensure carousel recomputes its min-height on content-width change.
+        carouselEl?.dispatchEvent(new CustomEvent("content_changed"));
     },
 });
 
