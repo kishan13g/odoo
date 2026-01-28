@@ -13,7 +13,13 @@
             <p>
                 <br/>
             </p>
+<<<<<<< 006a6a1cc6e50bd8b328d0cabb7abbcf610e34bb
             <img class="img-fluid mx-auto" data-shape="html_builder/devices/macbook_front" data-file-name="s_closer_look.webp" data-format-mimetype="image/webp" src="/html_editor/image_shape/website.s_closer_look_default_image/html_builder/devices/macbook_front.svg" alt=""/>
+||||||| faf62376af2e76c602a4e747149ec7a2eb40eb15
+            <img class="img-fluid mx-auto" data-shape="web_editor/devices/macbook_front" data-file-name="s_closer_look.jpg" data-original-mimetype="image/jpeg" src="/web_editor/image_shape/website.s_closer_look_default_image/web_editor/devices/macbook_front.svg" alt=""/>
+=======
+            <img class="img-fluid mx-auto" data-shape="web_editor/devices/macbook_front" data-file-name="s_closer_look.jpg" data-original-mimetype="image/jpeg" src="/web_editor/image_shape/website.s_closer_look_default_image/web_editor/devices/macbook_front.svg" alt="" data-shape-colors=";;#F3F2F2;;"/>
+>>>>>>> 832012792dcff93202eb9b77909c255c27680620
         </div>
     </section>
 </template>
