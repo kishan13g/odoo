@@ -972,6 +972,26 @@ class ResPartner(models.Model):
         }
 
     @api.model
+    def _import_retrieve_customer_from_bank_account_number(self, customer_values):
+        account_numbers = customer_values.get('account_numbers')
+        company = customer_values.get('company')
+        if not account_numbers:
+            return
+
+        company_domain = expression.OR([
+            [*self._check_company_domain(company), ('company_id', '!=', False)],
+            [('company_id', '=', False)],
+        ])
+        domain = [('acc_number', 'in', account_numbers)]
+        bank_account_ids = self.env['res.partner.bank']._search(expression.AND([domain, company_domain]))
+
+        return {
+            'criteria': [{
+                'domain': [('bank_ids', 'in', bank_account_ids)],
+            }]
+        }
+
+    @api.model
     def _import_retrieve_customer_from_phone(self, customer_values):
         phone = customer_values.get('phone')
         if not phone:
@@ -1003,7 +1023,7 @@ class ResPartner(models.Model):
 
         return {
             'criteria': [{
-                'domain': [('name', 'ilike', name)],
+                'domain': [('name', '=ilike', name)],
             }],
         }
 
