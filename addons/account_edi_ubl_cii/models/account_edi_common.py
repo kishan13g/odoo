@@ -1,6 +1,9 @@
 from markupsafe import Markup
+from functools import wraps
+from lxml import etree
 
 from odoo import _, api, models
+from odoo.addons.account.tools import dict_to_xml
 from odoo.addons.base.models.res_bank import sanitize_account_number
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import float_compare, float_is_zero, float_repr, format_list, html2plaintext
@@ -150,6 +153,158 @@ SUPPORTED_FILE_TYPES = {
 }
 
 
+# -------------------------------------------------------------------------
+# UBL/PINT LAYER SYSTEM DECORATORS
+# -------------------------------------------------------------------------
+
+
+def dispatch_by_document(func):
+    """
+    Decorator for the "base" methods of the UBL/PINT layer system.
+
+    A base method (e.g. `_ubl_add_notes_nodes`) implements the default behavior
+    shared across all document types. Subclasses can provide document-specific
+    overrides by defining methods named `{base_method}__{suffix}` and decorating
+    them with `@documents(...)` listing the document types they apply to.
+
+    At call time, this decorator inspects `vals['_document_type']` (set via
+    `_define_document_type`) and walks up the MRO of the current model's
+    `python_class`. For each class, it looks for a sibling method whose
+    `_root_method_name` matches the decorated function's name and whose
+    `_document_types` includes the current document type. The first matching
+    override found (most-derived first) is invoked instead of the base method;
+    if none is found, the base method runs as usual.
+
+    A small per-`vals` history prevents the same root method from being
+    dispatched twice on the same model, so a `super()` call inside an override
+    correctly resolves to the next class up in the chain rather than looping
+    back to the same override.
+
+    Methods that are not decorated with `@dispatch_by_document` will not
+    consider any `@documents(...)` overrides.
+    """
+    def get_hierarchy_models(model, last_python_class=None, hierarchy=None):
+        hierarchy = [] if hierarchy is None else hierarchy
+        if model._name == 'account.edi.common':
+            return hierarchy
+
+        for python_class in model._BaseModel__base_classes:
+            if python_class._name == model._name:
+                hierarchy.append((model, python_class))
+
+                if (
+                    last_python_class
+                    and last_python_class == python_class
+                ):
+                    hierarchy.clear()
+            else:
+                get_hierarchy_models(model.env[python_class._name], last_python_class=last_python_class, hierarchy=hierarchy)
+                break
+        return hierarchy
+
+    def get_last_call(document_type_data, root_method_name):
+        python_class, history_method_name = document_type_data.get('history', (None, None))
+        if history_method_name == root_method_name:
+            return python_class
+
+    def register_last_call(document_type_data, python_class, method_name):
+        document_type_data['history'] = (python_class, method_name)
+
+    @wraps(func)
+    def wrapper(self, *args, **kwargs):
+        vals = next((arg for arg in args if isinstance(arg, dict) and '_document_type' in arg), {})
+        if document_type_data := vals.get('_document_type'):
+            document_type = document_type_data['name']
+            root_method_name = func.__name__
+            current_model = document_type_data['model']
+            last_python_class = get_last_call(document_type_data, root_method_name)
+
+            if (
+                not last_python_class
+                and current_model._name == 'account.edi.ubl_pint_eu'
+                and document_type_data.get('from_bis3')
+            ):
+                bis3_model = current_model.env['account.edi.xml.ubl_bis3']
+                hierarchy = get_hierarchy_models(bis3_model)
+                model, python_class = hierarchy[0]
+                if (
+                    root_method_name in dir(model)
+                    and (method := getattr(model.__class__, root_method_name, None))
+                    and callable(method)
+                ):
+                    register_last_call(document_type_data, python_class, root_method_name)
+                    return method(model, *args, **kwargs)
+
+            hierarchy = get_hierarchy_models(current_model, last_python_class=last_python_class)
+            for model, python_class in hierarchy:
+                # Fallback on a generic override of the method having dispatch_by_document decorator
+                # but not being specific to a document type (no _document_types defined).
+                fallback_method = None
+
+                for method_name in dir(python_class):
+                    if (
+                        method_name != root_method_name
+                        and not method_name.startswith(f'{root_method_name}__')
+                    ):
+                        continue
+
+                    method = getattr(model.__class__, method_name, None)
+                    if not method or not callable(method):
+                        continue
+
+                    document_types = getattr(method, '_document_types', ())
+                    if document_type in document_types:
+                        register_last_call(document_type_data, python_class, root_method_name)
+                        return method(model, *args, **kwargs)
+                    elif not document_types and method_name == root_method_name:
+                        fallback_method = method
+
+                if fallback_method:
+                    register_last_call(document_type_data, python_class, root_method_name)
+                    return fallback_method.__wrapped__(model, *args, **kwargs)
+
+        return func(self, *args, **kwargs)
+    return wrapper
+
+
+def documents(*document_types: str):
+    """
+    Decorator marking a method as a document-specific override of a base method
+    handled by `@dispatch_by_document`.
+
+    The method name must follow the format `{base_method}__{suffix}`, where
+    `{base_method}` matches the name of a base method decorated with
+    `@dispatch_by_document`. The suffix is free-form and only used to keep
+    method names unique; it does not need to match a document type.
+
+    `document_types` is the list of document type names (as set in
+    `vals['_document_type']['name']`, e.g. `'invoice'`, `'credit_note'`,
+    `'self_invoice'`, `'self_credit_note'`) for which this override should be
+    invoked instead of the base method. Multiple types can be listed when the
+    same override applies to several documents.
+
+    Example:
+
+        @documents('invoice', 'credit_note')
+        def _ubl_add_notes_nodes__base(self, vals):
+            ...
+
+    overrides `_ubl_add_notes_nodes` when `vals['_document_type']['name']` is
+    either `'invoice'` or `'credit_note'`. The override is responsible for
+    calling the base implementation (typically via `super()` or by invoking
+    the base method directly) when the default behavior is still wanted.
+    """
+    def decorator(func):
+        func._document_types = document_types
+        func._root_method_name = func.__name__.split('__')[0]
+
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            return func(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
 class FloatFmt(float):
     """ A float with a given precision.
     The precision is used when formatting the float.
@@ -196,6 +351,19 @@ class AccountEdiCommon(models.AbstractModel):
     # -------------------------------------------------------------------------
     # HELPERS
     # -------------------------------------------------------------------------
+
+    def _vals_to_etree(self, vals):
+        document_node = vals['document_node']
+        return dict_to_xml(document_node, nsmap=document_node['_nsmap'], template=document_node['_template'])
+
+    def _etree_to_string(self, tree):
+        return etree.tostring(tree, xml_declaration=True, encoding='UTF-8')
+
+    def _define_document_type(self, vals, document_type):
+        vals['_document_type'] = {
+            'name': document_type,
+            'model': self,
+        }
 
     def module_installed(self, module_name):
         return self.env['ir.module.module']._get(module_name).state == 'installed'
