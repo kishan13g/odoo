@@ -90,6 +90,7 @@ import { closestElement } from "@html_editor/utils/dom_traversal";
  *      editableOnly?: boolean;
  * }[]} has_overlay_options
  * @typedef {CSSSelector[]} no_parent_containers
+ * @typedef {CSSSelector[]} not_activable_element_selectors
  * @typedef {((el: HTMLElement) => boolean)[]} keep_overlay_options
  */
 /**
@@ -156,6 +157,7 @@ export class BuilderOptionsPlugin extends Plugin {
                 }
             }
         },
+<<<<<<< bf3c0c04e9e47988d289f6c7dc6cb03313187ad0
         get_options_container_top_buttons: (el) => {
             const buttons = [];
             if (el.matches("section")) {
@@ -167,6 +169,22 @@ export class BuilderOptionsPlugin extends Plugin {
             }
             return buttons;
         },
+||||||| 68b13e8fac251a209c651452fc7af9e0d683ca5f
+=======
+        // Selector of elements that should not update/have containers when they
+        // are clicked.
+        not_activable_element_selectors: [
+            "#web_editor-top-edit",
+            "#oe_manipulators",
+            ".oe_drop_zone",
+            ".o_notification_manager",
+            ".o_we_no_overlay",
+            ".ui-autocomplete",
+            ".modal .btn-close",
+            ".transfo-container",
+            ".o_datetime_picker",
+        ],
+>>>>>>> b72e5ed9b55f75e334f08fa3108d6ddb5e2dafbd
     };
 
     setup() {
@@ -198,19 +216,9 @@ export class BuilderOptionsPlugin extends Plugin {
 
         this.lastContainers = [];
 
-        // Selector of elements that should not update/have containers when they
-        // are clicked.
-        this.notActivableElementsSelector = [
-            "#web_editor-top-edit",
-            "#oe_manipulators",
-            ".oe_drop_zone",
-            ".o_notification_manager",
-            ".o_we_no_overlay",
-            ".ui-autocomplete",
-            ".modal .btn-close",
-            ".transfo-container",
-            ".o_datetime_picker",
-        ].join(", ");
+        this.notActivableElementsSelector = this.getResource(
+            "not_activable_element_selectors"
+        ).join(", ");
     }
 
     destroy() {
