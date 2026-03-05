@@ -31,7 +31,7 @@ class ResUsersSettings(models.Model):
             'google_calendar_token_validity',
             'google_calendar_sync_token',
             'google_calendar_cal_id',
-            'google_synchronization_stopped'
+            'google_synchronization_stopped',
         ]
         return super()._get_fields_blacklist() + google_fields_blacklist
 
