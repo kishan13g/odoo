@@ -1,6 +1,7 @@
 import {
     Component,
     onWillStart,
+    onWillUnmount,
     onWillUpdateProps,
     useEffect,
     useRef,
@@ -29,6 +30,24 @@ const svgCache = new Cache(async (src) => {
     return xmlDoc.getElementsByTagName("svg")[0];
 }, JSON.stringify);
 
+const loadedImages = new Set();
+
+/**
+ * Image component with optional lazy loading support.
+ *
+ * @prop {String} src - Image source URL
+ * @prop {String} [class] - CSS class(es) to apply
+ * @prop {String} [style] - Inline styles
+ * @prop {String} [alt] - Alt text for accessibility
+ * @prop {Object} [attrs] - Additional HTML attributes
+ * @prop {Boolean} [svgCheck=true] - Parse .svg files as XML for full SVG
+ *  support
+ * @prop {Boolean} [lazyLoad=false] - Defer loading until image enters
+ * viewport.
+ *
+ * When true, renders a placeholder and uses IntersectionObserver to
+ * trigger loading. Useful for long lists (e.g., shape thumbnails).
+ */
 export class Image extends Component {
     static props = {
         src: String,
@@ -37,9 +56,11 @@ export class Image extends Component {
         alt: { type: String, optional: true },
         attrs: { type: Object, optional: true },
         svgCheck: { type: Boolean, optional: true },
+        lazyLoad: { type: Boolean, optional: true },
     };
     static defaultProps = {
         svgCheck: true,
+        lazyLoad: false,
     };
     static template = xml`
         <t t-if="state.loaded">
@@ -59,19 +80,80 @@ export class Image extends Component {
                 t-att-alt="props.alt"
                 t-att="props.attrs"/>
         </t>
+        <span t-elif="props.lazyLoad" t-ref="placeholder"
+            style="display:inline-block;width:100%;aspect-ratio:1;"/>
         `;
 
     setup() {
         this.svgRef = useRef("svg");
+        this.placeholderRef = useRef("placeholder");
         this.svg = {};
         this.state = useState({ loaded: false });
+        this._destroyed = false;
 
-        onWillStart(async () => this.handleImgLoad(this.props.src));
+        onWillStart(async () => {
+            // If already loaded before, load immediately (from browser cache).
+            // This prevents placeholders from flashing on panel re-open.
+            if (loadedImages.has(this.props.src) || !this.props.lazyLoad) {
+                await this.handleImgLoad(this.props.src);
+            }
+        });
+
+        onWillUnmount(() => {
+            this._destroyed = true;
+        });
+
         onWillUpdateProps(async (nextProps) => {
             if (this.props.src !== nextProps.src) {
+                this.state.loaded = false;
                 await this.handleImgLoad(nextProps.src);
             }
         });
+        // Set up IntersectionObserver for lazy loading after the
+        // placeholder <span> is mounted in the DOM.
+        // useEffect's cleanup function handles disconnect on both:
+        //   - component destroy.
+        //   - state.loaded → true (placeholder span removed from DOM).
+        //   - src prop change (dep array includes src, forces teardown/setup).
+        useEffect(
+            (placeholderEl) => {
+                if (!placeholderEl) {
+                    return;
+                }
+                // Capture src at setup time. Between observer setup and the
+                // callback firing (while the element scrolls into view),
+                // this.props.src may change via onWillUpdateProps. Using the
+                // captured value prevents loading the new src a second time.
+                const src = this.props.src;
+                // Start loading slightly before the thumbnail scrolls
+                // fully into view to reduce perceived latency.
+                const PRELOAD_MARGIN = "500px";
+                const observer = new IntersectionObserver(
+                    (entries) => {
+                        for (const entry of entries) {
+                            if (entry.isIntersecting) {
+                                // Guard: onWillUpdateProps may have already
+                                // triggered a load for this src directly.
+                                if (!loadedImages.has(src)) {
+                                    this.handleImgLoad(src).catch((e) =>
+                                        console.error("Image load failed:", src, e)
+                                    );
+                                }
+                                observer.disconnect();
+                            }
+                        }
+                    },
+                    { rootMargin: PRELOAD_MARGIN }
+                );
+                observer.observe(placeholderEl);
+                return () => observer.disconnect();
+            },
+            // Include props.src so the observer is torn down and re-created
+            // whenever the src changes. Without this, OWL may reuse the same
+            // <span> DOM node, leaving the old observer active for the new src
+            () => [this.placeholderRef.el, this.props.src]
+        );
+
         useEffect(
             (imgLoaded) => {
                 if (imgLoaded && this.isSvg(this.props.src) && this.svg.children.length) {
@@ -95,23 +177,26 @@ export class Image extends Component {
                 this.svg = svg;
             });
         }
-        if (this.env.imgGroup) {
-            this.env.imgGroup.addImgProm(prom);
-            this.env.imgGroup.loaded.then(() => {
-                this.state.loaded = true;
-            });
-        } else {
-            await prom;
-            this.state.loaded = true;
+        await prom;
+        // Guard against stale src: props may have changed while the promise
+        // was in-flight (onWillUpdateProps runs concurrently). Without this
+        // check, a slow load for the old src would set state.loaded = true
+        // and write to loadedImages for the wrong URL.
+        // Also guard against component destruction (e.g. panel closed while
+        // loading was in-flight).
+        if (this._destroyed || this.props.src !== src) {
+            return;
         }
+        loadedImages.add(src);
+        this.state.loaded = true;
     }
 
-    loadImage() {
-        return new Promise((resolve, reject) => {
+    loadImage(src) {
+        return new Promise((resolve) => {
             const img = new window.Image();
             img.onload = () => resolve({ status: "loaded" });
             img.onerror = () => resolve({ status: "error" });
-            img.src = this.props.src;
+            img.src = src;
         });
     }
 
