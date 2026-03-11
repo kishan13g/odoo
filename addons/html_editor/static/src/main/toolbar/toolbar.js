@@ -1,7 +1,9 @@
 import { useRef, useState, validate } from "@web/owl2/utils";
 import { Component, useEffect } from "@odoo/owl";
+import { useService } from "@web/core/utils/hooks";
 import { omit, pick } from "@web/core/utils/objects";
 import { trapFocus } from "@html_editor/utils/dom_traversal";
+import { hasTouch } from "@web/core/browser/feature_detection";
 import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
 
 export class Toolbar extends Component {
@@ -57,6 +59,8 @@ export class Toolbar extends Component {
     };
 
     setup() {
+        this.ui = useService("ui");
+
         this.state = useState(this.props.state);
         this.toolbarEl = useRef("toolbarEl");
 
@@ -74,15 +78,17 @@ export class Toolbar extends Component {
                 ),
         });
 
-        useEffect(
-            () => {
-                // When toolbar expands, focus the first button
-                if (this.state.namespace == "expanded") {
-                    this.focusFirstToolbarButton();
-                }
-            },
-            () => [this.state.namespace]
-        );
+        if (!(this.ui.isSmall && hasTouch())) {
+            useEffect(
+                () => {
+                    // When toolbar expands, focus the first button
+                    if (this.state.namespace == "expanded") {
+                        this.focusFirstToolbarButton();
+                    }
+                },
+                () => [this.state.namespace]
+            );
+        }
     }
 
     focusFirstToolbarButton() {
