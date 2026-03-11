@@ -33,6 +33,7 @@ export class CalendarFormController extends FormController {
             resId: record.resId,
             currentAttendeeId: record.data.current_attendee.id,
             currentStatus: record.data.current_status,
+            isDraft: record.data.is_draft,
             organizerId: record.data.user_id.id,
             partnerIds: record.data.partner_ids.resIds,
             recurrency: record.data.recurrency,
@@ -43,7 +44,7 @@ export class CalendarFormController extends FormController {
     }
 
     shouldAskInvitationsSending(record) {
-        return record.newPartners.length > 0 && record.data.start >= luxon.DateTime.now();
+        return record.newPartners.length > 0 && record.data.start >= luxon.DateTime.now() && !record.data.is_draft;
     }
 
     async onRecordSaved(record, changes) {
