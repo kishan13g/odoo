@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="stock.AllocationReport">
+        <div class="o_action">
+            <div class="o_report_reception o_report_reception_no_print container-fluid justify-content-between">
+                <div class="o_report_reception_header my-4">
+                    <h1>
+                        <t t-if="this.doc">
+                            <div>
+                                <a href="#" view-type="form" t-out="this.doc.name"
+                                    t-on-click.prevent="() => this.goBack(this.doc)"/>
+                                <t t-if="this.doc.source">
+                                    (<a href="#" view-type="form" t-out="this.doc.source.name"
+                                        t-on-click.prevent="() => this.openRecord(this.doc.source)"/>)
+                                </t>
+                            </div>
+                        </t>
+                        <t t-else="">
+                            <div>
+                                <a href="#" view-type="form"
+                                    t-on-click.prevent="() => this.goBack()">Allocation Report</a>
+                            </div>
+                            <span t-out="this.data.reason"/>
+                        </t>
+                    </h1>
+                </div>
+                <t t-if="this.hasContent">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Available</th>
+                                <th class="ps-3" style="min-width: 100px;">Quantity</th>
+                                <th class="text-center">Reserved</th>
+                                <th><i class="fa fa-star opacity-0 me-2"/>For</th>
+                                <th>Date</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="this.data.product_lines" t-as="line" t-key="line.id">
+                                <ProductLine t-props="this.getProductLineProps(line)"/>
+                            </t>
+                        </tbody>
+                    </table>
+                </t>
+                <p t-else="">
+                    No allocation need found.
+                </p>
+            </div>
+        </div>
+    </t>
+</templates>

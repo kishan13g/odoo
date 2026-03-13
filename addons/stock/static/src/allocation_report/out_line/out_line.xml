@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="stock.AllocationReport.OutLine">
+        <td class="o_quantity ps-3"
+            t-att-class="quantityCSSClass">
+            <t t-if="quantityToDisplay &amp;&amp; quantityToDisplay != demandQuantity">
+                <t t-out="quantityToDisplay"/> /
+            </t>
+            <t t-out="demandQuantity"/> <t t-if="props.showUom" t-out="uom.display_name"/>
+        </td>
+        <td class="o_reserved text-center">
+            <CheckBox t-props="this.getCheckBoxProps(line, out_line)"/>
+        </td>
+        <td class="o_allocation_for">
+            <span class="o_field_widget me-2">
+                <span class="o_priority">
+                    <span
+                        class="o_priority_star fa fa-star"
+                        t-att-class="favorite ? '' : 'opacity-0'"
+                        tabindex="0"
+                        t-att-checked="favorite"
+                    />
+                </span>
+            </span>
+            <span class="o_source_operation">
+                <t t-if="picking">
+                    <a href="#" view-type="form" t-out="picking.display_name"
+                        t-on-click.prevent="() => this.props.openRecord(picking)"/>
+                    <t t-if="this.source"> (<t t-call="stock.AllocationReport.OutLine.SourceLink"/>)</t>
+                </t>
+                <t t-elif="this.source" t-call="stock.AllocationReport.OutLine.SourceLink"/>
+            </span>
+            <t t-if="this.partner">:
+                <a href="#" view-type="form" class="o_partner" t-out="this.partner.display_name"
+                    t-on-click.prevent="() => this.props.openRecord(partner)"/>
+            </t>
+        </td>
+        <td class="o_date">
+            <span t-if="this.date"
+                  t-att-class="this.isLate ? 'text-danger' : ''"
+                  t-out="this.displayDate(this.date)"/>
+        </td>
+        <td>
+            <t t-if="this.reservedQuantity">
+                <button class="btn btn-secondary" t-on-click.prevent="() => this.printLabels()">Print Labels</button>
+            </t>
+        </td>
+    </t>
+
+    <t t-name="stock.AllocationReport.OutLine.SourceLink">
+        <a href="#" view-type="form" t-out="this.source.display_name"
+           t-on-click.prevent="() => this.props.openRecord(this.source)"/>
+    </t>
+</templates>
