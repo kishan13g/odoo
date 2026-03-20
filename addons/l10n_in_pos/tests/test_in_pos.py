@@ -12,6 +12,12 @@ class TestGenericIN(TestGenericLocalization, CommonPosTest):
     def setUpClass(cls):
         super().setUpClass()
         cls.state_in_gj = cls.env.ref('base.state_in_gj')
+        cash_pm = cls.main_pos_config.payment_method_ids.filtered_domain([
+            ('type', '=', 'cash'),
+        ])
+        cls.main_pos_config.write({
+            'payment_method_ids': [(3, cash_pm[0].id)],
+        })
         cls.main_pos_config.company_id.write({
             'name': "Default Company",
             'state_id': cls.state_in_gj.id,
