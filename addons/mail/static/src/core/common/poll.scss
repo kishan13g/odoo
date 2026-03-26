@@ -45,12 +45,43 @@ $poll-color-map: (
         background-size: 0%;
         transition: background-size 0.6s cubic-bezier(0.215, 0.61, 0.355, 1);
 
+        >div,
+        >label {
+            min-height: (map-get($spacers, 3) + map-get($spacers, 4) + map-get($spacers, 5)) / 2;
+        }
+
         .fa-check-circle {
             color: rgb(var(--poll-bg-r), var(--poll-bg-g), var(--poll-bg-b));
         }
 
         .form-check-input:focus {
             box-shadow: none;
+        }
+    }
+}
+
+.o-mail-CreatePollDialog .form-control {
+    height: (map-get($spacers, 4) + map-get($spacers, 5)) / 2;
+}
+
+.o-mail-CreatePollOptionDialog {
+    &-emoji {
+        width: (map-get($spacers, 4) + map-get($spacers, 5)) / 2;
+
+        >span {
+            transition: opacity 0.2s ease-in-out;
+        }
+
+        &:hover>span {
+            opacity: 0;
+        }
+    }
+
+    &-editEmoji {
+        transition: opacity 0.2s ease-in-out;
+
+        .o-mail-CreatePollOptionDialog-emoji:hover & {
+            opacity: 1 !important;
         }
     }
 }

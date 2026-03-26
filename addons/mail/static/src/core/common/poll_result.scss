@@ -1,4 +1,11 @@
 .o-mail-PollResult {
     max-width: 500px;
     background-color: var(--mail-Poll-bgColor, $o-view-background-color);
+
+    &-emojiWrapper {
+        width: (map-get($spacers, 4) + map-get($spacers, 5) + map-get($spacers, 2)) / 2;
+        aspect-ratio: 1;
+        background-color: rgba(0, 0, 0, 0.06);
+        border: 1px solid rgba(0, 0, 0, 0.08);
+    }
 }
