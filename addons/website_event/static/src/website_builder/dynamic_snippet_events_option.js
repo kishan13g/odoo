@@ -2,6 +2,10 @@ import { BaseOptionComponent } from "@html_builder/core/base_option_component";
 import { useDomState } from "@html_builder/core/utils";
 import { useDynamicSnippetOption } from "@website/builder/plugins/options/dynamic_snippet_hook";
 import { registry } from "@web/core/registry";
+import {
+    dynamicContentOfDynamicSnippet,
+    getSharedSnippetArg,
+} from "@website/builder/plugins/options/dynamic_snippet_option_plugin";
 
 export class DynamicSnippetEventsOption extends BaseOptionComponent {
     static id = "dynamic_snippet_events_option";
@@ -14,7 +18,10 @@ export class DynamicSnippetEventsOption extends BaseOptionComponent {
         this.modelNameFilter = getModelNameFilter();
         this.dynamicOptionParams = useDynamicSnippetOption(this.modelNameFilter);
         this.templateKeyState = useDomState((el) => ({
-            templateKey: el.dataset.templateKey,
+            templateKey: getSharedSnippetArg(
+                dynamicContentOfDynamicSnippet(el),
+                "content_template"
+            ),
         }));
     }
     showCoverImageOption() {

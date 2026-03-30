@@ -17,7 +17,7 @@ import requests
 import werkzeug.urls
 import werkzeug.wrappers
 from lxml import etree, html
-from markupsafe import escape as markup_escape
+from markupsafe import Markup, escape as markup_escape
 from werkzeug.exceptions import NotFound
 
 from odoo import _, fields, http, models, release, tools
@@ -455,16 +455,12 @@ class Website(Home):
         assert layout_mode in ('grid', 'list'), "Invalid layout mode"
         request.session[f'website_{view_id}_layout_mode'] = layout_mode
 
-    @http.route('/website/snippet/filters', type='jsonrpc', auth='public', website=True, readonly=True)
-    def get_dynamic_filter(self, filter_id, **kwargs):
-        dynamic_filter_sudo = request.env['website.snippet.filter'].sudo()
-        if filter_id:
-            dynamic_filter_sudo = dynamic_filter_sudo.search(
-                Domain('id', '=', filter_id) & request.website.website_domain()
-            )
-        single_record_filter = kwargs.get('limit') == 1 and kwargs.get('res_model') and kwargs.get('res_id')
-        dynamic_filter_found = single_record_filter or dynamic_filter_sudo
-        return dynamic_filter_sudo._render(**kwargs) if dynamic_filter_found else []
+    @http.route('/website/snippet/render/<xmlid>', type='jsonrpc', auth='user', website=True, readonly=True)
+    def render_snippet(self, xmlid, args={}, main_object=None, context=None):
+        main_object_record = None
+        if main_object and main_object and "name" in main_object and "id" in main_object:
+            main_object_record = self.env[main_object["name"]].browse(main_object["id"])
+        return self.env['ir.ui.view'].with_context(**context).render_public_asset(xmlid, values={**args, 'main_object': main_object_record})
 
     @http.route('/website/snippet/options_filters', type='jsonrpc', auth='user', website=True, readonly=True)
     def get_dynamic_snippet_filters(self, model_name=None, search_domain=None):
@@ -496,7 +492,7 @@ class Website(Home):
             attribs = etree.fromstring(t.pop('arch_db')).attrib or {}
             t['numberOfElements'] = attribs.get('data-number-of-elements')
             t['numberOfElementsSmallDevices'] = attribs.get('data-number-of-elements-sm')
-            t['numberOfRecords'] = attribs.get('data-number-of-elements-fetch')
+            t['limit'] = attribs.get('data-number-of-elements-fetch')
             t['rowPerSlide'] = attribs.get('data-row-per-slide')
             t['extraClasses'] = attribs.get('data-extra-classes')
             t['extraSnippetClasses'] = attribs.get('data-extra-snippet-classes')

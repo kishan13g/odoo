@@ -84,8 +84,8 @@ in the IrQweb class.
               ┃  ┃    ┗━► t-set           ━━► _compile_directive_set           ◄━━┓  ┃    ┃
               ┃  ┃    ┗━► t-call          ━━► _compile_directive_call            ━┛ ━┫ ━━━┛
               ┃  ┃    ┗━► t-att           ━━► _compile_directive_att                 ┃
-              ┃  ┃    ┗━► t-tag-open      ━━► _compile_directive_open          ◄━━┓  ┃
-              ┃  ┃    ┗━► t-tag-close     ━━► _compile_directive_close         ◄━━┫  ┃
+              ┃  ┃    ┗━► t-tag-open      ━━► _compile_directive_tag_open      ◄━━┓  ┃
+              ┃  ┃    ┗━► t-tag-close     ━━► _compile_directive_tag_close     ◄━━┫  ┃
               ┃  ┃    ┗━► t-out           ━━► _compile_directive_out             ━┛ ━┫ ◄━━┓
               ┃  ┃    ┗━► t-field         ━━► _compile_directive_field               ┃   ━┛
               ┃  ┃    ┗━► t-*             ━━► ...                                    ┃
