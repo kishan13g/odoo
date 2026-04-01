@@ -12,6 +12,7 @@ import { useService } from "@web/core/utils/hooks";
 import { isIosApp } from "@web/core/browser/feature_detection";
 import { _t } from "@web/core/l10n/translation";
 import { AttendanceVideoStream } from "@hr_attendance/components/attendance_video_stream/attendance_video_stream";
+import { user } from "@web/core/user";
 
 export class ActivityMenu extends Component {
     static components = { Dropdown, DropdownItem, AttendanceVideoStream };
@@ -32,13 +33,14 @@ export class ActivityMenu extends Component {
         });
         this.cameraCapture = null;
         this.dropdown = useDropdownState();
-        onWillStart(() => {
+        onWillStart(async () => {
             this.lazySession.getValue("attendance_user_data", (employee) => {
                 if (employee) {
                     this.employee = employee;
                     this._searchReadEmployeeFill();
                 }
             });
+            this.state.attendanceCheckInPermission = await user.hasGroup('hr_attendance.group_hr_attendance_own_reader');
         });
     }
 
@@ -54,7 +56,7 @@ export class ActivityMenu extends Component {
         }
 
         this.employeeName = this.employee.name;
-        this.state.isDisplayed = this.employee.display_systray;
+        this.state.isDisplayed = this.employee.display_systray && this.state.attendanceCheckInPermission;
         this.state.checkedIn = this.employee.attendance_state === "checked_in";
         this.state.captureCheckInImage =
             this.employee.capture_check_in_image && !this.state.checkedIn;
