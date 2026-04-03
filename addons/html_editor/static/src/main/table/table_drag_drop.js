@@ -1,4 +1,12 @@
+<<<<<<< 25e10f3e0f0fa9d80ee14934fc8ac56d82c6b2c6
 import { useExternalListener, useRef } from "@web/owl2/utils";
+||||||| 9b73e503cd063443f18e663faefe7d949ce591de
+=======
+import {
+    getIframeAdjustedBoundingRect,
+    getIframeAdjustedClientCoords,
+} from "@html_editor/utils/dom_info";
+>>>>>>> 3c7eb54f832b0f2a766fed9c533f2a6cfd1da5e4
 import { closestElement } from "@html_editor/utils/dom_traversal";
 import { getColumnIndex, getRowIndex } from "@html_editor/utils/table";
 import { Component, onMounted, onWillUnmount } from "@odoo/owl";
@@ -23,11 +31,11 @@ export class TableDragDrop extends Component {
         this.overlayRef = useRef("dragOverlay");
         this.pointerPos = { ...this.props.pointerPos };
         this.tableElement = closestElement(this.props.target, "table");
-        this.tableRect = this.tableElement.getBoundingClientRect();
+        this.tableRect = getIframeAdjustedBoundingRect(this.tableElement);
         const targetRect =
             this.props.type === "row"
-                ? this.props.target.parentElement.getBoundingClientRect()
-                : this.props.target.getBoundingClientRect();
+                ? getIframeAdjustedBoundingRect(this.props.target.parentElement)
+                : getIframeAdjustedBoundingRect(this.props.target);
         this.overlayRect = {
             top: targetRect.top,
             left: targetRect.left,
@@ -37,8 +45,18 @@ export class TableDragDrop extends Component {
         // Compute bounding rects of rows or column cells
         this.itemRects =
             this.props.type === "row"
+<<<<<<< 25e10f3e0f0fa9d80ee14934fc8ac56d82c6b2c6
                 ? [...this.tableElement.rows].map((r) => r.getBoundingClientRect())
                 : [...this.props.tableGrid[0]].map((c) => c.getBoundingClientRect());
+||||||| 9b73e503cd063443f18e663faefe7d949ce591de
+                ? [...this.tableElement.rows].map((r) => r.getBoundingClientRect())
+                : [...this.props.target.parentElement.cells].map((c) => c.getBoundingClientRect());
+=======
+                ? [...this.tableElement.rows].map((r) => getIframeAdjustedBoundingRect(r))
+                : [...this.props.target.parentElement.cells].map((c) =>
+                      getIframeAdjustedBoundingRect(c)
+                  );
+>>>>>>> 3c7eb54f832b0f2a766fed9c533f2a6cfd1da5e4
 
         useExternalListener(this.props.document, "pointermove", this.onPointerMove);
         useExternalListener(this.props.document, "pointerup", this.onPointerUp);
@@ -147,15 +165,16 @@ export class TableDragDrop extends Component {
                 ? this.tableRect.bottom - this.overlayRect.height / 2 - OVERLAY_CLAMP_OFFSET
                 : this.tableRect.right - this.overlayRect.width / 2 - OVERLAY_CLAMP_OFFSET;
         // Update overlay position on pointer movement, clamped within min/max
+        const { clientX, clientY } = getIframeAdjustedClientCoords(ev);
         if (this.props.type === "row") {
             this.overlayRect.top = Math.min(
                 max,
-                Math.max(min, this.overlayRect.top + ev.clientY - this.pointerPos.y)
+                Math.max(min, this.overlayRect.top + clientY - this.pointerPos.y)
             );
         } else {
             this.overlayRect.left = Math.min(
                 max,
-                Math.max(min, this.overlayRect.left + ev.clientX - this.pointerPos.x)
+                Math.max(min, this.overlayRect.left + clientX - this.pointerPos.x)
             );
         }
         const dropPosition = this.getDropPosition();
@@ -179,8 +198,8 @@ export class TableDragDrop extends Component {
         overlayStyle.top = `${this.overlayRect.top}px`;
         overlayStyle.left = `${this.overlayRect.left}px`;
         // Update stored pointer position for next move
-        this.pointerPos.x = ev.clientX;
-        this.pointerPos.y = ev.clientY;
+        this.pointerPos.x = clientX;
+        this.pointerPos.y = clientY;
     }
 
     onPointerUp() {
