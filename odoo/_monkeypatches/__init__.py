@@ -59,6 +59,7 @@ def patch_init():
     patch_evented()
     set_timezone_utc()
 
+<<<<<<< 389869b720c1f0e143997f5bd9c91b2dbad93e84
     def patch_module(name):
         """Load and apply monkeypatches.
 
@@ -78,3 +79,56 @@ def patch_init():
         'urllib3', 'werkzeug', 'xlsxwriter', 'xlwt', 'zeep',
     ):
         HOOK_IMPORT.add_hook(name, functools.partial(patch_module, name))
+||||||| c67f2e4e3c4c323fe2630174d5b94c5272f950f7
+    from .codecs import patch_codecs
+    patch_codecs()
+    from .email import patch_email
+    patch_email()
+    from .mimetypes import patch_mimetypes
+    patch_mimetypes()
+    from .pytz import patch_pytz
+    patch_pytz()
+    from .literal_eval import patch_literal_eval
+    patch_literal_eval()
+    from .lxml import patch_lxml
+    patch_lxml()
+    from .num2words import patch_num2words
+    patch_num2words()
+    from .stdnum import patch_stdnum
+    patch_stdnum()
+    from .urllib3 import patch_urllib3
+    patch_urllib3()
+    from .werkzeug_urls import patch_werkzeug
+    patch_werkzeug()
+    from .zeep import patch_zeep
+    patch_zeep()
+    from .win32 import patch_win32
+    patch_win32()
+=======
+    from .codecs import patch_codecs
+    patch_codecs()
+    from .email import patch_email
+    patch_email()
+    from .mimetypes import patch_mimetypes
+    patch_mimetypes()
+    from .pytz import patch_pytz
+    patch_pytz()
+    from .literal_eval import patch_literal_eval
+    patch_literal_eval()
+    from .lxml import patch_lxml
+    patch_lxml()
+    from .num2words import patch_num2words
+    patch_num2words()
+    from .stdnum import patch_stdnum
+    patch_stdnum()
+    from .urllib3 import patch_urllib3
+    patch_urllib3()
+    from .werkzeug_urls import patch_werkzeug
+    patch_werkzeug()
+    from .zeep import patch_zeep
+    patch_zeep()
+    from .win32 import patch_win32
+    patch_win32()
+    from .markupsafe import patch_markup
+    patch_markup()
+>>>>>>> ba7960793e6fc065e202c17da38ee94f52929d28
