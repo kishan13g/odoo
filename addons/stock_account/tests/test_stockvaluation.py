@@ -3404,3 +3404,68 @@ class TestStockValuation(TestStockValuationCommon):
             {'account_id': self.product_avco_auto.categ_id.account_stock_variation_id.id, 'debit': 0, 'credit': 10},
             {'account_id': self.product_avco_auto.categ_id.property_stock_valuation_account_id.id, 'debit': 10, 'credit': 0}
         ])
+
+    def test_lot_valuation_with_branch_company(self):
+        branch_company = self.env['res.company'].create({
+            'name': 'Test Branch Company',
+            'parent_id': self.env.company.id,
+        })
+        branch_warehouse = self.env['stock.warehouse'].with_company(branch_company).create({
+            'name': 'Branch Warehouse',
+            'code': 'BRW',
+            'company_id': branch_company.id,
+        })
+        branch_stock_location = branch_warehouse.lot_stock_id
+        self.category_fifo.with_company(branch_company).write({
+            'property_cost_method': 'fifo',
+            'property_valuation': 'real_time',
+        })
+        product = self.env['product.product'].create({
+            'name': 'Lot Valuated FIFO Product',
+            'is_storable': True,
+            'tracking': 'lot',
+            'categ_id': self.category_fifo.id,
+            'lot_valuated': True,
+        })
+        product.with_company(self.env.company).write({
+            'standard_price': 10,
+        })
+        lot = self.env['stock.lot'].create({
+            'name': 'Lot 1',
+            'product_id': product.id,
+            'lot_valuated': True,
+        })
+        lot.with_company(branch_company).write({
+            'standard_price': 100,
+        })
+        # Create a purchase order from the branch company for something other than 10
+        move = self.env['stock.move'].create({
+            'location_id': self.supplier_location.id,
+            'location_dest_id': branch_stock_location.id,
+            'price_unit': 100.00,
+            'product_id': product.id,
+            'product_uom': product.uom_id.id,
+            'product_uom_qty': 1,
+            'company_id': branch_company.id,
+
+        })
+        self.env['product.value'].with_company(branch_company).sudo().create({
+        'move_id': move.id,
+        'value': 100.0,
+        'company_id': branch_company.id,
+        'description': 'Test purchase at 100',
+        })
+        move._action_confirm()
+        move._action_assign()
+        move.move_line_ids.write({
+            'quantity': 1.0,
+            'lot_id': lot.id,
+        })
+        move.picked = True
+        move._action_done()
+
+        self.assertEqual(lot.with_company(branch_company).standard_price, 100.00)
+        # Simulate being logged in to both companies
+        lot_multi_company = lot.with_context(allowed_company_ids=[self.env.company.id, branch_company.id])
+        # Previously would not be able to find the related move and default the lot price to the standard price
+        self.assertEqual(lot_multi_company.with_company(self.env.company).total_value, 100.00)
