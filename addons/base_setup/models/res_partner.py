@@ -1,9 +1,5 @@
-import logging
 import datetime
 import re
-import requests
-import secrets
-import uuid
 
 import stdnum
 from stdnum import luhn
@@ -11,13 +7,12 @@ from stdnum.exceptions import InvalidChecksum, InvalidFormat
 from stdnum.util import clean
 
 from odoo import api, models, fields
-from odoo.tools import _, LazyTranslate, hash_sign
-from odoo.exceptions import ValidationError, UserError
+from odoo.tools import _, LazyTranslate
+from odoo.exceptions import ValidationError
 from odoo.addons.base.models.res_partner import EU_EXTRA_VAT_CODES
 
 
 _lt = LazyTranslate(__name__)
-_logger = logging.getLogger(__name__)
 
 
 EU_EXTRA_VAT_CODES_INV = {v: k for k, v in EU_EXTRA_VAT_CODES.items()}
@@ -91,19 +86,33 @@ _ref_vat = {
 class ResPartner(models.Model):
     _inherit = 'res.partner'
 
-    vies_valid = fields.Boolean(
-        string="Intra-Community Valid",
-        compute='_compute_vies_valid', store=True, readonly=False,
-        tracking=True,
-        help='European VAT numbers are automatically checked on the VIES database.',
-    )
-    # Field representing whether vies_valid is relevant for selecting a fiscal position on this partner
-    perform_vies_validation = fields.Boolean(compute='_compute_perform_vies_validation')
     # We put on inverse because a compute with a dependency to itself is not well managed in the ORM (it should be triggered first)
+    country_id = fields.Many2one(inverse='_inverse_vat', store=True)
+    vat = fields.Char(inverse='_inverse_vat', store=True)
+
+    def _check_vat(self, validation='error'):
+        for partner in self:
+            vat, _country_code = self._run_vat_checks(partner.commercial_partner_id.country_id, partner.vat,
+                                               partner_name=partner.name, validation=validation)
+            if vat != partner.vat:  # To avoid unnecessary queries (perf tested)
+                partner.vat = vat
 
     @api.model
     def _run_vat_checks(self, country, vat, partner_name='', validation='error'):
-        """ OVERRIDE """
+        """Checks a VAT number syntactically to ensure its validity upon saving.
+
+        :param country: a country to check for
+        :param vat: a string with the VAT number to check.
+        :param partner_name: to put into the error message
+        :param validation: if False, it will only return the formatted vat without checking if it valid.
+            if 'error', an incorrect number will raise and if 'setnull' it will just return an empty vat
+
+        :return: A two-elements tuple with:
+
+            1. The vat number
+            2. The country code of the country the VAT number was validated for, if it was validated.
+               False if it could not be validated against the provided or guessed country.
+        """
         if not country or not vat:
             return vat, False
         if 1 <= len(vat) <= 2:
@@ -161,143 +170,18 @@ class ResPartner(models.Model):
                 return '', code_to_check
         return vat_to_return, code_to_check
 
-    @api.depends_context('company')
-    @api.depends('vat')
-    def _compute_perform_vies_validation(self):
-        """ Determine whether to show VIES validity on the current VAT number """
-        for partner in self:
-            to_check = partner.vat
-            company_code = self.env.company.account_fiscal_country_id.code
-            partner.perform_vies_validation = (
-                to_check
-                and not to_check[:2].upper() == company_code
-                and self.env.company.vat_check_vies
-            )
+    def _inverse_vat(self):
+        self._check_vat()
 
-    @api.depends('vat')
-    def _compute_vies_valid(self):
-        """ Check the VAT number with VIES, if enabled."""
-        if not self.env['res.company'].sudo().search_count([('vat_check_vies', '=', True)]):
-            self.vies_valid = False
-            return
-
-        for partner in self:
-            if not partner.vat:
-                partner.vies_valid = False
-                continue
-            if partner.parent_id and partner.parent_id.vat == partner.vat:
-                partner.vies_valid = partner.parent_id.vies_valid
-                continue
-            status = partner._check_vies_iap()
-            partner._update_vies_status(status)
+    @api.onchange('vat', 'country_id')
+    def _onchange_vat(self):
+        self._check_vat(validation='')
 
     def _split_vat(self, vat):
         vat_prefix, vat_number = vat[:2].upper(), vat[2:].replace(' ', '')
         if not vat_prefix.isalpha():
             return '', vat
         return vat_prefix, vat_number
-
-    @api.model
-    def _get_iap_vies_credentials(self):
-        """
-        Return a couple (identifier, token) that is going to identify this db to IAP such that only
-        this one can request updates on a previously asked VIES check.
-        If they exist, we simply return them. If they don't, we create them in another cursor to
-        avoid the current transaction to be rolled back after the record has been created on IAP.
-        """
-        # No existing cron = no way for db to pull updates, thus no need to bother IAP
-        if not self.env.ref('base_vat.vies_iap_check_update', raise_if_not_found=False):
-            return "dummy_identifier", "dummy_token"  # ignored by IAP, same as neutralized
-
-        IrConfigParam = self.env['ir.config_parameter'].sudo()
-        identifier = IrConfigParam.get_str('iap_vies.client_identifier')
-        token = IrConfigParam.get_str('iap_vies.client_token')
-        if identifier and token:
-            return identifier, token
-
-        identifier = str(uuid.uuid4())
-        token = secrets.token_urlsafe()
-        with self.env.registry.cursor() as new_cursor:
-            IrConfigParamNewCursor = self.env(cr=new_cursor)['ir.config_parameter'].sudo()
-            IrConfigParamNewCursor.set_str('iap_vies.client_identifier', identifier)
-            IrConfigParamNewCursor.set_str('iap_vies.client_token', token)
-
-        return identifier, token
-
-    @api.model
-    def _get_iap_vies_endpoint(self):
-        prod, test = 'https://vies.api.odoo.com', 'https://vies.test.odoo.com'
-        default_endpoint = test if self.env.ref('base.module_base_vat').demo else prod
-        endpoint = self.env['ir.config_parameter'].sudo().get_str('iap_vies.endpoint', default_endpoint)
-        if endpoint not in (prod, test):
-            raise UserError(_('Invalid IAP VIES endpoint'))
-        return endpoint
-
-    def _check_vies_iap(self):
-        """Called when VAT is manually edited"""
-        self.ensure_one()
-        endpoint = self._get_iap_vies_endpoint()
-        client_identifier, client_token = self._get_iap_vies_credentials()
-        try:
-            req = requests.post(
-                endpoint + '/api/vies/1/check_validity',
-                data={
-                    "vat": self.vat,
-                    "db_uuid": self.env['ir.config_parameter'].sudo().get_str('database.uuid'),
-                    "client_identifier": client_identifier,
-                    "client_token": client_token,
-                    "webhook_url": self.get_base_url() + '/base_vat/1/webhook_update_vies',
-                    "webhook_token": hash_sign(self.sudo().env, "vies_check", self.vat, expiration_hours=24),  # See BaseVatWebhookController
-                },
-                timeout=20,
-            )
-            req.raise_for_status()
-        except requests.exceptions.RequestException:
-            _logger.exception("VIES check: call to IAP failed")
-            return "fault"
-        resp = req.json()
-        if not resp.get("status"):
-            _logger.error("VIES check: no status returned. Response: %s", resp)
-            return "fault"
-        return resp["status"]
-
-    @api.model
-    def _cron_check_vies_iap(self):
-        """Called by cron to check if IAP has any update on a previously requested VAT that was pending"""
-        endpoint = self._get_iap_vies_endpoint()
-        client_identifier, client_token = self._get_iap_vies_credentials()
-        try:
-            req = requests.post(
-                endpoint + '/api/vies/1/check_update',
-                data={
-                    "db_uuid": self.env['ir.config_parameter'].sudo().get_str('database.uuid'),
-                    "client_identifier": client_identifier,
-                    "client_token": client_token,
-                },
-                timeout=10,
-            )
-            req.raise_for_status()
-        except requests.exceptions.RequestException:
-            _logger.exception("Error while contacting IAP VIES")
-            return
-        resp = req.json()
-        _logger.info("IAP VIES check response: %s", resp)
-        for company_vat, company_status in resp.items():
-            partner = self.search([("vat", "=", company_vat)])
-            partner._update_vies_status(company_status)
-
-    def _update_vies_status(self, status):
-        self.vies_valid = status == "valid"
-        _logger.info("VIES status updated to %s for partner ids: %s", status, self.ids)
-        msg = None
-        if status == "pending":
-            msg = _("The VIES check is pending. The status will be updated soon.")
-        elif status == "fault":
-            msg = _("The VIES check failed. Please check the Tax ID manually.")
-        elif status in ("valid", "unassigned"):
-            msg = _("The Intra-Community validity has been updated.")
-        if msg:
-            self._message_log_batch(bodies={p._origin.id: msg for p in self if p._origin.id})
 
     @api.model
     def _check_vat_number(self, country_code, vat_number):
@@ -308,7 +192,6 @@ class ResPartner(models.Model):
 
     @api.model
     def _build_vat_error_message(self, country_code, wrong_vat, record_label):
-        # OVERRIDE account
         if self.env.context.get('company_id'):
             company = self.env['res.company'].browse(self.env.context['company_id'])
         else:
@@ -452,16 +335,13 @@ class ResPartner(models.Model):
             # For new TVA numbers, the last digit is a MOD11 checksum digit build with weighting pattern: 5,4,3,2,7,6,5,4
             num = [s for s in match.group(1) if s.isdigit()]        # get the digits only
             factor = (5, 4, 3, 2, 7, 6, 5, 4)
-            csum = sum([int(num[i]) * factor[i] for i in range(8)])
+            csum = sum(int(num[i]) * factor[i] for i in range(8))
             check = (11 - (csum % 11)) % 11
             return check == int(num[8])
         return False
 
-
     def is_valid_ruc_ec(self, vat):
-        if len(vat) in (10, 13) and vat.isdecimal():
-            return True
-        return False
+        return len(vat) in (10, 13) and vat.isdecimal()
 
     def check_vat_ec(self, vat):
         vat = clean(vat, ' -.').upper().strip()
@@ -476,7 +356,7 @@ class ResPartner(models.Model):
             else:
                 # invalid
                 return -1
-        checksum = extra + sum((8-i) * int(x) for i, x in enumerate(vat[:7]))
+        checksum = extra + sum((8 - i) * int(x) for i, x in enumerate(vat[:7]))
         return 'WABCDEFGHIJKLMNOPQRSTUV'[checksum % 23]
 
     # TODO: remove in master
@@ -498,7 +378,7 @@ class ResPartner(models.Model):
         '''
         m = self._check_vat_mx_re.fullmatch(vat)
         if not m:
-            #No valid format
+            # No valid format
             return False
         ano = int(m['ano'])
         if ano > 30:
@@ -520,7 +400,7 @@ class ResPartner(models.Model):
         Check Norway VAT number.See http://www.brreg.no/english/coordination/number.html
         """
         if len(vat) == 12 and vat.upper().endswith('MVA'):
-            vat = vat[:-3] # Strictly speaking we should enforce the suffix MVA but...
+            vat = vat[:-3]  # Strictly speaking we should enforce the suffix MVA but...
 
         if len(vat) != 9:
             return False
@@ -546,7 +426,7 @@ class ResPartner(models.Model):
     def check_vat_pe(self, vat):
         if len(vat) != 11 or not vat.isdigit():
             return False
-        dig_check = 11 - (sum([int('5432765432'[f]) * int(vat[f]) for f in range(0, 10)]) % 11)
+        dig_check = 11 - (sum(int('5432765432'[f]) * int(vat[f]) for f in range(0, 10)) % 11)
         if dig_check == 10:
             dig_check = 0
         elif dig_check == 11:
@@ -702,7 +582,7 @@ class ResPartner(models.Model):
         return check_digit == checksum_digit
 
     def check_vat_in(self, vat):
-        #reference from https://www.gstzen.in/a/format-of-a-gst-number-gstin.html
+        # reference from https://www.gstzen.in/a/format-of-a-gst-number-gstin.html
         if vat and len(vat) == 15:
             all_gstin_re = [
                 r'[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}[Z1-9A-J]{1}[0-9A-Z]{1}',  # Normal, Composite, Casual GSTIN
@@ -909,35 +789,3 @@ class ResPartner(models.Model):
         if self._check_tin_hu_companies_re.match(local_vat):
             return f'HU{local_vat[:8]}'
         return False
-
-    def _get_vat_required_valid(self, company=None):
-        # OVERRIDE
-        # If VIES validation does not apply to this partner (e.g. they
-        # are in the same country as the partner), then skip.
-        vat_required_valid = super()._get_vat_required_valid(company=company)
-        if (
-            company and company.country_id and self.with_company(company).perform_vies_validation
-            and ('EU' in company.country_id.country_group_codes or self.country_id and self.country_id.has_foreign_fiscal_position)
-        ):
-            vat_required_valid = vat_required_valid and self.vies_valid
-        return vat_required_valid
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        res = super().create(vals_list)
-        if self.env.context.get('import_file'):
-            res.env.remove_to_compute(self._fields['vies_valid'], res)
-        return res
-
-    def write(self, vals):
-        res = super().write(vals)
-        if self.env.context.get('import_file'):
-            self.env.remove_to_compute(self._fields['vies_valid'], self)
-        return res
-
-    def _create_contact_parent_company(self, values):
-        new_company = super()._create_contact_parent_company(values)
-        if new_company and self.vies_valid:
-            new_company.env.remove_to_compute(self._fields['vies_valid'], new_company)
-            new_company.vies_valid = self.vies_valid
-        return new_company
