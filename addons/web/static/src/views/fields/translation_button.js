@@ -2,7 +2,7 @@ import { localization } from "@web/core/l10n/localization";
 import { useOwnedDialogs } from "@web/core/utils/hooks";
 import { user } from "@web/core/user";
 import { TranslationDialog } from "./translation_dialog";
-
+export { TranslationButton } from "@web/views/fields/translation_components";
 import { Component } from "@odoo/owl";
 
 /**
@@ -37,8 +37,7 @@ export function useTranslationDialog() {
 
     return openTranslationDialog;
 }
-
-export class TranslationButton extends Component {
+export class TranslationButton2 extends Component {
     static template = "web.TranslationButton";
     static props = {
         fieldName: { type: String },

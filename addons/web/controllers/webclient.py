@@ -8,6 +8,8 @@ from odoo.http import request
 from odoo.http.stream import STATIC_CACHE_LONG
 from odoo.modules import Manifest
 from odoo.tools.misc import file_path
+from odoo.tools.translate import html_translate, xml_translate
+
 
 from .utils import _local_web_translations
 
@@ -120,3 +122,56 @@ class WebClient(http.Controller):
         } for tag, attrs in files]
 
         return request.make_json_response(data)
+
+
+class Translations(http.Controller):
+
+    @http.route("/web/webclient/get_translation_for_field", type="jsonrpc", methods=["POST"], auth="user")
+    def _get_translation_for_field(self, res_model, field_name, res_id, main_lang=None, target_lang=None, **kwargs):
+        field = self.env[res_model]._fields[field_name]
+        translation_mode = "xml" if callable(field.translate) else "text"
+
+        fun = getattr(self, f"_get_{translation_mode}_translation")
+        return fun(res_model, field_name, res_id, main_lang, target_lang, **kwargs)
+    
+    def _get_xml_translation_value(self, res_model, field_name, res_id, target_lang=None, **kwargs):
+        record = self.env[res_model].with_context(lang=target_lang, edit_translation=True).browse(res_id)
+        record.fetch([field_name])
+        return record[field_name]
+
+    def _get_xml_translation(self, res_model, field_name, res_id, target_lang=None, **kwargs):
+        base_lang = self.env[res_model].browse(res_id)._get_base_lang()
+        langs = self.env["res.lang"].sudo()._get_active_langs().sorted('name')
+        langs_code = [l.code for l in langs if l.code != target_lang]
+        if target_lang is None or target_lang not in langs_code:
+            target_lang = next(iter(langs_code), None)
+        value = self._get_xml_translation_value(res_model, field_name, res_id, target_lang=None, **kwargs)
+        languages = {l.code: {"name": l.name, "direction": l.direction, "is_base": l.code == base_lang} for l in langs}
+        return dict(
+            values={
+                [target_lang]: {
+                    "is_main": True,
+                    "value": value,
+                }
+            },
+            languages=languages,
+        )
+
+    def _get_text_translation(self, res_model, field_name, res_id, main_lang=None, target_lang=None, **kwargs):
+        if main_lang is None:
+            main_lang = self.env.user.lang
+        langs = self.env["res.lang"].sudo()._get_active_langs().sorted('name')
+        langs_code = [l.code for l in langs if l.code != target_lang]
+        if target_lang is None or target_lang not in langs_code:
+            target_lang = next(iter(langs_code), None)
+
+        record = self.env[res_model].with_context(prefetch_langs=True).browse(res_id)
+        record.fetch([field_name])
+        values = {
+            [lang]: {
+                "is_main": lang.code == main_lang,
+                "value": record.with_context(lang=lang.code)[field_name]
+            }
+            for lang in langs
+        }
+        return dict(values=values, languages={l.code: {"name": l.name, "direction": l.direction, "is_base": l.code == target_lang} for l in langs})
