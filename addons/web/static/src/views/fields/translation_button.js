@@ -2,7 +2,7 @@ import { localization } from "@web/core/l10n/localization";
 import { useOwnedDialogs } from "@web/core/utils/hooks";
 import { user } from "@web/core/user";
 import { TranslationDialog } from "./translation_dialog";
-export { TranslationButton } from "@web/views/fields/translation_components";
+export { TranslationButton } from "@web/views/fields/translation_components/translate_xml";
 import { Component } from "@odoo/owl";
 
 /**

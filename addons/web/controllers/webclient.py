@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import logging
+from hashlib import sha256
 
 import odoo.tools
 from odoo import http, release
@@ -123,55 +124,84 @@ class WebClient(http.Controller):
 
         return request.make_json_response(data)
 
+def digest_term(term):
+    return sha256(term.encode()).hexdigest()
+
 
 class Translations(http.Controller):
 
     @http.route("/web/webclient/get_translation_for_field", type="jsonrpc", methods=["POST"], auth="user")
-    def _get_translation_for_field(self, res_model, field_name, res_id, main_lang=None, target_lang=None, **kwargs):
+    def _get_translation_for_field(self, res_model, field_name, res_id, base_lang=None, target_lang=None, options=None):
         field = self.env[res_model]._fields[field_name]
-        translation_mode = "xml" if callable(field.translate) else "text"
+        translation_mode = "xml" if callable(field.translate) else "html" if field.type == "html" else "text"
 
         fun = getattr(self, f"_get_{translation_mode}_translation")
-        return fun(res_model, field_name, res_id, main_lang, target_lang, **kwargs)
+        return fun(res_model, field_name, res_id, base_lang, target_lang, options)
     
-    def _get_xml_translation_value(self, res_model, field_name, res_id, target_lang=None, **kwargs):
-        record = self.env[res_model].with_context(lang=target_lang, edit_translation=True).browse(res_id)
+    def _get_languages(self, base_lang, target_lang):
+        langs = self.env["res.lang"].sudo()._get_active_langs().sorted('name')
+        langs_code = [l.code for l in langs if l.code != base_lang]
+        if target_lang is None or target_lang not in langs_code:
+            target_lang = next(iter(langs_code), None)
+        return dict(
+            target_lang=target_lang,
+            languages={l.code: {"name": l.name, "direction": l.direction, "is_base": l.code == base_lang, "code": l.code} for l in langs}
+        )
+    
+
+    def _get_xml_translation_value(self, res_model, field_name, res_id, target_lang=None, options=None):
+        record = self.env[res_model].with_context(lang=target_lang, edit_translations=True).browse(res_id)
         record.fetch([field_name])
         return record[field_name]
 
-    def _get_xml_translation(self, res_model, field_name, res_id, target_lang=None, **kwargs):
+    def _get_xml_translation(self, res_model, field_name, res_id, base_lang, target_lang, options=None):
         base_lang = self.env[res_model].browse(res_id)._get_base_lang()
-        langs = self.env["res.lang"].sudo()._get_active_langs().sorted('name')
-        langs_code = [l.code for l in langs if l.code != target_lang]
-        if target_lang is None or target_lang not in langs_code:
-            target_lang = next(iter(langs_code), None)
-        value = self._get_xml_translation_value(res_model, field_name, res_id, target_lang=None, **kwargs)
-        languages = {l.code: {"name": l.name, "direction": l.direction, "is_base": l.code == base_lang} for l in langs}
+        target_lang, languages = self._get_languages(base_lang, target_lang).values()
+        print("lddsd", target_lang)
+        value = self._get_xml_translation_value(res_model, field_name, res_id, target_lang=target_lang, options=options)
         return dict(
             values={
-                [target_lang]: {
-                    "is_main": True,
-                    "value": value,
-                }
+                target_lang: value,
             },
             languages=languages,
+            type="xml"
         )
 
-    def _get_text_translation(self, res_model, field_name, res_id, main_lang=None, target_lang=None, **kwargs):
-        if main_lang is None:
-            main_lang = self.env.user.lang
-        langs = self.env["res.lang"].sudo()._get_active_langs().sorted('name')
-        langs_code = [l.code for l in langs if l.code != target_lang]
-        if target_lang is None or target_lang not in langs_code:
-            target_lang = next(iter(langs_code), None)
+    def _get_html_translation(self, *args, **kwargs):
+        res = self._get_text_translation(*args, **kwargs)
+        res["type"] = "html"
+        return res
 
+    def _get_text_translation(self, res_model, field_name, res_id, base_lang=None, target_lang=None, options=None):
+        if base_lang is None:
+            base_lang = self.env.user.lang
+        target_lang, languages = self._get_languages(base_lang, target_lang).values()
         record = self.env[res_model].with_context(prefetch_langs=True).browse(res_id)
         record.fetch([field_name])
         values = {
-            [lang]: {
-                "is_main": lang.code == main_lang,
-                "value": record.with_context(lang=lang.code)[field_name]
-            }
-            for lang in langs
+            lang: record.with_context(lang=lang)[field_name]
+            for lang in languages
         }
-        return dict(values=values, languages={l.code: {"name": l.name, "direction": l.direction, "is_base": l.code == target_lang} for l in langs})
+        return dict(
+            values=values,
+            languages=languages,
+            type="text"
+        )
+
+    @http.route("/web/webclient/save_translation_for_field", type="jsonrpc", methods=["POST"], auth="user")
+    def _save_translation_for_field(self, res_model, field_name, res_id, changes=None, base_lang=None, target_lang=None, options=None):
+        field = self.env[res_model]._fields[field_name]
+        translation_mode = "xml" if callable(field.translate) else "html" if field.type == "html" else "text"
+
+        fun = getattr(self, f"_save_{translation_mode}_translation")
+        return fun(res_model, field_name, res_id, changes, options=options)
+
+    def _save_xml_translation(self, res_model, field_name, res_id, changes, options=None):
+        record = self.env[res_model].browse(res_id)
+        record._update_field_translations(field_name, changes, digest=digest_term)
+        return self._get_translation_for_field(res_model, field_name, res_id, options=options)
+
+    def _save_text_translation(self, res_model, field_name, res_id, changes, options=None):
+        record = self.env[res_model].browse(res_id)
+        record[field_name] = changes;
+        return self._get_translation_for_field(res_model, field_name, res_id, options=options)

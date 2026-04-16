@@ -1,5 +1,5 @@
-import { useRef, useState } from "@web/owl2/utils";
-import { Component, onMounted, onWillStart, xml } from "@odoo/owl";
+import { onWillRender, reactive, useRef, useState, useSubEnv } from "@web/owl2/utils";
+import { Component, onWillStart, xml } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
 import { Dialog } from "@web/core/dialog/dialog";
 import { localization } from "@web/core/l10n/localization";
@@ -7,10 +7,12 @@ import { rpc } from "@web/core/network/rpc";
 import { user } from "@web/core/user";
 import { useOwnedDialogs } from "@web/core/utils/hooks";
 import { useDebounced } from "@web/core/utils/timing";
+import { memoize } from "@web/core/utils/functions";
+import { toRaw } from "@odoo/owl";
+import { Record } from "@web/model/record";
+import { Field } from "@web/views/fields/field";
+import { makeActiveField } from "@web/model/relational_model/utils";
 
-function buildKey(...args) {
-    return args.join("_");
-}
 
 function smoothStickyTop(stickyClass, ref) {
     let isScrolling = false;
@@ -57,13 +59,25 @@ const childrenLoopTemplate = xml`
 </t>
 `;
 
-const attributeTemplate = xml`
-<span class="o-att">
-    <span class="o-att-name" t-out="attribute[0]" />="<span class="o-att-value" t-out="attribute[1]"/>"
-</span>
+const translateNodeTemplate = xml`
+<t t-set="translateAttr" t-value="this.getTranslateAttributes(node)" />
+<input t-att="translateAttr" t-att-value="this.model.getHashChange(null, translateAttr['data-oe-translation-source-sha']) ?? (node.innerHTML or node.innerText)" class="ps-1" />
 `;
 
-const translateNodeTemplate = xml`<input t-att="getTranslateAttributes(node)" t-att-value="node.innerHTML" class="ps-1" />`;
+const attributeTemplate = xml`
+<span class="o-att">
+    <span class="o-att-name" t-out="attribute[0]" />=
+    <t t-set="attrToNode" t-value="this.parseAttrXML(attribute[1])" />
+    <t t-if="attrToNode">
+        <t t-call="${translateNodeTemplate }">
+            <t t-set="node" t-value="attrToNode" />
+        </t>
+    </t>
+    <t t-else="">
+        "<span class="o-att-value" t-out="attribute[1]"/>"
+    </t>
+</span>
+`;
 
 const nodeTemplate = xml`
 <t t-set="renderMode" t-value="this._renderMode(node)" />
@@ -89,63 +103,35 @@ const nodeTemplate = xml`
 </t>
 `;
 
-const LOCAL_STORAGE_PREFERRED_LANG_KEY = "web_studio.preferred.lang.to";
+const LOCAL_STORAGE_PREFERRED_LANG_KEY = "web.translate.field.preferred.lang.to";
 export class TranslateXml extends Component {
     static template = "web.TranslateXml";
     static props = {
-        changeDialogState: Function,
-        save: Function,
-        load: Function,
+        translateModel: Object
+        // save: Function,
+        // load: Function,
     };
 
     nodeTemplate = nodeTemplate;
+    childrenLoopTemplate = childrenLoopTemplate;
 
     setup() {
-        const prefLang = browser.localStorage.getItem(LOCAL_STORAGE_PREFERRED_LANG_KEY);
-        this.langs = [prefLang, user.context.lang].filter(Boolean);
-        this.state = useState({
-            lang: this.langs[0],
-        });
         this.onInput = useDebounced(this.onInput.bind(this), "animationFrame");
         this.root = useRef("root");
         this.langButtonsRef = useRef("langButtons");
         this.onScroll = smoothStickyTop("position-sticky", this.langButtonsRef);
 
-        onWillStart(() => this.load(null, this.state.lang));
-        onMounted(() => {
-            this.props.changeDialogState({
-                save: this.save.bind(this),
-            });
-        });
+        this.parseXML = memoize((value) => {
+            return new DOMParser().parseFromString(`<div>${value}</div>`, "application/xml");
+        })
     }
 
-    get translationMap() {
-        if (this._translationMap) {
-            return this._translationMap;
-        }
-        this._translationMap = new Map();
-        return this._translationMap;
+    get model() {
+        return this.props.translateModel;
     }
 
-    async load(data, lang) {
-        if (!data) {
-            data = await this.props.load({ lang });
-        }
-        data.xml = new DOMParser().parseFromString(data.xmlValue, "application/xml");
-        this._translationMap = null;
-        let baseLang;
-        const availableLangs = [];
-        for (const lang in data.languages) {
-            if (data.languages[lang].is_base) {
-                baseLang = lang;
-            } else {
-                availableLangs.push(lang);
-            }
-        }
-        this.state.baseLang = baseLang;
-        this.state.lang = lang && availableLangs.includes(lang) ? lang : availableLangs[0];
-        browser.localStorage.setItem(LOCAL_STORAGE_PREFERRED_LANG_KEY, this.state.lang);
-        Object.assign(this.state, data);
+    get currentValue() {
+        return this.parseXML(this.model.getValue());
     }
 
     computeInputWidth(value) {
@@ -157,63 +143,31 @@ export class TranslateXml extends Component {
     onInput(ev) {
         const target = ev.target;
         if (target.hasAttribute("data-oe-translation-state")) {
-            const attributesData = [
-                "data-oe-model",
-                "data-oe-id",
-                "data-oe-field",
-                "data-oe-translation-source-sha",
-            ];
-            const itemKey = buildKey(
-                ...attributesData.map((attName) => target.getAttribute(attName))
-            );
-            let translateItem = this.translationMap.get(itemKey, null);
-            if (!translateItem) {
-                translateItem = Object.fromEntries(
-                    attributesData.map((attName) => [
-                        attName.slice(8),
-                        target.getAttribute(attName),
-                    ])
-                );
-                this.translationMap.set(itemKey, translateItem);
-            }
-            translateItem.value = target.value;
-
+            this.model.setHashChange(null, target.getAttribute("data-oe-translation-source-sha"), target.value)
             target.dataset.oeTranslationState = "translated";
             target.dataset.width = this.computeInputWidth(target.value);
-            this.props.changeDialogState({ canSave: true });
         }
     }
 
-    async changeLang(lang) {
-        await this.load(null, lang);
-        this.props.changeDialogState({ canSave: false });
-    }
-
-    async save(nextLang) {
-        function getOrSet(obj, key) {
-            if (!(key in obj)) {
-                obj[key] = {};
+    static translatableAttrRe = new RegExp("(<span.*>)(.*)(</span>)");
+    parseAttrXML(string) {
+        string = string.trim();
+        if (string?.startsWith("<span data-oe-model=")) {
+            const matched = string.match(this.constructor.translatableAttrRe);
+            if (matched && matched.length === 4) {
+                const text = matched[2];
+                const dummy = this.parseXML(matched[1]+matched[3]).firstElementChild.firstElementChild;
+                dummy.innerText = text;
+                return dummy;
             }
-            return obj[key];
         }
-
-        const saveObj = {};
-        for (const item of this.translationMap.values()) {
-            const model = getOrSet(saveObj, item.model);
-            const resource = getOrSet(model, item.id);
-            const fieldShas = getOrSet(resource, item.field);
-            fieldShas[item["translation-source-sha"]] = item.value;
-        }
-        const data = await this.props.save(saveObj, this.state.lang, nextLang);
-        this.load(data);
-        this.props.changeDialogState({ canSave: false });
     }
 
     getTranslateAttributes(node) {
         const obj = Object.fromEntries(
             node.getAttributeNames().map((attName) => [attName, node.getAttribute(attName)])
         );
-        obj["data-width"] = this.computeInputWidth(node.innerHTML);
+        obj["data-width"] = this.computeInputWidth(node.innerHTML || node.innerText);
         return obj;
     }
 
@@ -229,41 +183,132 @@ export class TranslateXml extends Component {
     }
 }
 
-export class TranslateXmlDialog extends Component {
+class TranslateText extends Component {
+    static template = "web.TranslateText";
     static props = {
-        close: Function,
-        save: Function,
-        load: Function,
+        translateModel: Object
     };
-    static components = { Dialog, TranslateXml };
-    static template = "web.TranslateXmlDialog";
+
+    get model() {
+        return this.props.translateModel;
+    }
+
+    onChange(ev) {
+        const target = ev.target;
+        const lang = target.id;
+        const value = target.value;
+        this.model.setValue(lang, value);
+    }
+
     setup() {
-        this.state = useState({
-            canSave: false,
-        });
+        onWillRender(() => {
+            let baseLang = null;
+            this.languages = [];
+            for (const lang of Object.values(this.model.languages)) {
+                if (!baseLang && lang.is_base) {
+                    baseLang = lang;
+                } else {
+                    this.languages.push(lang);
+                }
+            }
+            this.baseLang = baseLang;
+        })
+    }
+}
+
+class TranslateHTML extends TranslateText {
+    static template = "web.TranslateHTML";
+    static components = {...TranslateText.components, Record, Field }
+
+    get fakeRecordProps() {
+
+        return {
+            fields: Object.fromEntries(Object.keys(this.model.languages).map(code => {
+                return [code, { type: "html" }]
+            })),
+            resModel: "prout",
+            resId: 1,
+            mode: "edit",
+            activeFields: Object.fromEntries(Object.keys(this.model.languages).map(code => {
+                return [code, makeActiveField()]
+            })),
+            hooks: {
+                onRecordChanged: (record, changes) => {
+                    for (const fname of record.data) {
+                        this.model.setValue(fname, record.data[fname])
+                    }
+                },
+            },
+            values: Object.fromEntries(Object.keys(this.model.languages).map(code => {
+                return [code, this.model.getValue(code)]
+            }))
+        }
+    }
+}
+
+
+class TranslateCp extends Component {
+    static template = "web.TranslateCp";
+    static components = {
+        TranslateText,
+        TranslateHTML,
+        TranslateXml,
+        Dialog
+    }
+    static props = ["*"];
+
+    model = reactive(new TranslateModel());
+
+    setup() {
+        useSubEnv({translateModel: this.model});
+        this.model = useState(this.model);
+        const prefLang = browser.localStorage.getItem(LOCAL_STORAGE_PREFERRED_LANG_KEY);
+        const langs = [prefLang, user.context.lang].filter(Boolean)
+        this.model.currentLang = langs[0];
+        this.model._load = this.load.bind(this);
+        this.model._save = async (...args) => {
+            await this.save(...args);
+            this.props.close();
+        };
+
+        //this.onInput = useDebounced(this.onInput.bind(this), "animationFrame");
+        //this.root = useRef("root");
+        //this.langButtonsRef = useRef("langButtons");
+        //this.onScroll = smoothStickyTop("position-sticky", this.langButtonsRef);
+
+        onWillStart(() => this.model.load({ lang: this.model.currentLang }));
     }
 
-    onChangeState(state = {}) {
-        Object.assign(this.state, state);
+    async load({lang}) {
+        return this.props.load({lang});
     }
 
-    async saveAndClose() {
-        await this.state.save();
-        this.props.close();
+    save({ lang, changes }) {
+        return this.props.save({ changes });
     }
+
 }
 
 export class TranslationButton extends Component {
     static template = "web.TranslationButton";
     static props = {
-        resId: Number,
-        resModel: String,
+        //resId: [Number, Boolean],
+        // resModel: String,
         fieldName: String,
+        record: Object,
         //translateMode: { validate: (mode) => ["arch", "combined_arch"].includes(mode) },
     };
 
     setup() {
         this.addDialog = useOwnedDialogs();
+    }
+
+    get resId() {
+        return this.props.record.resId
+    }
+
+    get resModel() {
+        return this.props.record.resModel
     }
 
     get isMultiLang() {
@@ -274,33 +319,110 @@ export class TranslationButton extends Component {
     }
     async onClick() {
         const load = async ({ lang }) => {
-            const data = await rpc("web/webclient/get_translation_for_field", {
-                res_id: this.props.resId,
-                res_model: this.props.resModel,
+            const data = await rpc("/web/webclient/get_translation_for_field", {
+                res_id: this.resId,
+                res_model: this.resModel,
+                field_name: this.props.fieldName,
                 target_lang: lang,
             });
-            data.xmlValue = data.xml_value;
-            delete data.xml_value;
             return data;
         };
 
-        const save = async (saveObj, currentLang, nextLang) => {
-            const data = await rpc("/web_studio/save_view_translations", {
-                view_id: this.props.resId,
-                data: saveObj,
-                current_lang: currentLang,
-                read_next: {
-                    lang: nextLang,
-                    translate_mode: this.props.translateMode,
-                },
+        const save = async ({changes, lang}) => {
+            const data = await rpc("/web/webclient/save_translation_for_field", {
+                res_model: this.resModel,
+                res_id: this.resId,
+                field_name: this.props.fieldName,
+                changes,
+                target_lang: lang,
             });
-            data.xmlValue = data.xml_value;
-            delete data.xml_value;
             return data;
         };
-        this.addDialog(TranslateXmlDialog, {
+        this.addDialog(TranslateCp, {
             load,
             save,
+        }, {
+            onClose: () => {
+                this.props.record.model.load();
+            }
         });
+    }
+}
+
+class TranslateModel {
+    constructor() {
+        this.currentLang = null;
+        this.translateMode = null;
+        this.languages = {};
+
+        this.values = {};
+        this._changes = {};
+        this._hashChanges = {};
+
+        this._load = () => ({});
+        this._save = () => ({});
+    }
+
+    async load(params={}) {
+        const data = await this._load(params);
+        this._selfUpdate(data);
+    }
+
+    _selfUpdate(data={}) {
+        const { languages, type, values } = data;
+
+        Object.assign(this, {
+            languages: languages ?? this.languages,
+            translateMode: type ?? this.translateMode,
+        });
+        Object.assign(this.values, values ?? {});
+        if (!(this.currentLang in this.values)) {
+            this.currentLang = Object.keys(values)[0];
+        }
+    }
+
+    async save(params={}) {
+        const changes = this.translateMode === "xml" ? toRaw({...this._hashChanges}) : toRaw({...this._changes});
+        const data = await this._save({ changes, ...params });
+        this._selfUpdate(data);
+    }
+
+    getValue(lang=null) {
+        lang ??= this.currentLang;
+        return this._changes[lang] ?? this.values[lang];
+    }
+
+    setValue(lang, value) {
+        this._changes[lang] = value;
+    }
+
+    getLang(lang=null) {
+        lang ??= this.currentLang;
+        return this.languages[lang]
+    }
+
+    getHashChange(lang=null, hash=null) {
+        lang ??= this.currentLang;
+        return this._hashChanges[lang]?.[hash]
+    }
+
+    setHashChange(lang=null, hash=null, value) {
+        lang ??= this.currentLang;
+        this._hashChanges[lang] ??= {};
+        this._hashChanges[lang][hash] = value;
+    }
+
+    get canSave() {
+        if (this.translateMode === "xml") {
+            return Object.keys(this._hashChanges).length;
+        }
+        return Object.keys(this._changes).length;
+    }
+
+    async changeLang(lang) {
+        if (this.getValue(lang) === undefined) {
+            await this.load({ lang });
+        }
+        this.currentLang = lang;
     }
 }

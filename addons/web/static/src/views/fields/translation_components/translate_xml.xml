@@ -5,26 +5,68 @@
     <div class="o-translate-full-xml position-relative d-flex flex-column overflow-auto" t-on-input="this.onInput" t-custom-ref="root" t-on-scroll="this.onScroll">
         <div class="d-flex gap-1 align-items-center fs-3 o-translate-lang-buttons" t-custom-ref="langButtons">
             <span>Translate into</span>
-            <t t-foreach="this.state.languages" t-as="lang" t-key="lang">
-                <t t-set="langData" t-value="this.state.languages[lang]" />
-                <button t-if="!langData.is_base" t-on-click="() => this.changeLang(lang)" class="btn btn-secondary" t-attf-class="{{lang === this.state.lang ? 'active' : ''}}" t-out="langData.name"/>
+            <t t-foreach="this.languages" t-as="lang" t-key="lang.code">
+                <button t-if="!lang.is_base" t-on-click="() => this.model.changeLang(lang.code)" class="btn btn-secondary" t-attf-class="{{lang.code === this.model.currentLang ? 'active' : ''}}" t-out="lang.name"/>
             </t>
         </div>
         <!-- Force display in LTR for the XML -->
-        <div class="o-node-list" dir="ltr" t-attf-style="--ws-to-translate-dir: {{ this.state.languages[this.state.baseLang].direction }}; --ws-translated-dir: {{ this.state.languages[this.state.lang].direction }};">
-            <t t-call="{{ this.nodeTemplate }}" >
-                <t t-set="node" t-value="this.state.xml.firstElementChild" />
+        <div class="o-node-list" dir="ltr" t-attf-style="--ws-to-translate-dir: {{ this.model.getLang().direction }}; --ws-translated-dir: {{ this.model.getLang().direction }};">
+            <t t-call="{{ this.childrenLoopTemplate }}" >
+                <t t-set="node" t-value="this.currentValue.firstElementChild" />
             </t>
         </div>
     </div>
 </t>
 
-<t t-name="web.TranslateXmlDialog">
+<t t-name="web.TranslateText">
+    <div>
+        <div>
+            <label t-att-for="this.baseLang.code" t-out="this.baseLang.name" />
+            <input t-att-id="this.baseLang.code" t-att-value="this.model.getValue(this.baseLang.code)" t-on-change="this.onChange"/>
+        </div>
+
+        <div t-foreach="this.languages" t-as="lang" t-key="lang.code">
+            <label t-att-for="lang.code" t-out="lang.name" />
+            <input t-att-id="lang.code" t-att-value="this.model.getValue(lang.code)" t-on-change="this.onChange"/>
+        </div>
+    </div>
+</t>
+
+<t t-name="web.TranslateHTML">
+    <div>
+        <Record t-props="this.fakeRecordProps" t-slot-scope="slot">
+        <div>
+                <Field name="this.baseLang.code" record="slot.record" t-key="this.baseLang.code"/>
+        </div>
+
+        <div>
+            <div class="d-flex gap-1 align-items-center fs-3 o-translate-lang-buttons" t-custom-ref="langButtons">
+                <span>Translate into</span>
+                <t t-foreach="this.languages" t-as="lang" t-key="lang.code">
+                    <button t-if="!lang.is_base" t-on-click="() => this.model.changeLang(lang.code)" class="btn btn-secondary" t-attf-class="{{lang.code === this.model.currentLang ? 'active' : ''}}" t-out="lang.name"/>
+                </t>
+            </div>
+
+            <Field name="this.model.currentLang" record="slot.record" t-key="this.model.currentLang"/>
+        </div>
+        </Record>
+    </div>
+</t>
+
+<t t-name="web.TranslateCp">
     <Dialog size="'xl'" title.translate="Translate Report" contentClass="'o_translation_dialog'" bodyClass="'d-flex p-0'">
-        <TranslateXml load="this.props.load" save="this.props.save" changeDialogState.bind="this.onChangeState"/>
+        <t t-if="this.model.translateMode === 'xml'" >
+            <TranslateXml translateModel="this.model"/>
+        </t>
+        <t t-elif="this.model.translateMode === 'text'" >
+            <TranslateText translateModel="this.model"/>
+        </t>
+        <t t-elif="this.model.translateMode === 'html'">
+            <TranslateHTML translateModel="this.model"/>
+        </t>
         <t t-set-slot="footer">
             <div class="d-flex w-100 gap-1">
-                <button class="btn btn-primary" t-att-disabled="!this.state.canSave" t-on-click="() => this.saveAndClose()">Save</button>
+                <button class="btn btn-primary" t-att-disabled="!this.model.canSave" t-on-click="() => this.model.save()">Save</button>
                 <button class="btn btn-secondary" t-on-click="() => this.props.close()">Discard</button>
             </div>
         </t>
