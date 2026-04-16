@@ -1,7 +1,6 @@
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { stepUtils } from "@web_tour/tour_utils";
-import { showProductColumn } from "@account/js/tours/tour_utils";
 
 import { markup } from "@odoo/owl";
 
@@ -725,7 +724,6 @@ stepUtils.autoExpandMoreButtons(),
 },
 // Create a quotation
 ...stepUtils.statusbarButtonsSteps('New Quotation', markup(_t('<p><b>Create a quotation</p>'))),
-...showProductColumn("product_template_id"),
 {
     isActive: ["desktop"],
     trigger: ".o_field_widget[name=order_line] .o_field_x2many_list_row_add > button",
@@ -745,7 +743,7 @@ stepUtils.autoExpandMoreButtons(),
      * This selector will still only ever select one element.
      */
     isActive: ["desktop"],
-    trigger: ".o_field_widget[name=product_id] input, .o_field_widget[name=product_template_id] input",
+    trigger: ".o_field_sol_label_text textarea.o_input",
     content: _t("Select a product, or create a new one on the fly. The product will define the default sales price (that you can change), taxes and description automatically."),
     tooltipPosition: "right",
     run: "edit the_flow.product",
@@ -806,7 +804,7 @@ stepUtils.autoExpandMoreButtons(),
      * This selector will still only ever select one element.
      */
     isActive: ["desktop"],
-    trigger: ".o_field_widget[name=product_id] input, .o_field_widget[name=product_template_id] input",
+    trigger: '.o_field_widget[name=name] textarea',
     content: _t("Select a product"),
     tooltipPosition: "right",
     run: "edit the_flow.service",

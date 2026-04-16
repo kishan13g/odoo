@@ -594,6 +594,7 @@ export const sectionAndNoteFieldOne2Many = {
 export const sectionAndNoteText = {
     component: SectionAndNoteText,
     additionalClasses: ["o_field_text"],
+    extractProps: (_staticInfo, _dynamicInfo) => ({}),
 };
 
 export const listSectionAndNoteText = {

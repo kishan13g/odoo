@@ -1,5 +1,3 @@
-import { showProductColumn } from "@account/js/tours/tour_utils";
-
 export function createNewSalesOrder() {
     return [
         {
@@ -42,10 +40,9 @@ export function selectPricelist(pricelistName) {
 
 export function addProduct(productName, rowNumber=1) {
     return [
-        ...showProductColumn("product_template_id"),
         {
             content: `Add product ${productName}`,
-            trigger: 'button:contains("Add a product")',
+            trigger: 'button:contains("Add Line")',
             run: 'click',
         },
         {
@@ -53,7 +50,7 @@ export function addProduct(productName, rowNumber=1) {
             trigger: `.o_data_row:nth-child(${rowNumber})`,
         },
         {
-            trigger: '.o_selected_row input',
+            trigger: '.o_selected_row textarea.o_input',
             run: `edit ${productName}`,
         },
         {
@@ -80,25 +77,28 @@ export function clickSomewhereElse() {
 
 export function checkSOLDescriptionContains(productName, text) {
     // TODO in the future: look directly into the textarea value
-    let trigger = '.o_field_product_label_section_and_note_cell';
+    let trigger = '.o_field_sol_label_text';
     if (productName) {
-        trigger = `${trigger}:has(:contains("${productName}"), input:value("${productName}"))`;
+        trigger += `:contains("${productName}")`;
     }
     if (text) {
-        trigger = `${trigger} .o_input`;
+        // for checking multiline comments
+        for (const line of text.split("\n")) {
+            trigger += `:contains("${line}")`;
+        }
     }
     return { trigger };
 }
 
 export function editLineMatching(productName, text) {
-    let base_step = checkSOLDescriptionContains(productName, text);
+    const base_step = checkSOLDescriptionContains(productName, text);
     base_step['run'] = 'click';
-    return [...showProductColumn("product_template_id"), base_step];
+    return base_step;
 }
 
 export function editConfiguration() {
     return {
-        trigger: '.o_selected_row button.fa-pencil',
+        trigger: '.o_field_sol_label_text button.fa-pencil',
         run: 'click',
     }
 }

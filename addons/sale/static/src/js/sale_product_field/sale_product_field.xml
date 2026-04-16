@@ -3,7 +3,7 @@
 <templates xml:space="preserve">
 
     <t t-name="sale.SaleProductField" t-inherit="account.ProductLabelSectionAndNoteField" t-inherit-mode="primary">
-        <xpath expr="//Many2One" position="after">
+        <Many2One position="after">
             <!-- Show configuration button for custom lines/products -->
             <button
                 t-if="!this.props.readonly and this.hasConfigurationButton"
@@ -15,7 +15,7 @@
                 t-att-data-tooltip="this.configurationButtonHelp"
                 t-on-click="this.onEditConfiguration"
             />
-        </xpath>
+        </Many2One>
     </t>
 
 </templates>

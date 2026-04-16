@@ -1,7 +1,7 @@
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { stepUtils } from "@web_tour/tour_utils";
-import { showProductColumn } from "@account/js/tours/tour_utils";
+import { showDescriptionColumn, showProductColumn } from "@account/js/tours/tour_utils";
 
 import { markup } from "@odoo/owl";
 
@@ -85,27 +85,21 @@ registry.category("web_tour.tours").add('account_tour', {
         content: _t("Create the product."),
         run: "click",
     },
+    ...showDescriptionColumn(),
     {
-        trigger: `.o_form_view_container${accountTourSteps.draftInvoiceSelector} div[name=invoice_line_ids] div[name=product_id] button[id=labelVisibilityButtonId]`,
-        content: _t("Click here to add a description to your product."),
+        trigger: `.o_form_view_container${accountTourSteps.draftInvoiceSelector} div[name=invoice_line_ids] .o_field_account_label_text textarea`,
+        content: _t("Go to next line in field for start typing the description."),
         tooltipPosition: "bottom",
-        run: "click",
+        run: "press ArrowRight && press Enter",
     },
     {
-        trigger: `.o_form_view_container${accountTourSteps.draftInvoiceSelector} div[name=invoice_line_ids] div[name=product_id] textarea`,
+        trigger: `.o_form_view_container${accountTourSteps.draftInvoiceSelector} div[name=invoice_line_ids] .o_field_account_label_text textarea`,
         content: _t("Add a description to your item."),
         tooltipPosition: "bottom",
-        run: "edit A very useful description.",
-    },
-    {
-        isActive: ["auto"],
-        trigger: `.o_form_view_container${accountTourSteps.draftInvoiceSelector} div[name=invoice_line_ids] div[name=product_id] textarea`,
         run: function () {
-            // Since the t-on-change of the input is not triggered by the run: "edit" action,
-            // we need to dispatch the event manually requiring a function.
-            const input = this.anchor;
-            input.dispatchEvent(new InputEvent("input"));
-            input.dispatchEvent(new Event("change"));
+            this.anchor.value += "A very useful description.";
+            this.anchor.dispatchEvent(new Event("input"));
+            this.anchor.dispatchEvent(new Event("change"));
         },
     },
     {

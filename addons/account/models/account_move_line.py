@@ -383,7 +383,6 @@ class AccountMoveLine(models.Model):
     product_uom_id = fields.Many2one(
         comodel_name='uom.uom',
         string='Unit',
-        domain="[('id', 'in', allowed_uom_ids)]",
         compute='_compute_product_uom_id', store=True, readonly=False, precompute=True,
         ondelete="restrict",
     )
@@ -1075,13 +1074,8 @@ class AccountMoveLine(models.Model):
 
     @api.depends('product_id', 'product_id.uom_id', 'product_id.uom_ids', 'product_id.extra_uom_ids')
     def _compute_allowed_uom_ids(self):
-        lines_without_product = self.filtered(lambda l: not l.product_id)
-        all_uoms = self.env['uom.uom'].search([]) if lines_without_product else self.env['uom.uom']
         for line in self:
-            if line.product_id:
-                line.allowed_uom_ids = line.product_id._get_available_uoms()
-            else:
-                line.allowed_uom_ids = all_uoms
+            line.allowed_uom_ids = line.product_id._get_available_uoms()
 
     @api.depends('product_id')
     def _compute_product_uom_id(self):
