@@ -6,6 +6,7 @@
         position: fixed;
         top: 0;
         left: 0;
+        z-index: $zindex-toast;
     }
 }
 .modal-footer .o_selection_box {
