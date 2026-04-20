@@ -1,5 +1,4 @@
-
-.s_share {
+.s_share:not([data-vcss]) {
     user-select: none;
     // Default icon size used by the builder RangeWithNumberInput control
     // Inherit to icons so the option panel reads 40px initially
