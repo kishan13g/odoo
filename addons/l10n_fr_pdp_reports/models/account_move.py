@@ -1,9 +1,9 @@
 import logging
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
 from odoo.addons.l10n_fr_pdp_reports.utils import drom_com_territories
-from odoo.addons.l10n_fr_pdp_reports.models.pdp_flow import FLOW_OPEN_STATES, FLOW_SENT_STATES
+from odoo.addons.l10n_fr_pdp_reports.models.pdp_flow import FLOW_OPEN_STATES, FLOW_SENT_STATES, FLOW_OPEN_STATES_SELECTION, FLOW_SENT_STATES_SELECTION
+from odoo.exceptions import UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -11,25 +11,23 @@ _logger = logging.getLogger(__name__)
 class AccountMove(models.Model):
     _inherit = 'account.move'
 
+    l10n_fr_pdp_original_flow_id = fields.Many2one(  # first flow for this move (can be a rectificative flow)
+        comodel_name='l10n.fr.pdp.reports.flow',
+        readonly=True,
+        store=True,
+        compute='_compute_l10n_fr_pdp_original_flow_id',
+        string="Initial PDP Flow",
+    )
     l10n_fr_pdp_flow_ids = fields.Many2many(
         comodel_name='l10n.fr.pdp.reports.flow',
-        relation='l10n_fr_pdp_reports_flow_move_rel',
-        column1='move_id',
-        column2='flow_id',
         string="PDP Flows",
-        readonly=True,
-        copy=False,
+        compute='_compute_l10n_fr_pdp_flow_10_fields'
     )
-
     l10n_fr_pdp_status = fields.Selection(
         selection=[
             ('out_of_scope', "Out of scope"),
-            ('pending', "Pending"),
-            ('ready', "Ready to send"),
             ('error', "Error"),
-            ('sent', "Sent"),
-            ('cancelled', "Cancelled"),
-        ],
+        ] + FLOW_OPEN_STATES_SELECTION + FLOW_SENT_STATES_SELECTION,
         string="E-Reporting Status",
         compute='_compute_l10n_fr_pdp_status',
         store=True,
@@ -37,125 +35,195 @@ class AccountMove(models.Model):
         help="Lifecycle of the invoice within the French PDP reporting process.",
     )
     l10n_fr_pdp_display_info = fields.Boolean(related='company_id.l10n_fr_f10_enable_reporting')
+    l10n_fr_pdp_is_flow_10_scope = fields.Selection(
+        selection=[('transaction', 'Transaction'), ('payment', 'Payment')],
+        compute='_compute_l10n_fr_pdp_is_flow_10_scope',
+    )
+    l10n_fr_pdp_error_message = fields.Text(
+        string="Flow 10 blocking errors",
+        compute='_compute_l10n_fr_pdp_flow_10_fields',
+    )
+    l10n_fr_pdp_has_error = fields.Boolean(
+        compute='_compute_l10n_fr_pdp_has_error',
+        store=True,
+        readonly=True,
+    )
 
     # -------------------------------------------------------------------------
     # Compute Methods
     # -------------------------------------------------------------------------
 
     @api.depends(
-        'state',
+        'date',
         'move_type',
-        'partner_id',
-        'partner_id.vat',
-        'partner_id.country_id',
-        'commercial_partner_id',
-        'company_id',
         'company_id.account_fiscal_country_id',
-        'company_id.partner_id.vat',
-        'l10n_fr_pdp_flow_ids.state',
-        'l10n_fr_pdp_flow_ids.error_move_ids',
-        'l10n_fr_pdp_flow_ids.period_status',
-        'is_move_sent',
+        'commercial_partner_id.country_id',
+        'commercial_partner_id.vat',
+        'l10n_fr_pdp_has_error',
+        'line_ids.matched_debit_ids.debit_move_id',
+        'line_ids.matched_credit_ids.credit_move_id',
+        'l10n_fr_pdp_original_flow_id',
     )
     def _compute_l10n_fr_pdp_status(self):
         for move in self:
-            is_sale = move.is_sale_document(include_receipts=True)
-            is_purchase = move.is_purchase_document(include_receipts=False)  # Purchase receipts are out of scope as B2B can't be receipts and there is not VAT to report on B2C purchases.
-
-            # Not posted or not a supported document -> not applicable
-            if move.state != 'posted' or not (is_sale or is_purchase):
-                move.l10n_fr_pdp_status = False
-                continue
-
-            # Check if move is out of scope.
-            in_scope = (
-                bool(move._get_l10n_fr_pdp_transaction_type())
-                if is_sale
-                else move._is_international_partner_for_purchase()
-            )
-            if not in_scope:
+            if not move.l10n_fr_pdp_is_flow_10_scope:
                 move.l10n_fr_pdp_status = 'out_of_scope'
-                continue
-
-            # Check if move is in any flow
-            flows = move.l10n_fr_pdp_flow_ids
-            if not flows:
-                # In-scope posted document not aggregated yet.
-                move.l10n_fr_pdp_status = 'pending'
-                continue
-
-            # Get the most relevant flow for this move (prioritize non-sent flows),
-            # then pick the most recent one to avoid stale status from older flows.
-            sorted_flows = flows.sorted('id')
-            relevant_flow = next(
-                (flow for flow in sorted_flows if flow.state not in FLOW_SENT_STATES),
-                False,
-            ) or sorted_flows[0]
-
-            # Check if move has validation errors in the relevant flow
-            has_errors = move in relevant_flow.error_move_ids
-
-            # v1.2 Status logic based on period_status:
-            # - open period -> pending (users have time to fix errors)
-            # - grace period -> error (if validation errors) OR ready (if valid)
-            # - closed period -> sent (if flow sent) OR error (will be in auto-created RE)
-
-            # Recompute directly to avoid stale cached value when "today" changes
-            # (especially in cron/time-window transitions and tests patching today).
-            period_status = relevant_flow._get_period_status()
-            state = relevant_flow.state
-
-            # Priority 1: Flow already sent/completed
-            if state in FLOW_SENT_STATES:
-                if has_errors and relevant_flow.transport_status == 'PARTIAL_REJECTED':
-                    move.l10n_fr_pdp_status = 'error'
-                else:
-                    move.l10n_fr_pdp_status = 'sent'
-            elif state == 'cancelled':
-                move.l10n_fr_pdp_status = 'cancelled'
-            # Open period: users have time to fix errors, stay pending.
-            elif period_status == 'open':
-                move.l10n_fr_pdp_status = 'pending'
-            # Grace/closed: validation errors are surfaced.
-            elif has_errors:
+            elif move.l10n_fr_pdp_has_error:
                 move.l10n_fr_pdp_status = 'error'
-            # Flow built and valid: ready to send (even on due day / after if not sent yet).
-            elif state == 'ready':
-                move.l10n_fr_pdp_status = 'ready'
+            elif not move.l10n_fr_pdp_flow_ids:
+                move.l10n_fr_pdp_status = None
             else:
-                move.l10n_fr_pdp_status = 'pending'
+                move.l10n_fr_pdp_status = move.l10n_fr_pdp_flow_ids[-1].state
+
+    @api.depends(
+        'date',
+        'move_type',
+        'company_id.account_fiscal_country_id',
+        'commercial_partner_id.country_id',
+        'commercial_partner_id.vat',
+        'move_type',
+        'l10n_fr_pdp_has_error',
+        'line_ids.matched_debit_ids.debit_move_id',
+        'line_ids.matched_credit_ids.credit_move_id',
+        'l10n_fr_pdp_is_flow_10_scope',
+    )
+    def _compute_l10n_fr_pdp_original_flow_id(self):
+        for move in self:
+            if move.state == 'draft':
+                continue
+            if move.l10n_fr_pdp_original_flow_id.state not in FLOW_SENT_STATES: # once a move has been sent in a flow, do not change it's original flow !
+                if not move.l10n_fr_pdp_is_flow_10_scope:
+                    move.l10n_fr_pdp_original_flow_id = None
+                else:
+                    report_type = move.l10n_fr_pdp_is_flow_10_scope
+                    move.l10n_fr_pdp_original_flow_id = self.env['l10n.fr.pdp.reports.flow'].\
+                        _get_open_flow_and_create_if_needed(move, report_type)
+            elif move.move_type == 'entry' and not move.l10n_fr_pdp_is_flow_10_scope:
+                # if move is entry and has sent l10n_fr_pdp_original_flow_id and scope is now None
+                # it means it's a payment that has been unreconciled after been send
+                # -> we ensure there is an open payment flow to rectify the period
+                self.env['l10n.fr.pdp.reports.flow']._get_open_flow_and_create_if_needed(move, 'payment')
+
+    @api.depends(
+        'state',
+        'is_move_sent',
+        'move_type',
+        'company_id.account_fiscal_country_id',
+        'commercial_partner_id.country_id',
+        'commercial_partner_id.vat',
+        'line_ids.matched_debit_ids.debit_move_id',
+        'line_ids.matched_credit_ids.credit_move_id',
+    )
+    def _compute_l10n_fr_pdp_has_error(self):
+        for move in self:
+            move.l10n_fr_pdp_has_error = bool(move._get_l10n_fr_pdp_errors(lazy=True))
+
+    @api.depends(
+        'move_type',
+        'company_id.account_fiscal_country_id',
+        'commercial_partner_id.country_id',
+        'commercial_partner_id.vat',
+        'line_ids.matched_debit_ids.debit_move_id',
+        'line_ids.matched_credit_ids.credit_move_id',
+    )
+    def _compute_l10n_fr_pdp_is_flow_10_scope(self):
+        for move in self:
+            if not move.company_id.l10n_fr_f10_enable_reporting:
+                move.l10n_fr_pdp_is_flow_10_scope = None
+                continue
+            if (
+                (move.is_sale_document(include_receipts=True) and move._get_l10n_fr_pdp_transaction_type())
+                or (move.is_purchase_document(include_receipts=False) and move._is_b2bi_partner_for_purchase())
+            ):
+                move.l10n_fr_pdp_is_flow_10_scope = 'transaction'
+            elif (
+                move.move_type == 'entry' and move._l10n_fr_pdp_get_matched_transaction()
+            ):
+                move.l10n_fr_pdp_is_flow_10_scope = 'payment'
+            else:
+                move.l10n_fr_pdp_is_flow_10_scope = None
+
+    @api.depends(
+        'date',
+        'move_type',
+        'company_id.account_fiscal_country_id',
+        'commercial_partner_id.country_id',
+        'commercial_partner_id.vat',
+        'line_ids.matched_debit_ids.debit_move_id',
+        'line_ids.matched_credit_ids.credit_move_id',
+        'l10n_fr_pdp_original_flow_id',
+        'l10n_fr_pdp_is_flow_10_scope',
+    )
+    def _compute_l10n_fr_pdp_flow_10_fields(self):
+        for move in self:
+            ### FLOW IDS ###
+            # original flow is rectificative : get it and later rectificative flows
+            if move.l10n_fr_pdp_original_flow_id.initial_flow_id:
+                rectificative_flows = move.l10n_fr_pdp_original_flow_id.initial_flow_id.rectificative_flow_ids
+                move.l10n_fr_pdp_flow_ids = rectificative_flows.filtered(
+                    lambda flow: flow.id >= move.l10n_fr_pdp_original_flow_id.id
+                )
+            # original flow is initial
+            elif move.l10n_fr_pdp_original_flow_id:
+                move.l10n_fr_pdp_flow_ids = move.l10n_fr_pdp_original_flow_id + move.l10n_fr_pdp_original_flow_id.rectificative_flow_ids
+            else:
+                move.l10n_fr_pdp_flow_ids = None
+
+            ### ERROR MESSAGE ###
+            errors = move._get_l10n_fr_pdp_errors()
+            move.l10n_fr_pdp_error_message = '- ' + '\n- '.join(errors) if errors else None
+
+
+    def _l10n_fr_pdp_get_matched_transaction(self):
+        self.ensure_one()
+        for move in self._get_reconciled_amls().move_id:
+            if move.l10n_fr_pdp_is_flow_10_scope == 'transaction' and (
+                move._is_downpayment()
+                or any(tax.tax_exigibility == 'on_payment' for tax in move.invoice_line_ids.tax_ids)
+            ):
+                return move
 
     # -------------------------------------------------------------------------
     # Business Methods
     # -------------------------------------------------------------------------
 
-    @api.model
-    def _get_l10n_fr_pdp_flow_domain(self, company, reporting_date):
-        """Return domain for invoices eligible for PDP flow on given date."""
-        reporting_date = fields.Date.to_date(reporting_date)
-        return [
-            ('company_id', '=', company.id),
-            ('state', '=', 'posted'),
-            ('move_type', 'in', self.get_sale_types(include_receipts=True)),
-            '|',
-            ('invoice_date', '=', reporting_date),
-            '&',
-            ('invoice_date', '=', False),
-            ('date', '=', reporting_date),
-        ]
+    def _get_l10n_fr_pdp_errors(self, lazy=False):
+        """Return the list of validation errors for this move in the context of PDP reporting."""
+        self.ensure_one()
+        if self.state != 'posted' or self.l10n_fr_pdp_is_flow_10_scope != 'transaction':
+            return []
+        transaction_type = self._get_l10n_fr_pdp_transaction_type()
+        def check():
+            if transaction_type == 'b2bi':
+                if self.is_sale_document(include_receipts=True) and not self.is_move_sent:
+                    yield _("Invoice/credit note has not been sent to the customer.")
+
+                try:
+                    self.commercial_partner_id.check_vat()
+                except ValidationError:
+                    yield _("Invalid partner VAT (%(vat)s).", vat=self.commercial_partner_id.vat)
+
+                # TODO add check move names and adresses of move & linked moves and add baje checks
+
+        if lazy:
+            error = next(check(), False)
+            return [error] if error else []
+        return list(check())
+
 
     def _get_l10n_fr_pdp_transaction_type(self):
-        """Classify invoice for PDP reporting: b2c, international, or False (domestic B2B)."""
+        """Classify invoice for PDP reporting: b2c, b2bi, or False (domestic B2B)."""
         self.ensure_one()
         # Use the centralized DROM-COM logic
+        move = self._l10n_fr_pdp_get_matched_transaction() if self.move_type == 'entry' else self
         return drom_com_territories.get_transaction_flow_type(
-            company_country=self.company_id.account_fiscal_country_id.code,
-            partner_country=self.commercial_partner_id.country_id.code,
-            partner_vat=self.commercial_partner_id.vat,
+            company_country=move.company_id.account_fiscal_country_id.code,
+            partner_country=move.commercial_partner_id.country_id.code,
+            partner_vat=move.commercial_partner_id.vat,
         )
 
-    def _is_international_partner_for_purchase(self):
-        """Return True when a vendor bill partner is treated as international for Flux 10."""
+    def _is_b2bi_partner_for_purchase(self):
+        """Return True when a vendor bill partner is treated as b2bi for Flux 10."""
         self.ensure_one()
         company_country_code = self.company_id.account_fiscal_country_id.code
         partner_country_code = self.commercial_partner_id.country_id.code
@@ -178,70 +246,12 @@ class AccountMove(models.Model):
     # CRUD Override
     # -------------------------------------------------------------------------
 
-    def write(self, vals):
-        """Reset open PDP flows when tracked fields change."""
-        # TODO: remove this.
-        # If a move is not sent -> no need to generate the flow xml yet
-        # If a move is set, prevent changing anything, allow to cancel it and in this case a rectificative flow must be created.
-        not_previously_posted = {move for move in self if move.state != 'posted'}
-        tracked_fields = {
-            'invoice_date',
-            'date',
-            'invoice_line_ids',
-            'currency_id',
-            'partner_id',
-            'partner_shipping_id',
-            'move_type',
-            'state',
-            'name',
-            'is_move_sent',
-        }
-        res = super().write(vals)
-        if tracked_fields.intersection(vals):
-            flows_to_reset = self.env['l10n.fr.pdp.reports.flow'].browse()
-            for move in self:
-                if move.state != 'posted':
-                    continue
-                if move.is_sale_document(include_receipts=True):
-                    if not move._get_l10n_fr_pdp_transaction_type():
-                        continue
-                elif move.is_purchase_document(include_receipts=False):
-                    if not move._is_international_partner_for_purchase():
-                        continue
-                else:
-                    continue
-
-                open_flows = move.l10n_fr_pdp_flow_ids.filtered(lambda f: f.state in FLOW_OPEN_STATES)
-                if open_flows:
-                    flows_to_reset |= open_flows
-            flows_to_reset._mark_as_outdated()
-            # v1.2: No automatic correction flows. User must create credit note + RE manually.
-        if 'is_move_sent' in vals:
-            affected = self.filtered(lambda m: m.state == 'posted' and m.is_sale_document(include_receipts=True))
-            if affected:
-                flows = affected.mapped('l10n_fr_pdp_flow_ids').filtered(lambda f: f.state in FLOW_OPEN_STATES)
-                if flows:
-                    flows._mark_as_outdated()
-                    try:
-                        flows._build_payload()
-                    except Exception:  # TODO  ? Why try except ? UserError enough ???
-                        _logger.exception('Failed to rebuild PDP payload after send flag change')
-        # Create rectificative flows for cancellations of previously sent invoices.
-        if vals.get('state') == 'cancel':
-            sent_flows = self.env['l10n.fr.pdp.reports.flow'].browse()
-            for move in self:
-                if move.id in not_previously_posted or not move.is_sale_document(include_receipts=True):
-                    continue
-                sent_flows |= move.l10n_fr_pdp_flow_ids.filtered(lambda f: f.state in {'sent', 'completed'})
-            for flow in sent_flows:
-                flow.action_create_rectificative_flow()
-        return res
-
-    def button_draft(self):
+    def _check_draftable(self):
         """Prevent resetting to draft when invoice already sent to PDP."""
         for move in self:
-            if not move.is_sale_document(include_receipts=True):
-                continue
-            if move.l10n_fr_pdp_status == 'sent':
-                raise UserError(_("You cannot reset to draft an invoice already sent to PDP. Create a credit note and issue a new invoice instead."))
-        return super().button_draft()
+            if move.l10n_fr_pdp_original_flow_id.state in FLOW_SENT_STATES:
+                raise UserError(_("You cannot reset to draft an invoice already sent to PDP. Create a credit note and issue a new invoice instead or cancel this invoice."))
+        return super()._check_draftable()
+
+    def button_cancel(self):
+        pass

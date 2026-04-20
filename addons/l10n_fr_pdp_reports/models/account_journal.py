@@ -1,5 +1,6 @@
 from odoo import _, fields, models
 from odoo.tools.misc import format_date
+from odoo.addons.l10n_fr_pdp_reports.models.pdp_flow import FLOW_OPEN_STATES
 
 
 class AccountJournal(models.Model):
@@ -20,17 +21,15 @@ class AccountJournal(models.Model):
                 [
                     ('company_id', '=', company.id),
                     ('report_type', '=', report_type),
-                    ('state', 'in', ('pending', 'building', 'ready', 'error')),
-                    ('next_deadline_end', '!=', False),
+                    ('state', 'in', FLOW_OPEN_STATES),
                 ],
                 limit=1,
-                order='next_deadline_end asc',
+                order='due_date asc',
             )
             if not flow:
                 return False, False, False
-            due = flow.next_deadline_end
-            has_errors = flow.state == 'error' or bool(flow.error_move_ids)
-            return due, format_date(self.env, due), has_errors
+            has_errors = flow.state == 'error' or flow.error_moves_count
+            return flow.due_date, format_date(self.env, flow.due_date), has_errors
 
         # Compute PDP data per company
         for company, journals in pdp_enabled_journals.grouped('company_id').items():
@@ -79,11 +78,10 @@ class AccountJournal(models.Model):
             [
                 ('company_id', '=', self.company_id.id),
                 ('report_type', '=', report_type),
-                ('state', 'in', ('pending', 'building', 'ready', 'error')),
-                ('next_deadline_end', '!=', False),
+                ('state', 'in', FLOW_OPEN_STATES),
             ],
             limit=1,
-            order='next_deadline_end asc',
+            order='due_date asc',
         )
         if flow:
             return flow._get_records_action()
