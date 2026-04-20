@@ -11,7 +11,6 @@
                         optional="hide"
                         decoration-danger="l10n_fr_pdp_status == 'error'"
                         decoration-success="l10n_fr_pdp_status == 'sent'"
-                        decoration-warning="l10n_fr_pdp_status == 'cancelled'"
                         decoration-info="l10n_fr_pdp_status == 'ready'"
                         decoration-muted="l10n_fr_pdp_status in ('pending', 'out_of_scope')"
                         invisible="not l10n_fr_pdp_status"/>
@@ -29,7 +28,6 @@
                         optional="hide"
                         decoration-danger="l10n_fr_pdp_status == 'error'"
                         decoration-success="l10n_fr_pdp_status == 'sent'"
-                        decoration-warning="l10n_fr_pdp_status == 'cancelled'"
                         decoration-info="l10n_fr_pdp_status == 'ready'"
                         decoration-muted="l10n_fr_pdp_status in ('pending', 'out_of_scope')"
                         invisible="not l10n_fr_pdp_status"/>
@@ -51,13 +49,9 @@
                             widget="many2many_tags"
                             readonly="1"
                             options="{'no_create': True}"/>
-                    <!-- <field name="l10n_fr_pdp_bt3_code"/>
-                    <field name="l10n_fr_pdp_bt8_code"/>
-                    <field name="l10n_fr_pdp_contract_reference"/>
-                    <field name="l10n_fr_pdp_billing_period_start"/>
-                    <field name="l10n_fr_pdp_note_blu"/>
-                    <field name="l10n_fr_pdp_note_txd"/>
-                    <field name="l10n_fr_pdp_note_pai"/> -->
+                    <field name="l10n_fr_pdp_error_message"
+                            readonly="1"
+                            invisible="not l10n_fr_pdp_has_error"/>
                 </group>
             </xpath>
         </field>
@@ -74,7 +68,6 @@
                         optional="hide"
                         decoration-danger="l10n_fr_pdp_status == 'error'"
                         decoration-success="l10n_fr_pdp_status == 'sent'"
-                        decoration-warning="l10n_fr_pdp_status == 'cancelled'"
                         decoration-info="l10n_fr_pdp_status == 'ready'"
                         decoration-muted="l10n_fr_pdp_status in ('pending', 'out_of_scope')"
                         invisible="not l10n_fr_pdp_status"/>
@@ -92,7 +85,6 @@
                         widget="badge"
                         decoration-danger="l10n_fr_pdp_status == 'error'"
                         decoration-success="l10n_fr_pdp_status == 'sent'"
-                        decoration-warning="l10n_fr_pdp_status == 'cancelled'"
                         decoration-info="l10n_fr_pdp_status == 'ready'"
                         decoration-muted="l10n_fr_pdp_status in ('pending', 'out_of_scope')"
                         invisible="not l10n_fr_pdp_status"/>
@@ -119,9 +111,6 @@
                 <filter name="l10n_fr_pdp_status_sent"
                         string="PDP Sent"
                         domain="[('l10n_fr_pdp_status', '=', 'sent')]"/>
-                <filter name="l10n_fr_pdp_status_cancelled"
-                        string="PDP Cancelled"
-                        domain="[('l10n_fr_pdp_status', '=', 'cancelled')]"/>
                 <filter name="l10n_fr_pdp_status_out_of_scope"
                         string="PDP Out Of Scope"
                         domain="[('l10n_fr_pdp_status', '=', 'out_of_scope')]"/>
@@ -133,8 +122,8 @@
                         string="Group By Invoice Month"
                         context="{'group_by': 'invoice_date:month'}"/>
                 <filter name="l10n_fr_pdp_group_by_flow"
-                        string="Group By PDP Flow"
-                        context="{'group_by': 'l10n_fr_pdp_flow_ids'}"/>
+                        string="Group By Original PDP Flow"
+                        context="{'group_by': 'l10n_fr_pdp_original_flow_id'}"/>
             </xpath>
         </field>
     </record>

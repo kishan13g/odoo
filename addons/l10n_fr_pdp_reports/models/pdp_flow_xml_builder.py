@@ -30,19 +30,19 @@ MOVE_ERRORS = {
 }
 
 
-class PdpFlow10Builder(models.AbstractModel):
+class PdpFlow10XMLBuilder(models.AbstractModel):
     '''Build Flow 10 XML for a flow'''
     _name = 'pdp.flow.10.xml.builder'
     _inherit = 'account.edi.common'
     _description = 'Flow 10 XML Builder'
 
     @api.model
-    def _build_payload(self, flow):
-        valid_moves = flow.move_ids - flow.error_move_ids
+    def _build_payload(self, flow, valid_moves):
         if not valid_moves:
             return False
 
         document = {'_tag': 'Report'}
+        partials = []
 
         self._add_report_header(document, flow)  # TB-1
 
@@ -55,9 +55,10 @@ class PdpFlow10Builder(models.AbstractModel):
             node=document,
             nsmap={'xsi': 'http://www.w3.org/2001/XMLSchema-instance'},
         )
-        return base64.b64encode(
+        payload = base64.b64encode(
             etree.tostring(xml, pretty_print=True, xml_declaration=True, encoding='UTF-8')
         )
+        return payload
 
     @api.model
     def _add_report_header(self, document, flow):
@@ -90,93 +91,101 @@ class PdpFlow10Builder(models.AbstractModel):
     @api.model
     def _split_moves_by_transaction_type(self, flow, moves):
         if flow.operation_type == 'purchase':
-            return self.env['account.move'], moves
+            return self.env['account.move'], moves  # no VAT to report on b2c purchases
         b2c_moves = self.env['account.move']
-        international_moves = self.env['account.move']
+        b2bi_moves = self.env['account.move']
         for move in moves:
             transaction_type = move._get_l10n_fr_pdp_transaction_type()
             if transaction_type == 'b2c':
                 b2c_moves += move
-            elif transaction_type == 'international':
-                international_moves += move
-        return b2c_moves, international_moves
+            elif transaction_type == 'b2bi':
+                b2bi_moves += move
+        return b2c_moves, b2bi_moves
 
     @api.model
     def _add_payments(self, document, flow, moves):
-        b2c_moves, international_moves = self._split_moves_by_transaction_type(flow, moves)
-
-        def get_payment_node(move, is_b2bi):
-            summary = self._get_payments_summary(move)
-            for payment_aml, subtotals in summary:
-                node = {
-                    **({
-                        'InvoiceId': {'_text': move.name},
-                        'IssueDate': {'_text': self._format_date(move.date)},
-                    } if is_b2bi else {}),
-                    'Payment': {
-                        'Date': {'_text': self._format_date(payment_aml.date)},
-                        'SubTotals': [],
-                    }
+        def get_payment_node(date, subtotals, transaction=None):
+            node = {
+                **({
+                    'InvoiceId': {'_text': transaction.name},
+                    'IssueDate': {'_text': self._format_date(transaction.date)},
+                } if transaction else {}),
+                'Payment': {
+                    'Date': {'_text': self._format_date(date)},
+                    'SubTotals': [],
                 }
-                for tax_subtotal in subtotals:
-                    node['Payment']['SubTotals'].append({
-                        'TaxPercent': {'_text': tax_subtotal['tax'].amount},
-                        'CurrencyCode': 'EUR',
-                        'Amount': {'_text': tax_subtotal['tax_amount']},
-                    })
+            }
+            for tax_subtotal in subtotals:
+                node['Payment']['SubTotals'].append({
+                    'TaxPercent': {'_text': tax_subtotal['tax'].amount},
+                    'CurrencyCode': 'EUR',
+                    'Amount': {'_text': tax_subtotal['tax_amount']},
+                })
             return node
 
-        invoices = [get_payment_node(move, is_b2bi=True) for move in international_moves]
-        transactions = [get_payment_node(move, is_b2bi=False) for move in b2c_moves]
+        b2c_payments, b2bi_payments = self._split_moves_by_transaction_type(flow, moves)
+
+        b2bi_matched_transactions_map = defaultdict(set)
+        for payment in b2bi_payments:
+            b2bi_matched_transactions_map[payment._l10n_fr_pdp_get_matched_transaction()].add(payment)
+        invoices = []
+        for transaction, payments in b2bi_matched_transactions_map.items():
+            summary = self._get_payments_summary(transaction, payments)  # {payment: (subtotals, transaction)}
+            for payment, (subtotals, transaction) in summary.items():
+                invoices.append(
+                    get_payment_node(payment.date, subtotals, transaction)
+                )
+
+        b2c_matched_transactions_map = defaultdict(set)
+        for payment in b2c_payments:
+            b2c_matched_transactions_map[payment._l10n_fr_pdp_get_matched_transaction()].add(payment)
+        transactions = []
+        dates = defaultdict(dict)
+        for transaction, payments in b2c_matched_transactions_map.items():
+            summary = self._get_payments_summary(transaction, payments)  # {payment: (subtotals, transaction)}
+            for payment, (subtotals, _transaction) in summary.items():
+                for subtotal in subtotals:
+                    dates[payment.date][subtotal['tax']] += subtotals['amount']
+
+        for date, subtotals in dates.items():
+            transactions.append(
+                get_payment_node(date, [{'tax':tax, 'amount':amount} for tax, amount in subtotals.itmes()])
+            )
 
         if invoices or transactions:
             document['PaymentsReport'] = {
                 'ReportPeriod': {
-                    'StartDate': {'_text': self._format_date(flow.period_start or flow.reporting_date)},
-                    'EndDate': {'_text': self._format_date(flow.period_end or flow.reporting_date)},
+                    'StartDate': {'_text': self._format_date(flow.period_start)},
+                    'EndDate': {'_text': self._format_date(flow.period_end)},
                     'Invoice': invoices,
                     'Transactions': transactions,
                 },
             }
 
     @api.model
-    def _get_payments_summary(self, move):
-        tax_summary = self._get_tax_summary(move_lines=move.line_ids)
-        move_amount_total = tax_summary['taxable_amount_total'] + tax_summary['tax_total']
-        tax_ratios = defaultdict(float)
-        if len(tax_summary['subtotals']) == 1:
-            tax_ratios[list(tax_summary['subtotals'])[0]] = 1.0
-        else:
-            for tax, subtotal in tax_summary['subtotals'].items():
-                subtotal_amount = subtotal['taxable_amount'] + subtotal['tax_amount']
-                tax_ratios[tax] = subtotal_amount / move_amount_total if move_amount_total else 0
-
-        payments = []
-
-        for partial in move._get_all_reconciled_invoice_partials():
+    def _get_payments_summary(self, transaction, payments):
+        tax_summary = self._get_tax_summary(
+            transaction.line_ids,
+            line_validation_function=(
+                None if transaction._is_downpayment()
+                else lambda line: any(tax.tax_exigibility == 'on_payment' for tax in line.tax_ids)  # TODO change to is linked to caba move ?
+            ),
+        )
+        move_amount_total = transaction.amount_total_signed
+        # summary = []
+        summary = {}
+        for payment in payments:
             subtotals = []
-            aml = partial.get('aml')
-            if not self._is_payment_partial_aml(partial.get('aml')):
-                continue
-            partial_amount = aml.move_id.amount_total_signed
-
-            for tax, ratio in tax_ratios.items():
-                if not tax:
-                    continue
-                if not tax.amount:
-                    subtotals.append({
-                        'tax': tax,
-                        'tax_amount': 0,
-                    })
-                    continue
-                base = partial_amount * ratio / (1 + tax.amount / 100.0)
+            partial_amount = payment.amount_total_signed
+            partial_to_move_ratio = partial_amount / move_amount_total if move_amount_total else 0
+            for tax, subtotal in tax_summary['subtotals'].items():
                 subtotals.append({
                     'tax': tax,
-                    'tax_amount': base * tax.amount / 100.0,
+                    'tax_amount': (subtotal['tax_amount'] + subtotal['taxable_amount']) * partial_to_move_ratio,
                 })
-            payments.append((aml, subtotals))
+            summary[payment] = (subtotals, transaction)
 
-        return payments
+        return summary
 
     @api.model
     def _is_payment_partial_aml(self, aml):
@@ -185,11 +194,10 @@ class PdpFlow10Builder(models.AbstractModel):
 
     @api.model
     def _add_transacitons(self, document, flow, moves):
-        b2c_moves, international_moves = self._split_moves_by_transaction_type(flow, moves)
-        international_invoices = []
-        error_move_ids = []
+        b2c_moves, b2bi_moves = self._split_moves_by_transaction_type(flow, moves)
+        b2bi_invoices = []
         # B2BI
-        for move in international_moves:
+        for move in b2bi_moves:
             is_purchase = move.is_purchase_document(include_receipts=False)
             seller = move.commercial_partner_id if is_purchase else move.company_id.partner_id
             buyer = move.company_id.partner_id if is_purchase else move.commercial_partner_id
@@ -200,24 +208,22 @@ class PdpFlow10Builder(models.AbstractModel):
                 'CurrencyCode': {'_text': move.currency_id.name},
                 'DueDate': {'_text': self._format_date(move.invoice_date_due or move.date)},
             }
-            if any((
-                self._invoice_add_due_date_type_code(invoice, move),
-                self._invoice_add_notes(invoice, move),
-                self._invoice_add_business_process(invoice, move),
-                self._invoice_add_referenced_documents(invoice, move),
-                self._invoice_add_partner_vals(document, seller, 'Seller'),
-                self._invoice_add_partner_vals(document, buyer, 'Buyer'),
-                self._invoice_add_seller_tax_representative(invoice, move),
-                self._invoice_add_delivery_vals(invoice, move),
-                self._invoice_add_invoice_period(invoice, move, flow),
-                self._invoice_add_allowance_charges(invoice, move, seller, buyer),
-                self._invoice_add_monetary_total(invoice, move),
-                self._invoice_add_tax_sub_total(invoice, move, seller, buyer),
-                self._invoice_add_lines(invoice, move),
-            )):
-                error_move_ids.append(move.id)
-                continue
-            international_invoices.append(invoice)
+
+            self._invoice_add_due_date_type_code(invoice, move),
+            self._invoice_add_notes(invoice, move),
+            self._invoice_add_business_process(invoice, move),
+            self._invoice_add_referenced_documents(invoice, move),
+            self._invoice_add_partner_vals(document, seller, 'Seller'),
+            self._invoice_add_partner_vals(document, buyer, 'Buyer'),
+            self._invoice_add_seller_tax_representative(invoice, move),
+            self._invoice_add_delivery_vals(invoice, move),
+            self._invoice_add_invoice_period(invoice, move, flow),
+            self._invoice_add_allowance_charges(invoice, move, seller, buyer),
+            self._invoice_add_monetary_total(invoice, move),
+            self._invoice_add_tax_sub_total(invoice, move, seller, buyer),
+            self._invoice_add_lines(invoice, move),
+
+            b2bi_invoices.append(invoice)
 
         # B2C
         b2c_agregates = []
@@ -245,17 +251,15 @@ class PdpFlow10Builder(models.AbstractModel):
                 } for tax, subtotal in taxes['subtotals'].items()],
             })
 
-        if international_invoices or b2c_agregates:
+        if b2bi_invoices or b2c_agregates:
             document['TransactionsReport'] = {
                 'ReportPeriod': {
-                    'StartDate': {'_text': self._format_date(flow.period_start or flow.reporting_date)},
-                    'EndDate': {'_text': self._format_date(flow.period_end or flow.reporting_date)},
+                    'StartDate': {'_text': self._format_date(flow.period_start)},
+                    'EndDate': {'_text': self._format_date(flow.period_end)},
                 },
-                'Invoice': international_invoices,
+                'Invoice': b2bi_invoices,
                 'Transactions': b2c_agregates,
             }
-
-        return error_move_ids
 
     @api.model
     def _invoice_add_due_date_type_code(self, invoice, move):
@@ -393,15 +397,14 @@ class PdpFlow10Builder(models.AbstractModel):
                 **({'CountrySubentity': {'_text': move.partner_shipping_id.state_id}} if move.partner_shipping_id.state_id else {}),
                 'CountryId': {'_text': move.partner_shipping_id.country_id.code},
             }
-            errors = []
-            for key, message in MOVE_ERRORS['delivery'].items():
-                if not location[key]['_text']:
-                    errors.append(_(message))
+            # errors = []
+            # for key, message in MOVE_ERRORS['delivery'].items():
+            #     if not location[key]['_text']:
+            #         errors.append(_(message))
             invoice['Delivery'] = {
                 'Date': {'_text': self._format_date(move.date)},
                 'Location': location,
             }
-            return errors
 
     @api.model
     def _invoice_add_seller_tax_representative(self, invoice, seller):
@@ -448,6 +451,12 @@ class PdpFlow10Builder(models.AbstractModel):
 
     @api.model
     def _get_tax_summary(self, move_lines, buyer=None, seller=None, line_validation_function=False, agregation_function=False):
+        '''Returns tax summary for given move lines.
+        If line_validation_function is given, only lines for which the function returns True
+        are included in the summary.
+        If agregation_function is given, summary is returned grouped by the value returned
+        by the agregation function.
+        '''
         summaries = defaultdict(lambda: {
             'taxable_amount_total': 0,
             'tax_total': 0,
@@ -504,7 +513,7 @@ class PdpFlow10Builder(models.AbstractModel):
     @api.model
     def _invoice_add_tax_sub_total(self, invoice, move, seller, buyer):
         invoice['TaxSubTotal'] = []
-        tax_summary = self._get_tax_summary(move, buyer, seller)
+        tax_summary = self._get_tax_summary(move.line_ids, buyer, seller)
         for tax, tax_sub_total in tax_summary['subtotals'].items():
             invoice['TaxSubTotal'].append({
                 'TaxableAmount': {'_text': tax_sub_total['taxable_amount']},
@@ -565,10 +574,10 @@ class PdpFlow10Builder(models.AbstractModel):
     def _get_tax_codes_and_exemption(self, buyer, seller, tax):
         res = self._get_tax_unece_codes(buyer, seller, tax or self.env['account.tax'])
         tax_code = res.get('tax_category_code')
+        if tax_code not in VALID_TAX_CODES:
+            return 'S', None, None  # default to standard rate if tax code is not valid
         exemption_reason_code = res.get('tax_exemption_reason_code')
         exemption_reason = res.get('tax_exemption_reason')
-        if tax_code not in VALID_TAX_CODES:
-            tax_code = 'S'
         return tax_code, exemption_reason_code, exemption_reason
 
 
@@ -614,8 +623,8 @@ class PdpFlow10Builder(models.AbstractModel):
     def _get_report_period(self, flow):
         return {
             'ReportPeriod': {
-                'StartDate': self._format_date(flow.period_start or flow.reporting_date),
-                'EndDate': self._format_date(flow.period_end or flow.reporting_date),
+                'StartDate': self._format_date(flow.period_start),
+                'EndDate': self._format_date(flow.period_end),
             }
         }
 

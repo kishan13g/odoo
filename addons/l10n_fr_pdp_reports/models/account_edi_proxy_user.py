@@ -4,11 +4,11 @@ from odoo import _, models
 from odoo.exceptions import UserError
 
 DEMO_ENDPOINTS = {  # pdp reports specific endpoints not already mocked by l10n_fr_pdp demo utils
-    '/api/pdp/1/participant_status': lambda params: {},
-    '/api/pdp/1/send_document': lambda params: {
+    '/api/pdp/participant_status': lambda params: {},
+    '/api/pdp/send_document': lambda params: {
         'ppf_messages': [{'message_uuid': f'demo_{uuid.uuid4()}'} for _d in params['documents']]
     },
-    '/api/pdp/1/pdp_state': lambda params: {},
+    '/api/pdp/pdp_state': lambda params: {},
 }
 
 

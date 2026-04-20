@@ -35,7 +35,7 @@ class PdpTestCommon(TransactionCase):
             })
         cls.company = cls.env['res.company'].create(company_vals)
         cls.env = cls.env(context=dict(cls.env.context, allowed_company_ids=[cls.company.id]))
-        cls.env['ir.config_parameter'].sudo().set_param('l10n_fr_pdp.edi.mode', 'test')
+        cls.env['ir.config_parameter'].sudo().set_param('account_peppol.edi.mode', 'test')
         cls.company.partner_id.write({
             'vat': 'FR23334175221',
             'country_id': cls.env.ref('base.fr').id,
