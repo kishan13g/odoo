@@ -269,6 +269,10 @@ class TranslateCp extends Component {
         return this.props.title ?? this.model.getTitle() ?? _t("Translate");
     }
 
+    get dialogSize() {
+        return ["html", "xml"].includes(this.model.translateMode) ? "xl" : "md" ;
+    }
+
     setup() {
         useSubEnv({translateModel: this.model});
         this.model = useState(this.model);
@@ -364,6 +368,7 @@ export class TranslationButton extends Component {
 class TranslateModel {
     constructor() {
         this.userLang = user.context.lang;
+        this.baseLang = null;
         this.currentLang = this._getUserLanguages()[0];
         this.translateMode = null;
         this.languages = {};
@@ -391,9 +396,10 @@ class TranslateModel {
         });
         Object.assign(this.values, values ?? {});
 
-        if (!(this.currentLang in this.values) || (this.getLang(this.userLang).is_base)) {
+        this.baseLang = Object.values(this.languages).find(l => l.is_base).code;
+        if (!(this.currentLang in this.values) || (this.userLang === this.baseLang)) {
             for (const lang in values) {
-                if (!this.getLang(lang).is_base) {
+                if (lang !== this.baseLang) {
                     this.currentLang = lang;
                     break;
                 }

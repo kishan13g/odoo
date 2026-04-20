@@ -10,7 +10,7 @@
             </t>
         </div>
         <!-- Force display in LTR for the XML -->
-        <div class="o-node-list" dir="ltr" t-attf-style="--ws-to-translate-dir: {{ this.model.getLang().direction }}; --ws-translated-dir: {{ this.model.getLang().direction }};">
+        <div class="o-node-list" dir="ltr" t-attf-style="--ws-to-translate-dir: {{ this.model.getLang(this.model.baseLang).direction }}; --ws-translated-dir: {{ this.model.getLang(this.model.currentLang).direction }};">
             <t t-call="{{ this.childrenLoopTemplate }}" >
                 <t t-set="node" t-value="this.currentValue.firstElementChild" />
             </t>
@@ -18,21 +18,34 @@
     </div>
 </t>
 
+<t t-name="web.TranslateText.input">
+    <t t-if="this.inputTag === 'textarea'">
+        <textarea t-att-id="lang" t-att-value="this.model.getValue(lang)" t-on-change="this.onChange"/>
+    </t>
+    <t t-else="">
+        <input t-att-id="lang" t-att-value="this.model.getValue(lang)" t-on-change="this.onChange"/>
+    </t>
+</t>
+
 <t t-name="web.TranslateText">
     <div class="row m-3">
-        <div class="grid col-8">
+        <div class="grid col-12">
             <div class="g-col-4">
                 <label t-att-for="this.model.userLang" t-out="this.model.getLang(this.model.userLang).name" />
             </div>
             <div class="g-col-8">
-                <t t-tag="this.inputTag" t-att-id="this.model.userLang" t-att-value="this.model.getValue(this.model.userLang)" t-on-change="this.onChange"/>
+                <t t-call="web.TranslateText.input">
+                    <t t-set="lang" t-value="this.model.userLang" />
+                </t>
             </div>
             <t t-foreach="Object.values(this.model.languages)" t-as="lang" t-key="lang.code" t-if="lang.code !== this.model.userLang">
                 <div class="g-col-4">
                     <label t-att-for="lang.code" t-out="lang.name" />
                 </div>
                 <div class="g-col-8">
-                    <t t-tag="this.inputTag" t-att-id="lang.code" t-att-value="this.model.getValue(lang.code)" t-on-change="this.onChange"/>
+                    <t t-call="web.TranslateText.input">
+                        <t t-set="lang" t-value="lang.code" />
+                    </t>
                 </div>
             </t>
         </div>
@@ -63,7 +76,7 @@
 </t>
 
 <t t-name="web.TranslateCp">
-    <Dialog size="'xl'" title="this.dialogTitle" contentClass="'o_translation_dialog'" bodyClass="'d-flex p-0'">
+    <Dialog size="this.dialogSize" title="this.dialogTitle" contentClass="'o_translation_dialog'" bodyClass="'d-flex p-0'">
         <t t-if="this.model.translateMode === 'xml'" >
             <TranslateXml translateModel="this.model"/>
         </t>
