@@ -205,3 +205,6 @@ class Translations(http.Controller):
         record = self.env[res_model].browse(res_id)
         record[field_name] = changes;
         return self._get_translation_for_field(res_model, field_name, res_id, options=options)
+
+    def _save_html_translation(self, *args, **kwargs):
+        return self._save_text_translation(*args, **kwargs)

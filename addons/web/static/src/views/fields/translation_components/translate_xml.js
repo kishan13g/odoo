@@ -12,6 +12,7 @@ import { toRaw } from "@odoo/owl";
 import { Record } from "@web/model/record";
 import { Field } from "@web/views/fields/field";
 import { makeActiveField } from "@web/model/relational_model/utils";
+import { _t } from "@web/core/l10n/translation";
 
 
 function smoothStickyTop(stickyClass, ref) {
@@ -154,7 +155,7 @@ export class TranslateXml extends Component {
         string = string.trim();
         if (string?.startsWith("<span data-oe-model=")) {
             const matched = string.match(this.constructor.translatableAttrRe);
-            if (matched && matched.length === 4) {
+            if (matched.length === 4) {
                 const text = matched[2];
                 const dummy = this.parseXML(matched[1]+matched[3]).firstElementChild.firstElementChild;
                 dummy.innerText = text;
@@ -193,26 +194,15 @@ class TranslateText extends Component {
         return this.props.translateModel;
     }
 
+    get inputTag() {
+        return (this.model.fieldType ?? "text") === "text" ?  "textarea" : "input";
+    }
+
     onChange(ev) {
         const target = ev.target;
         const lang = target.id;
         const value = target.value;
         this.model.setValue(lang, value);
-    }
-
-    setup() {
-        onWillRender(() => {
-            let baseLang = null;
-            this.languages = [];
-            for (const lang of Object.values(this.model.languages)) {
-                if (!baseLang && lang.is_base) {
-                    baseLang = lang;
-                } else {
-                    this.languages.push(lang);
-                }
-            }
-            this.baseLang = baseLang;
-        })
     }
 }
 
@@ -220,32 +210,48 @@ class TranslateHTML extends TranslateText {
     static template = "web.TranslateHTML";
     static components = {...TranslateText.components, Record, Field }
 
-    get fakeRecordProps() {
+    setup() {
+        super.setup();
+        this.htmlFieldInfo = {
+            options: {
+                codeview: true,
+            },
+        };
 
-        return {
-            fields: Object.fromEntries(Object.keys(this.model.languages).map(code => {
-                return [code, { type: "html" }]
-            })),
-            resModel: "prout",
+        const fields = {};
+        const activeFields = {};
+        const values = {};
+        for (const lang in this.model.languages) {
+            fields[lang] = { type: "html"};
+            activeFields[lang] = makeActiveField();
+            values[lang] = this.model.getValue(lang);
+        }
+
+        this.fakeRecordProps = {
+            fields,
+            resModel: "dummy",
             resId: 1,
             mode: "edit",
-            activeFields: Object.fromEntries(Object.keys(this.model.languages).map(code => {
-                return [code, makeActiveField()]
-            })),
+            activeFields,
             hooks: {
                 onRecordChanged: (record, changes) => {
-                    for (const fname of record.data) {
-                        this.model.setValue(fname, record.data[fname])
+                    for (const [fname, value] of Object.entries(changes)) {
+                        this.model.setValue(fname, value)
                     }
                 },
             },
-            values: Object.fromEntries(Object.keys(this.model.languages).map(code => {
-                return [code, this.model.getValue(code)]
-            }))
+            values,
+        }
+    }
+
+    getFieldInfo(lang) {
+        return undefined
+        return {
+            ...this.htmlFieldInfo,
+            field: this.fakeRecordProps.fields[lang],
         }
     }
 }
-
 
 class TranslateCp extends Component {
     static template = "web.TranslateCp";
@@ -259,12 +265,15 @@ class TranslateCp extends Component {
 
     model = reactive(new TranslateModel());
 
+    get dialogTitle() {
+        return this.props.title ?? this.model.getTitle() ?? _t("Translate");
+    }
+
     setup() {
         useSubEnv({translateModel: this.model});
         this.model = useState(this.model);
-        const prefLang = browser.localStorage.getItem(LOCAL_STORAGE_PREFERRED_LANG_KEY);
-        const langs = [prefLang, user.context.lang].filter(Boolean)
-        this.model.currentLang = langs[0];
+        this.model.fieldType = this.props.fieldType;
+
         this.model._load = this.load.bind(this);
         this.model._save = async (...args) => {
             await this.save(...args);
@@ -318,6 +327,7 @@ export class TranslationButton extends Component {
         return new Intl.Locale(user.lang).language.toUpperCase();
     }
     async onClick() {
+        const fieldName = this.props.fieldName;
         const load = async ({ lang }) => {
             const data = await rpc("/web/webclient/get_translation_for_field", {
                 res_id: this.resId,
@@ -341,6 +351,8 @@ export class TranslationButton extends Component {
         this.addDialog(TranslateCp, {
             load,
             save,
+            title: _t("Translate %s", this.props.record.fields[fieldName].string ?? fieldName),
+            fieldType: this.props.record.fields[fieldName].type,
         }, {
             onClose: () => {
                 this.props.record.model.load();
@@ -351,9 +363,11 @@ export class TranslationButton extends Component {
 
 class TranslateModel {
     constructor() {
-        this.currentLang = null;
+        this.userLang = user.context.lang;
+        this.currentLang = this._getUserLanguages()[0];
         this.translateMode = null;
         this.languages = {};
+        this.fieldType = null;
 
         this.values = {};
         this._changes = {};
@@ -376,8 +390,14 @@ class TranslateModel {
             translateMode: type ?? this.translateMode,
         });
         Object.assign(this.values, values ?? {});
-        if (!(this.currentLang in this.values)) {
-            this.currentLang = Object.keys(values)[0];
+
+        if (!(this.currentLang in this.values) || (this.getLang(this.userLang).is_base)) {
+            for (const lang in values) {
+                if (!this.getLang(lang).is_base) {
+                    this.currentLang = lang;
+                    break;
+                }
+            }
         }
     }
 
@@ -423,6 +443,18 @@ class TranslateModel {
         if (this.getValue(lang) === undefined) {
             await this.load({ lang });
         }
+        browser.localStorage.setItem(LOCAL_STORAGE_PREFERRED_LANG_KEY, lang);
         this.currentLang = lang;
     }
+
+    getTitle() {}
+
+    _getUserLanguages() {
+        return [
+            browser.localStorage.getItem(LOCAL_STORAGE_PREFERRED_LANG_KEY),
+            this.userLang,
+        ].filter(Boolean);
+    }
+
+
 }

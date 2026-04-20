@@ -5,8 +5,8 @@
     <div class="o-translate-full-xml position-relative d-flex flex-column overflow-auto" t-on-input="this.onInput" t-custom-ref="root" t-on-scroll="this.onScroll">
         <div class="d-flex gap-1 align-items-center fs-3 o-translate-lang-buttons" t-custom-ref="langButtons">
             <span>Translate into</span>
-            <t t-foreach="this.languages" t-as="lang" t-key="lang.code">
-                <button t-if="!lang.is_base" t-on-click="() => this.model.changeLang(lang.code)" class="btn btn-secondary" t-attf-class="{{lang.code === this.model.currentLang ? 'active' : ''}}" t-out="lang.name"/>
+            <t t-foreach="Object.entries(this.model.languages)" t-as="lang" t-key="lang[0]">
+                <button t-if="!lang[1].is_base" t-on-click="() => this.model.changeLang(lang[0])" class="btn btn-secondary" t-attf-class="{{lang[0] === this.model.currentLang ? 'active' : ''}}" t-out="lang[1].name"/>
             </t>
         </div>
         <!-- Force display in LTR for the XML -->
@@ -19,42 +19,51 @@
 </t>
 
 <t t-name="web.TranslateText">
-    <div>
-        <div>
-            <label t-att-for="this.baseLang.code" t-out="this.baseLang.name" />
-            <input t-att-id="this.baseLang.code" t-att-value="this.model.getValue(this.baseLang.code)" t-on-change="this.onChange"/>
-        </div>
-
-        <div t-foreach="this.languages" t-as="lang" t-key="lang.code">
-            <label t-att-for="lang.code" t-out="lang.name" />
-            <input t-att-id="lang.code" t-att-value="this.model.getValue(lang.code)" t-on-change="this.onChange"/>
+    <div class="row m-3">
+        <div class="grid col-8">
+            <div class="g-col-4">
+                <label t-att-for="this.model.userLang" t-out="this.model.getLang(this.model.userLang).name" />
+            </div>
+            <div class="g-col-8">
+                <t t-tag="this.inputTag" t-att-id="this.model.userLang" t-att-value="this.model.getValue(this.model.userLang)" t-on-change="this.onChange"/>
+            </div>
+            <t t-foreach="Object.values(this.model.languages)" t-as="lang" t-key="lang.code" t-if="lang.code !== this.model.userLang">
+                <div class="g-col-4">
+                    <label t-att-for="lang.code" t-out="lang.name" />
+                </div>
+                <div class="g-col-8">
+                    <t t-tag="this.inputTag" t-att-id="lang.code" t-att-value="this.model.getValue(lang.code)" t-on-change="this.onChange"/>
+                </div>
+            </t>
         </div>
     </div>
 </t>
 
 <t t-name="web.TranslateHTML">
-    <div>
+    <div class="p-3 grid w-100" style="gap: 10px 40px;">
         <Record t-props="this.fakeRecordProps" t-slot-scope="slot">
-        <div>
-                <Field name="this.baseLang.code" record="slot.record" t-key="this.baseLang.code"/>
+        <div class="g-col-6 fs-3" t-out="this.model.getLang(this.model.userLang).name" />
+
+        <div class="g-col-6 d-flex gap-1 align-items-center fs-3 o-translate-lang-buttons" t-custom-ref="langButtons">
+            <span>Translate into</span>
+            <t t-foreach="Object.values(this.model.languages)" t-as="lang" t-key="lang.code" t-if="lang.code !== this.model.userLang">
+                <button t-if="!lang.is_base" t-on-click="() => this.model.changeLang(lang.code)" class="btn btn-secondary" t-attf-class="{{lang.code === this.model.currentLang ? 'active' : ''}}" t-out="lang.name"/>
+            </t>
         </div>
 
-        <div>
-            <div class="d-flex gap-1 align-items-center fs-3 o-translate-lang-buttons" t-custom-ref="langButtons">
-                <span>Translate into</span>
-                <t t-foreach="this.languages" t-as="lang" t-key="lang.code">
-                    <button t-if="!lang.is_base" t-on-click="() => this.model.changeLang(lang.code)" class="btn btn-secondary" t-attf-class="{{lang.code === this.model.currentLang ? 'active' : ''}}" t-out="lang.name"/>
-                </t>
-            </div>
+        <div class="g-col-6">
+            <Field name="this.model.userLang" record="slot.record" t-key="this.model.userLang" fieldInfo="this.getFieldInfo(this.model.userLang)"/>
+        </div>
 
-            <Field name="this.model.currentLang" record="slot.record" t-key="this.model.currentLang"/>
+        <div class="g-col-6">
+            <Field name="this.model.currentLang" record="slot.record" t-key="this.model.currentLang" fieldInfo="this.getFieldInfo(this.model.currentLang)"/>
         </div>
         </Record>
     </div>
 </t>
 
 <t t-name="web.TranslateCp">
-    <Dialog size="'xl'" title.translate="Translate Report" contentClass="'o_translation_dialog'" bodyClass="'d-flex p-0'">
+    <Dialog size="'xl'" title="this.dialogTitle" contentClass="'o_translation_dialog'" bodyClass="'d-flex p-0'">
         <t t-if="this.model.translateMode === 'xml'" >
             <TranslateXml translateModel="this.model"/>
         </t>
