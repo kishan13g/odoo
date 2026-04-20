@@ -1005,22 +1005,38 @@ class Website(Home):
     @http.route(['/website/get_alt_images'], type='jsonrpc', auth="user", website=True)
     def get_alt_images(self, models):
         result = []
+        current_lang = self.env.context.get('lang')
         for model in models:
             record = request.env[model['model']].browse(model['id'])
             model['field'] = 'arch_db' if model['field'] == 'arch' else model['field']
-            tree = html.fromstring(str(record[model['field']]))
+            base_lang = record._get_base_lang()
+            record_to_read = record
+            if current_lang != base_lang:
+                record_to_read = record.with_context(check_translations=True)
+            tree = html.fromstring(str(record_to_read[model['field']]))
+            source_record = record.with_context(lang=base_lang) if current_lang != base_lang else record
+            source_imgs = html.fromstring(str(source_record[model['field']])).xpath('//img[@src]')
             # Only process static img elements (with src) - skip dynamic
             # template images (t-att*)
             for index, el in enumerate(tree.xpath('//img[@src]')):
                 role = el.get('role')
                 decorative = role == "presentation"
                 alt = el.get('alt')
+                source_alt = (
+                    source_imgs[index].get('alt')
+                    if index < len(source_imgs)
+                    else alt
+                )
+                # Alt tag must first be defined in the base language
+                if current_lang != base_lang and source_alt is None:
+                    continue
                 if not decorative or alt is None:
                     result.append({
                         "src": el.get("src"),
                         "alt": alt or "",
                         "decorative": False,
                         "updated": False,
+                        "source_sha": sha256((source_alt or "").encode()).hexdigest(),
                         "res_model": model['model'],
                         "res_id": model['id'],
                         "id": f"{model['model']}-{model['id']}-{index}",
