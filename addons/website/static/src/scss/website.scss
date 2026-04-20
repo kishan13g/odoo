@@ -782,7 +782,7 @@ font[class*='bg-'] {
             }
         }
         // Default, if no background-color already selected
-        background-color: $gray-100;
+        background-color: var(--o-color-3);
     }
     &.img-thumbnail {
         padding: 0;
@@ -3466,13 +3466,10 @@ input[value*="data-oe-translation-source-sha"] {
             text-decoration: none;
         }
     }
-    &[data-icon-underline="hover"] a {
-        text-decoration: none;
-        &:hover {
-            text-decoration: underline;
-        }
+    &[data-icon-underline="hover"] a:hover > span {
+        text-decoration: underline;
     }
-    &[data-icon-underline="always"] a {
+    &[data-icon-underline="always"] a > span {
         text-decoration: underline;
     }
     .small_social_icon {
