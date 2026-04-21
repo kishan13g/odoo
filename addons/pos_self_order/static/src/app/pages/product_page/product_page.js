@@ -137,15 +137,24 @@ export class ProductPage extends Component {
             getAttributeValues(attributeIds, this.selfOrder.models)
         );
 
+        const order = this.selfOrder.currentOrder;
+        const pricelist = this.selfOrder.getPricelistForOrder(order);
         const price = this.props.productTemplate.getPrice(
-            this.selfOrder.currentOrder.pricelist_id,
+            pricelist,
             1,
             priceExtra,
             false,
             productVariant
         );
-        const taxDetails = this.props.productTemplate.getTaxDetails({
-            overridedValues: { price_unit: price, quantity: this.state.qty },
+        const product = productVariant || this.props.productTemplate;
+        const fiscalPosition = this.selfOrder.getFiscalPositionForOrder(order);
+        const taxDetails = product.getTaxDetails({
+            overridedValues: {
+                price,
+                pricelist,
+                fiscalPosition,
+                quantity: this.state.qty,
+            },
         });
         return this.selfOrder.isTaxesIncludedInPrice()
             ? taxDetails.total_included
