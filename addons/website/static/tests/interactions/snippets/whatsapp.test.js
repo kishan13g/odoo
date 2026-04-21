@@ -26,10 +26,12 @@ function getWhatsappSnippet(dataWhatsappNumber = "") {
                 <input type="hidden" class="o_translatable_input_hidden d-block mb-1 w-100" data-name="CTA Label" name="cta_label" value="Start Conversation"/>
             </div>
         </div>
-        <button class="p-0 border-0 bg-transparent position-relative d-inline-flex o_not_editable" aria-label="Open WhatsApp chat">
-            <i class="fa fa-whatsapp wa-fab rounded-circle d-flex align-items-center justify-content-center shadow-lg o_pos_right"></i>
-            <span class="notification-badge bg-danger position-absolute rounded-circle"></span>
-        </button>
+        <div class="o_not_editable">
+            <button class="wa-fab wa-pos-right btn position-relative d-inline-flex align-items-center justify-content-center rounded-circle p-0" aria-label="Open WhatsApp chat" contenteditable="false">
+                <i class="fa fa-whatsapp fs-4"  aria-hidden="true"/>
+                <span class="wa-notification-badge bg-danger position-absolute rounded-circle w-25 h-25"/>
+            </button>
+        </div>
     </section>
 `;
 }
@@ -43,16 +45,16 @@ test("Drop Whatsapp snippet and verify redirection to company number", async () 
 
     await startInteractions(getWhatsappSnippet("1234567890"));
     expect(".s_whatsapp").toHaveCount(1);
-    expect(".s_whatsapp .chatbox").toHaveCount(0);
+    expect(".s_whatsapp .wa-chatbox").toHaveCount(0);
 
     // Simulate opening and closing the chatbox (lazy mount/unmount).
     await click(".wa-fab");
-    expect(".s_whatsapp .chatbox").toHaveCount(1);
-    expect(".s_whatsapp .chatbox").not.toHaveClass("d-none");
+    expect(".s_whatsapp .wa-chatbox").toHaveCount(1);
+    expect(".s_whatsapp .wa-chatbox").not.toHaveClass("d-none");
     await click(".wa-close-btn");
-    expect(".s_whatsapp .chatbox").toHaveCount(0);
+    expect(".s_whatsapp .wa-chatbox").toHaveCount(0);
     await click(".wa-fab");
-    expect(".s_whatsapp .chatbox").toHaveCount(1);
+    expect(".s_whatsapp .wa-chatbox").toHaveCount(1);
 
     // Simulate entering a message and sending it with Enter.
     await contains(".wa-user-message").edit("Hello, I need help!");
@@ -65,9 +67,9 @@ test("Drop Whatsapp snippet and verify redirection to company number", async () 
 test("Drop Whatsapp snippet and verify warning when no number is configured", async () => {
     await startInteractions(getWhatsappSnippet());
     expect(".s_whatsapp").toHaveCount(1);
-    expect(".s_whatsapp .chatbox").toHaveCount(0);
+    expect(".s_whatsapp .wa-chatbox").toHaveCount(0);
     await click(".wa-fab");
-    expect(".s_whatsapp .chatbox").toHaveCount(1);
+    expect(".s_whatsapp .wa-chatbox").toHaveCount(1);
     expect(".s_whatsapp .wa-warning").not.toHaveClass("d-none");
     expect(".s_whatsapp .wa-user-input").toHaveClass("d-none");
 });
