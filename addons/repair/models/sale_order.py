@@ -50,6 +50,15 @@ class SaleOrder(models.Model):
 class SaleOrderLine(models.Model):
     _inherit = 'sale.order.line'
 
+    repair_service_line_id = fields.Many2one('repair.service.line', check_company=True, copy=False)
+
+    @api.depends('repair_service_line_id.description')
+    def _compute_name(self):
+        super()._compute_name()
+        for line in self:
+            if line.repair_service_line_id and line.repair_service_line_id.description:
+                line.name = line.translated_product_name + '\n' + line.repair_service_line_id.description
+
     def _prepare_qty_delivered(self):
         repair_delivered_qties = defaultdict(float)
         remaining_so_lines = self
