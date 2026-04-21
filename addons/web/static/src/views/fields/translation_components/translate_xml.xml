@@ -32,6 +32,14 @@
         <div class="grid col-12">
             <div class="g-col-4">
                 <label t-att-for="this.model.userLang" t-out="this.model.getLang(this.model.userLang).name" />
+                <Dropdown>
+                    <button class="btn" ><i class="oi oi-ellipsis-v" /></button>
+                    <t t-set-slot="content">
+                        <DropdownItem onSelected="() => this.model.resetToLang({ lang: this.model.userLang })">
+                            <span>Apply to all languages</span>
+                        </DropdownItem>
+                    </t>
+                </Dropdown>
             </div>
             <div class="g-col-8">
                 <t t-call="web.TranslateText.input">
@@ -54,23 +62,37 @@
 
 <t t-name="web.TranslateHTML">
     <div class="p-3 grid w-100" style="gap: 10px 40px;">
-        <Record t-props="this.fakeRecordProps" t-slot-scope="slot">
-        <div class="g-col-6 fs-3" t-out="this.model.getLang(this.model.userLang).name" />
+        <Record t-props="this.fakeRecordProps" t-slot-scope="slot" t-key="this.model.renderKey">
+            <div class="g-col-6 fs-3">
+                <span t-out="this.model.getLang(this.model.userLang).name" />
+                <Dropdown>
+                    <button class="btn btn-light ms-1" ><i class="oi oi-ellipsis-v" /></button>
+                    <t t-set-slot="content">
+                        <DropdownItem onSelected="() => this.model.resetToLang({ lang: this.model.userLang })">
+                            <span>Apply to all languages</span>
+                        </DropdownItem>
+                    </t>
+                </Dropdown>
+            </div>
 
-        <div class="g-col-6 d-flex gap-1 align-items-center fs-3 o-translate-lang-buttons" t-custom-ref="langButtons">
-            <span>Translate into</span>
-            <t t-foreach="Object.values(this.model.languages)" t-as="lang" t-key="lang.code" t-if="lang.code !== this.model.userLang">
-                <button t-if="!lang.is_base" t-on-click="() => this.model.changeLang(lang.code)" class="btn btn-secondary" t-attf-class="{{lang.code === this.model.currentLang ? 'active' : ''}}" t-out="lang.name"/>
-            </t>
-        </div>
+            <div class="g-col-6 d-flex gap-1 align-items-center fs-3 o-translate-lang-buttons" t-custom-ref="langButtons">
+                <span>Translate into</span>
+                <t t-foreach="Object.values(this.model.languages)" t-as="lang" t-key="lang.code" t-if="lang.code !== this.model.userLang">
+                    <button t-if="!lang.is_base" t-on-click="() => this.model.changeLang(lang.code)" class="btn btn-secondary" t-attf-class="{{lang.code === this.model.currentLang ? 'active' : ''}}" t-out="lang.name"/>
+                </t>
+            </div>
 
-        <div class="g-col-6">
-            <Field name="this.model.userLang" record="slot.record" t-key="this.model.userLang" fieldInfo="this.getFieldInfo(this.model.userLang)"/>
-        </div>
+            <div class="g-col-6">
+                <div name="body_html" class="o_field_widget oe-bordered-editor o_field_html">
+                    <t t-component="fieldComponentClass" name="this.model.userLang" record="slot.record" t-key="this.model.userLang" t-props="fieldComponentProps" />
+                </div>
+            </div>
 
-        <div class="g-col-6">
-            <Field name="this.model.currentLang" record="slot.record" t-key="this.model.currentLang" fieldInfo="this.getFieldInfo(this.model.currentLang)"/>
-        </div>
+            <div class="g-col-6">
+                <div name="body_html" class="o_field_widget oe-bordered-editor o_field_html">
+                    <t t-component="fieldComponentClass" name="this.model.currentLang" record="slot.record" t-key="this.model.currentLang" t-props="fieldComponentProps" />
+                </div>
+            </div>
         </Record>
     </div>
 </t>
@@ -84,7 +106,7 @@
             <TranslateText translateModel="this.model"/>
         </t>
         <t t-elif="this.model.translateMode === 'html'">
-            <TranslateHTML translateModel="this.model"/>
+            <TranslateHTML translateModel="this.model" getFakeRecordInfos="this.props.getFakeRecordInfos" fieldComponentClass="this.props.fieldComponentClass" fieldComponentProps="this.props.fieldComponentProps" />
         </t>
         <t t-set-slot="footer">
             <div class="d-flex w-100 gap-1">

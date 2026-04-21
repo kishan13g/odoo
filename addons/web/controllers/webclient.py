@@ -130,7 +130,7 @@ def digest_term(term):
 
 class Translations(http.Controller):
 
-    @http.route("/web/webclient/get_translation_for_field", type="jsonrpc", methods=["POST"], auth="user")
+    @http.route("/web/translations/get_translation_for_field", type="jsonrpc", methods=["POST"], auth="user")
     def _get_translation_for_field(self, res_model, field_name, res_id, base_lang=None, target_lang=None, options=None):
         field = self.env[res_model]._fields[field_name]
         translation_mode = "xml" if callable(field.translate) else "html" if field.type == "html" else "text"
@@ -147,7 +147,6 @@ class Translations(http.Controller):
             target_lang=target_lang,
             languages={l.code: {"name": l.name, "direction": l.direction, "is_base": l.code == base_lang, "code": l.code} for l in langs}
         )
-    
 
     def _get_xml_translation_value(self, res_model, field_name, res_id, target_lang=None, options=None):
         record = self.env[res_model].with_context(lang=target_lang, edit_translations=True).browse(res_id)
@@ -188,7 +187,7 @@ class Translations(http.Controller):
             type="text"
         )
 
-    @http.route("/web/webclient/save_translation_for_field", type="jsonrpc", methods=["POST"], auth="user")
+    @http.route("/web/translations/save_translation_for_field", type="jsonrpc", methods=["POST"], auth="user")
     def _save_translation_for_field(self, res_model, field_name, res_id, changes=None, base_lang=None, target_lang=None, options=None):
         field = self.env[res_model]._fields[field_name]
         translation_mode = "xml" if callable(field.translate) else "html" if field.type == "html" else "text"
@@ -208,3 +207,14 @@ class Translations(http.Controller):
 
     def _save_html_translation(self, *args, **kwargs):
         return self._save_text_translation(*args, **kwargs)
+
+    @http.route("/web/translations/reset_translation_for_field", type="jsonrpc", methods=["POST"], auth="user")
+    def _reset_translation_for_field(self, res_model, field_name, res_id, value=None, base_lang=None, target_lang=None, options=None):
+        field = self.env[res_model]._fields[field_name]
+        translation_mode = "xml" if callable(field.translate) else "html" if field.type == "html" else "text"
+        if translation_mode in ("text", "html"):
+            record = self.env[res_model].browse(res_id)
+            _, languages = self._get_languages(base_lang, target_lang).values()
+            record[field_name] = {lang: None for lang in languages}
+            record[field_name] = {target_lang: value}
+        return self._get_translation_for_field(res_model, field_name, res_id, base_lang=base_lang, target_lang=target_lang, options=options)
