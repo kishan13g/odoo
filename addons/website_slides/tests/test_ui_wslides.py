@@ -4,6 +4,7 @@ import base64
 import logging
 
 from dateutil.relativedelta import relativedelta
+from markupsafe import Markup
 
 from odoo import http, tests
 from odoo.addons.base.tests.common import HttpCaseWithUserPortal
@@ -268,6 +269,31 @@ class TestUi(TestUICommon):
             message_type="comment",
             rating_value="3",
             subtype_xmlid="mail.mt_comment"
+        )
+        slide = self.channel.slide_ids.filtered(lambda s: s.name == "Gardening: The Know-How")[0]
+        base_vals = {"message_type": "comment", "model": "slide.slide", "res_id": slide.id}
+        self.env["mail.message"].create(
+            [
+                # Two first messages should not be considered comments.
+                {
+                    **base_vals,
+                    "body": "Test note",
+                    "subtype_id": self.env.ref("mail.mt_note").id,
+                },
+                {
+                    **base_vals,
+                    "body": Markup('<span class="o-mail-Message-edited"></span>'),
+                    "subtype_id": self.env.ref("mail.mt_comment").id,
+                },
+                *[
+                    {
+                        **base_vals,
+                        "body": f"Comment {i + 1}",
+                        "subtype_id": self.env.ref("mail.mt_comment").id,
+                    }
+                    for i in range(31)
+                ],
+            ]
         )
         self.start_tour(
             "/slides",
