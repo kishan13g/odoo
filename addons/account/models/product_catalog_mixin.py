@@ -6,16 +6,15 @@ from odoo import models
 class ProductCatalogMixin(models.AbstractModel):
     _inherit = 'product.catalog.mixin'
 
-    def _create_section(self, child_field, name, position, parent_id=None, **kwargs):
+    def _create_section(self, child_field, name, *, parent_id=None, **kwargs):
         """Create a new section in order.
 
         :param str child_field: Field name of the order's lines (e.g., 'order_line').
         :param str name: The name of the section to create.
-        :param str position: The position of the section where it should be created, either 'top'
-                              or 'bottom'.
+        :param int parent_id: The id of the parent section.
         :param dict kwargs: Additional values given for inherited models.
 
-        :return: A dictionary with newly created section's 'id' and 'sequence'.
+        :return: A dictionary with values of the created section.
         :rtype: dict
         """
         parent_field = self._get_parent_field_on_child_model()
@@ -25,38 +24,26 @@ class ProductCatalogMixin(models.AbstractModel):
 
         lines = self[child_field].sorted('sequence')
         line_model = lines._name
+        sequence = lines[-1].sequence + 1 if lines else 10
         if parent_id:
-            # creating subsection
-            parent_line = lines.filtered(lambda l: l.id == parent_id)
+            # Insert after the last line of the parent section
+            section_found = False
+            for line in lines:
+                if line.display_type != 'line_section':
+                    continue
+                if section_found:
+                    sequence = line.sequence
+                    break
+                if line.id == parent_id:
+                    section_found = True
 
-            next_section = lines.filtered(
-                lambda l: l.display_type == 'line_section'
-                and l.sequence > parent_line.sequence
-            )[:1]
-
-            if next_section:
-                sequence = next_section.sequence - 1
-            else:
-                # No next section → put at end
-                sequence = lines[-1].sequence + 1 if lines else 10
-
-            display_type = 'line_subsection'
-
-        else:
-            # creating section
-            sequence = 10
-            if lines:
-                sequence = (
-                    lines[0].sequence - 1 if position == 'top'
-                    else lines[-1].sequence + 1
-                )
-
-            display_type = 'line_section'
+        for line in lines.filtered_domain([('sequence', '>=', sequence)]):
+            line.sequence += 1
 
         section = self.env[line_model].create({
             parent_field: self.id,
             'name': name,
-            'display_type': display_type,
+            'display_type': 'line_subsection' if parent_id else 'line_section',
             'sequence': sequence,
             **self._get_default_create_section_values(),
         })
@@ -64,12 +51,8 @@ class ProductCatalogMixin(models.AbstractModel):
         return {
             'id': section.id,
             'sequence': section.sequence,
-            'display_type': display_type,
+            'display_type': section.display_type,
             'subtotal': 0.0,
-            'currency_id': self.currency_id.id,
-            'collapse_prices': False, #update
-            'collapse_composition': False, #update
-            'is_optional': False, #update
         }
 
     def _get_new_line_sequence(self, child_field, section_id):
@@ -114,54 +97,21 @@ class ProductCatalogMixin(models.AbstractModel):
         :param str child_field: Field name of the order's lines (e.g., 'order_line').
         :param dict kwargs: Additional values given for inherited models.
         :rtype: list
-        :return: List of section dicts with 'id', 'name', 'sequence', and 'line_count'.
+        :return: List of section dicts with 'id', 'name', 'sequence', 'parent_id', 'display_type'
+                 and 'subtotal'
         """
         sections = {}
-        no_section_count = 0
-        no_section_subtotal = 0.0
         lines = self[child_field]
         for line in lines.sorted('sequence'):
             if line.display_type in ('line_section', 'line_subsection'):
-                values = {
+                sections[line.id] = {
                     'id': line.id,
                     'name': line.name,
                     'sequence': line.sequence,
-                    'parent_id': line.parent_id.id if line.display_type == 'line_subsection' else False,
-                    'line_count': 0,
+                    'parent_id': line.parent_id.id if line.parent_id else False,
                     'display_type': line.display_type,
-                    'subtotal': line._get_section_totals('price_subtotal'),
-                    'currency_id': self.currency_id.id,
+                    'subtotal': line.get_section_subtotal(),
                 }
-                if hasattr(line, 'collapse_prices'):
-                    values['collapse_prices'] = line.collapse_prices
-                if hasattr(line, 'collapse_composition'):
-                    values['collapse_composition'] = line.collapse_composition
-                if hasattr(line, 'is_optional'):
-                    values['is_optional'] = line.is_optional
-                sections[line.id] = values
-            elif self._is_line_valid_for_section_line_count(line):
-                if line.parent_id and line.parent_id.id in sections:
-                    sections[line.parent_id.id]['line_count'] += 1
-
-                if line.parent_id and line.parent_id.parent_id and line.parent_id.parent_id.id in sections:
-                    sections[line.parent_id.parent_id.id]['line_count'] += 1
-
-                if not line.parent_id:
-                    no_section_count += 1
-                    no_section_subtotal += line.price_subtotal
-
-        if no_section_count > 0 or not sections:
-            # If there are products outside of a section or no section at all
-            sections[False] = {
-                'id': False,
-                'name': self.env._("No Section"),
-                'sequence': lines[0].sequence - 1 if lines else 0,
-                'parent_id': False,
-                'line_count': no_section_count,
-                'display_type': False,
-                'subtotal': no_section_subtotal,
-                'currency_id': self.currency_id.id,
-            }
 
         return sorted(sections.values(), key=lambda x: x['sequence'])
 
@@ -181,27 +131,30 @@ class ProductCatalogMixin(models.AbstractModel):
         """
         return ''
 
-    def _is_line_valid_for_section_line_count(self, line):
-        """Check if a line is valid for inclusion in the section's line count.
+    def _resequence_sections(
+        self,
+        child_field,
+        moved_section_id,
+        new_parent_section_id,
+        *,
+        insert_before_section_id=None,
+        **kwargs
+    ):
+        """Reorder the sections.
 
-        :param recordset line: A record of an order line.
-        :return: whether this line should be considered in the section lines count.
-        :rtype: bool
+        :param str child_field: Field name of the order's lines (e.g., 'order_line').
+        :param int moved_section_id: ID of the section to move.
+        :param int new_parent_section_id: ID of the new parent section.
+        :param int insert_before_section_id: ID of the section to insert before.
+        :param dict kwargs: Additional values given for inherited models.
         """
-        return (
-            not line.display_type
-            and line.product_type != 'combo'
-            and line.product_uom_qty > 0
-        )
-
-    def _resequence_sections(self, child_field, id, parent_id, before_id=None, **kwargs):
         lines = self[child_field].sorted("sequence")
-        section = lines.browse(id)
+        section = lines.browse(moved_section_id)
 
         if not section:
-            return True
+            return
 
-        # 1. GET SUBTREE (CONTIGUOUS BLOCK)
+        # Get Subtree of moved section
         def _get_subtree(node, ordered_lines):
             result = self.env[node._name].browse()
             collecting = False
@@ -226,29 +179,28 @@ class ProductCatalogMixin(models.AbstractModel):
 
         subtree = _get_subtree(section, lines)
 
-        # 2. PREVENT CYCLIC MOVE
-        if parent_id and parent_id in subtree.ids:
-            return True
+        # Prevent moving a section inside its own subtree
+        if new_parent_section_id and new_parent_section_id in subtree.ids:
+            return
 
-        # 3. REMOVE SUBTREE FROM LIST
+        # Remove subtree to compute new order
         remaining = lines - subtree
 
-        # 4. UPDATE PARENT
-        section.parent_id = parent_id or False
+        section.parent_id = new_parent_section_id or False
 
-        # 5. COMPUTE INSERT INDEX
+        # Compute insert index
         insert_index = None
 
-        # CASE 1: use before_id (highest priority)
-        if before_id:
+        # Case 1: use insert_before_section_id (highest priority)
+        if insert_before_section_id:
             for i, line in enumerate(remaining):
-                if line.id == before_id:
+                if line.id == insert_before_section_id:
                     insert_index = i
                     break
 
-        # CASE 2: insert inside parent (as last child)
-        elif parent_id:
-            parent = lines.browse(parent_id)
+        # Case 2: insert inside parent (as last child)
+        elif new_parent_section_id:
+            parent = lines.browse(new_parent_section_id)
             parent_subtree = _get_subtree(parent, lines)
             last_line = parent_subtree[-1]
 
@@ -257,12 +209,13 @@ class ProductCatalogMixin(models.AbstractModel):
                     insert_index = i + 1
                     break
 
-        # CASE 3: fallback
+        # Case 3: fallback
         if insert_index is None:
             insert_index = len(remaining)
 
-        # 6. NORMALIZE ROOT INSERTION
-        if not parent_id:
+        # Special case: if inserting at the end but there are siblings after removal, insert before
+        # the first sibling
+        if not new_parent_section_id:
             if insert_index < len(remaining):
                 next_line = remaining[insert_index]
 
@@ -276,27 +229,25 @@ class ProductCatalogMixin(models.AbstractModel):
                             insert_index = i
                             break
 
-        # 7. BUILD FINAL ORDER
         new_list = (
             remaining[:insert_index]
             | subtree
             | remaining[insert_index:]
         )
 
-        # 8. RESEQUENCE FULL ORDER
         for seq, line in enumerate(new_list, start=1):
             line.sequence = seq
 
-        # 9. NORMALIZE DISPLAY TYPE
-        if not parent_id:
-            section.display_type = 'line_section'
-        else:
-            section.display_type = 'line_subsection'
+    def _duplicate_section(self, child_field, section_id, *, parent_id=None, **kwargs):
+        """Duplicate the given section with all its children.
 
-        return True
-
-    def _duplicate_section(self, child_field, section_id, parent_id=None, **kwargs):
-        """Duplicate the given section with all its children."""
+        :param string child_field: The field name of the lines in the order model.
+        :param int section_id: The section id.
+        :param int parent_id: The id of the parent section for the duplicated section.
+        :param dict kwargs: Additional values given for inherited models.
+        :return: The id of the duplicated section.
+        :rtype: int
+        """
         lines = self[child_field]
 
         if parent_id:
@@ -311,25 +262,24 @@ class ProductCatalogMixin(models.AbstractModel):
 
         section_lines = section_lines.sorted("sequence")
 
-        # --- Anchor = last line of block ---
+        # If duplicating a section with children, insert the duplicated block after the last child
+        # to keep them together.
         anchor = section_lines[-1]
 
-        # --- Stable ordering (sequence, id) ---
         ordered_lines = lines.sorted(lambda l: (l.sequence, l.id))
 
-        # --- Find anchor index ---
         anchor_index = ordered_lines.ids.index(anchor.id)
 
-        # --- Lines AFTER anchor (including same sequence ones) ---
+        # Lines after anchor (including same sequence ones)
         to_shift = ordered_lines[anchor_index + 1:]
 
         shift_by = len(section_lines) + 1
 
-        # --- Shift sequences (make space) ---
+        # Shift sequences
         for line in to_shift:
             line.sequence += shift_by
 
-        # --- Insert duplicated block ---
+        # Insert duplicated block
         base_sequence = anchor.sequence + 1
 
         commands = []
@@ -342,52 +292,38 @@ class ProductCatalogMixin(models.AbstractModel):
 
         self.write({child_field: commands})
 
-        new_section = self[child_field].filtered(lambda l: l.id not in existing_ids).sorted("sequence")[0]
-
-        # return sequences of all sections to update the view and new section id for selection
-        return {
-            "sections": {
-                line.id: line.sequence
-                for line in lines
-                if line.display_type in ("line_section", "line_subsection")
-            },
-            "id": new_section.id,
-        }
+        return self[child_field].filtered(
+            lambda line: line.id not in existing_ids
+        ).sorted("sequence")[0].id
 
     def _delete_section(self, child_field, section_id, **kwargs):
+        """Delete the given section with all its children.
+
+        :param string child_field: The field name of the lines in the order model.
+        :param int section_id: The section id.
+        :param dict kwargs: Additional values given for inherited models.
+        """
         lines = self[child_field]
         section = lines.browse(section_id)
 
         if not section:
-            return True
+            return
 
-        # --- Find all lines to delete (section + children) ---
-        if section.display_type == 'line_section':
-            to_delete = lines.filtered(
+        # Find all lines to delete (section + children)
+        if section.display_type == "line_section":
+            lines_to_delete = lines.filtered(
                 lambda l: l.id == section_id
                 or l.get_parent_section_line().id == section_id
             )
         else:
-            to_delete = lines.filtered(
+            lines_to_delete = lines.filtered(
                 lambda l: l.id == section_id
                 or l.parent_id.id == section_id
             )
 
-        to_delete.unlink()
+        lines_to_delete.unlink()
 
-        return True
-
-    def _toggle_field_of_section(self, child_field, section_id, field_name, **kwargs):
-        lines = self[child_field]
-        section = lines.browse(section_id)
-
-        if not section.exists():
-            return True
-
-        # ensure field exists on model
-        if field_name not in section._fields:
-            return True
-
-        section[field_name] = not section[field_name]
-
-        return True
+    def _rename_section(self, child_field, section_id, new_name, **kwargs):
+        section = self[child_field].browse(section_id)
+        if section:
+            section.name = new_name

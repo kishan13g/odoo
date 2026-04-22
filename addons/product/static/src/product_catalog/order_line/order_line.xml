@@ -21,7 +21,7 @@
         <span t-elif="this.props.readOnly" class="m-2 pt-3 border-top" t-out="this.props.warning">
             You can't edit this product in the catalog.
         </span>
-        <div t-else="" class="d-flex align-items-center m-2">
+        <div t-else="" class="d-flex justify-content-end align-items-center m-2">
             <div t-if="this.isInOrder()"
                 class="o_product_catalog_quantity o_product_catalog_cancel_global_click input-group flex-nowrap mw-75">
                 <button
@@ -62,7 +62,7 @@
                     t-out="this.props.warning"/>
             </t>
             <div 
-                class="o_product_catalog_buttons o_product_catalog_cancel_global_click"
+                class="ms-auto o_product_catalog_buttons o_product_catalog_cancel_global_click"
                 style="min-width: max-content;">
                 <button t-if="!this.isInOrder()"
                         t-on-click.stop="() => this.env.addProduct()"
