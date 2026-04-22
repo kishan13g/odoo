@@ -2,6 +2,7 @@
 
 import collections
 import logging
+from urllib.parse import urlsplit
 
 import babel.messages.pofile
 import werkzeug
@@ -14,6 +15,18 @@ from odoo.tools.misc import file_open
 from odoo.tools.translate import JAVASCRIPT_TRANSLATION_COMMENT
 
 _logger = logging.getLogger(__name__)
+
+
+def og_title_from_path(path):
+    if not path:
+        return "Odoo"
+    segments = [s for s in urlsplit(path).path.split('/') if s and not s.isdigit()]
+    if not segments:
+        return "Odoo"
+    if segments[-1].startswith('action-'):
+        return "Odoo"
+    last = segments[-1].split('.')[-1].split('_')[-1]
+    return last.title() or "Odoo"
 
 
 def clean_action(action, env):

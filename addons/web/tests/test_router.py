@@ -1,5 +1,5 @@
 from odoo.tests.common import tagged, TransactionCase
-from odoo.addons.web.controllers.utils import get_action_triples, get_action
+from odoo.addons.web.controllers.utils import get_action, get_action_triples, og_title_from_path
 
 
 @tagged('at_install', '-post_install')  # LEGACY at_install
@@ -83,3 +83,32 @@ class TestWebRouter(TransactionCase):
                     all(get_action_triples(self.env, action))
                 self.assertEqual(capture.exception.args[0],
                     f"expected action at word 0 but found “{action}”")
+
+
+class TestOgTitleFromPath(TransactionCase):
+    def test_empty(self):
+        self.assertEqual(og_title_from_path(''), 'Odoo')
+        self.assertEqual(og_title_from_path(None), 'Odoo')
+
+    def test_digits_only(self):
+        self.assertEqual(og_title_from_path('/42'), 'Odoo')
+        self.assertEqual(og_title_from_path('/odoo/42'), 'Odoo')
+
+    def test_action_segment(self):
+        self.assertEqual(og_title_from_path('/odoo/action-base.ir_cron_act/42'), 'Odoo')
+        self.assertEqual(og_title_from_path('/odoo/action-123'), 'Odoo')
+
+    def test_normal_path(self):
+        self.assertEqual(og_title_from_path('/odoo/contacts'), 'Contacts')
+        self.assertEqual(og_title_from_path('/odoo/project'), 'Project')
+
+    def test_dotted_segment(self):
+        self.assertEqual(og_title_from_path('/odoo/res.partner'), 'Partner')
+
+    def test_underscored_segment(self):
+        self.assertEqual(og_title_from_path('/odoo/sale_order'), 'Order')
+
+    def test_record_id_stripped(self):
+        self.assertEqual(og_title_from_path('/odoo/contacts/42'), 'Contacts')
+        self.assertEqual(og_title_from_path('/odoo/res.partner/42'), 'Partner')
+        self.assertEqual(og_title_from_path('/odoo/sale_order/42'), 'Order')
