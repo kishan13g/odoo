@@ -2,6 +2,7 @@
 
 <templates>
     <t t-name="google_address_autocomplete.AddressAutoCompleteTemplate">
+<<<<<<< faf62376af2e76c602a4e747149ec7a2eb40eb15
         <AutoComplete
             value="props.record.data[props.name] || ''"
             sources="sources"
@@ -14,5 +15,42 @@
                 <strong t-esc="optionScope.label"/>
             </t>
         </AutoComplete>
+||||||| 39a91d6aeb9808346de2b15111d3cb8bea9f4736
+        <AutoComplete
+            value="props.record.data[props.name] || ''"
+            sources="sources"
+            onSelect.bind="onSelect"
+            placeholder="props.placeholder"
+            searchOnInputClick="false"
+            inputDebounceDelay="350"
+            input="input"
+        >
+            <t t-set-slot="option" t-slot-scope="optionScope">
+                <strong t-esc="optionScope.option.formatted_address or '&#160;'"/>
+            </t>
+        </AutoComplete>
+=======
+        <t t-if="props.readonly">
+            <span t-out="value" />
+        </t>
+        <t t-else="">
+            <AutoComplete
+                value="value"
+                sources="sources"
+                onSelect.bind="onSelect"
+                placeholder="props.placeholder"
+                searchOnInputClick="false"
+                inputDebounceDelay="350"
+                input="input"
+            >
+                <t t-set-slot="option" t-slot-scope="optionScope">
+                    <strong t-esc="optionScope.option.formatted_address or '&#160;'"/>
+                </t>
+            </AutoComplete>
+        </t>
+    </t>
+    <t t-name="google_address_autocomplete.CharFieldDropdownOption">
+        <strong t-esc="option.formatted_address or '&#160;'"/>
+>>>>>>> 17d61c0410107f844f8f85d1a4f1e0add92c24c7
     </t>
 </templates>

@@ -93,7 +93,23 @@ export class AddressAutoComplete extends CharField {
         ];
     }
 
+<<<<<<< faf62376af2e76c602a4e747149ec7a2eb40eb15
     async selectAddressProposition(option) {
+||||||| 39a91d6aeb9808346de2b15111d3cb8bea9f4736
+    async onSelect(option) {
+        if (option.type === "credits") {
+            return;
+        }
+=======
+    get value() {
+        return this.props.record.data[this.props.name] || "";
+    }
+
+    async onSelect(option) {
+        if (option.type === "credits") {
+            return;
+        }
+>>>>>>> 17d61c0410107f844f8f85d1a4f1e0add92c24c7
         const address = await googlePlacesSession.getAddressDetails({
             address: option.formatted_address,
             google_place_id: option.google_place_id,
