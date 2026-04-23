@@ -16,6 +16,7 @@ from odoo.addons.account.models.account_move import BYPASS_LOCK_CHECK
 from odoo.addons.account.tools.partner_identifiers import (
     get_additional_identifiers_metadata_of_country,
     get_deduced_identifiers,
+    get_identifier_label,
     get_identifier_metadata,
     get_tin_metadata_of_country,
     is_identifier_void,
@@ -941,6 +942,56 @@ class ResPartner(models.Model):
         """Convenience getter for an entry of the JSON."""
         self.ensure_one()
         return (self.additional_identifiers or {}).get(identifier_type)
+
+    def _get_mapped_additional_identifier_data(self, identifier_types):
+        """Return (identifier_type, value) for the first key in `identifier_types`
+        that the partner has set on `additional_identifiers`, else (None, None).
+
+        Used by LATAM EDI/report code that iterates a country-specific catalog
+        (AFIP A4, SUNAT 06, DGI) and needs to know both which identifier the
+        partner carries and its value. Tolerates an empty recordset (returns
+        `(None, None)`).
+        """
+        if not self:
+            return (None, None)
+        self.ensure_one()
+        for identifier_type in identifier_types:
+            if value := self._get_additional_identifier(identifier_type):
+                return (identifier_type, value)
+        return (None, None)
+
+    def _get_additional_identifier_number(self, identifier_types, fallback_vat=True):
+        """Return the partner's reportable identification number.
+
+        Two precedence models are supported, picked by `fallback_vat`:
+
+        - ``fallback_vat=True`` (default, AR/PE/UY): the first match found among
+          ``identifier_types`` in ``additional_identifiers`` wins; ``vat`` is
+          the fallback. Used by countries with a multi-entry EDI catalog (AFIP
+          A4, SUNAT 06, DGI) where any explicitly typed identifier overrides
+          the default vat.
+        - ``fallback_vat=False`` (EC/BR): ``vat`` is primary; ``identifier_types``
+          are fallbacks for partners without a vat. Used by countries with a
+          single canonical tax id and a small set of vat-less fallbacks.
+
+        Returns ``''`` when nothing is set or on an empty recordset.
+        """
+        _identifier_type, value = self._get_mapped_additional_identifier_data(identifier_types)
+        if fallback_vat:
+            return value or self.vat or ''
+        return self.vat or value or ''
+
+    def _get_additional_identifier_label(self, identifier_types, domestic_country=None, domestic_label='', foreign_fallback_key=None):
+        """Return the label of the partner's primary additional identification."""
+        identifier_type, _value = self._get_mapped_additional_identifier_data(identifier_types)
+        if identifier_type:
+            return str(get_identifier_label(identifier_type, self.country_code) or '')
+        if self.vat:
+            if domestic_country and self.country_code == domestic_country:
+                return domestic_label
+            if foreign_fallback_key:
+                return str(get_identifier_label(foreign_fallback_key, self.country_code) or '')
+        return ''
 
     def _set_additional_identifier(self, identifier_type, value):
         """ Write helper for adding identifier in the JSON.

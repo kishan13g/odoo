@@ -2,10 +2,10 @@
 
 from odoo.http import request
 
-from odoo.addons.l10n_latam_base.controllers.portal import L10nLatamBasePortalAccount
+from odoo.addons.portal.controllers.portal import CustomerPortal
 
 
-class L10nARPortalAccount(L10nLatamBasePortalAccount):
+class L10nARPortalAccount(CustomerPortal):
 
     def _is_argentinean_company(self):
         return request.env.company.country_code == 'AR'
@@ -28,42 +28,28 @@ class L10nARPortalAccount(L10nLatamBasePortalAccount):
         return mandatory_fields
 
     def _validate_address_values(self, address_values, partner_sudo, address_type, *args, **kwargs):
-        """ We extend the method to add a new validation. If ARCA Resposibility is:
-
-        * Final Consumer or Foreign Customer: then it can select any identification type.
-        * Any other (Monotributista, RI, etc): should select always "CUIT" identification type
-        """
+        """ Extra validation: when an Argentinean ARCA Responsibility other than Final
+        Consumer (5) or Foreign Customer (9) is selected, the partner must hold a CUIT
+        — i.e. country_id=AR and a vat. """
         invalid_fields, missing_fields, error_messages = super()._validate_address_values(
             address_values, partner_sudo, address_type, *args, **kwargs
         )
 
-        # Identification type and ARCA Responsibility Combination
         if address_type == 'billing' and self._is_argentinean_company():
-            if (missing_fields
-                and (
-                    'l10n_ar_afip_responsibility_type_id' in missing_fields
-                    or 'l10n_latam_identification_type_id' in missing_fields
-                )
-            ):
+            if 'l10n_ar_afip_responsibility_type_id' in missing_fields:
                 return invalid_fields, missing_fields, error_messages
 
             afip_resp = request.env['l10n_ar.afip.responsibility.type'].browse(
                 address_values.get('l10n_ar_afip_responsibility_type_id')
             )
-            id_type = request.env['l10n_latam.identification.type'].browse(
-                address_values.get('l10n_latam_identification_type_id')
-            )
-
-            if not id_type or not afip_resp:
-                # Those two values were not provided and are not required, skip the validation
+            if not afip_resp or afip_resp.code in ['5', '9']:
                 return invalid_fields, missing_fields, error_messages
 
-            # Check if the ARCA responsibility is different from Final Consumer or Foreign Customer,
-            # and if the identification type is different from CUIT
-            if afip_resp.code not in ['5', '9'] and id_type != request.env.ref('l10n_ar.it_cuit'):
-                invalid_fields.add('l10n_latam_identification_type_id')
+            country = request.env['res.country'].browse(address_values.get('country_id'))
+            if country.code != 'AR' or not address_values.get('vat'):
+                invalid_fields.add('vat')
                 error_messages.append(request.env._(
-                    "For the selected ARCA Responsibility you will need to set CUIT Identification Type"
+                    "For the selected ARCA Responsibility you must set a CUIT (country Argentina with VAT)."
                 ))
 
         return invalid_fields, missing_fields, error_messages
