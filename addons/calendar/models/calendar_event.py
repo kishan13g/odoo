@@ -839,8 +839,6 @@ class CalendarEvent(models.Model):
                 detached_events = event.with_context(skip_contact_description=True)._apply_recurrence_values(recurrence_values)
                 detached_events.active = False
 
-        events.filtered(lambda event: event.start > fields.Datetime.now()).attendee_ids._send_invitation_emails()
-
         # update activities based on calendar event data, unless already prepared
         # above manually. Heuristic: a new command (0, 0, vals) is considered as
         # complete
@@ -975,20 +973,11 @@ class CalendarEvent(models.Model):
             # the base event of a recurrence is accepted by the organizer but not the following events
             attendee_update_events.attendee_ids.filtered(lambda att: self.user_id.partner_id == att.partner_id).write({'state': 'needsAction'})
 
-        current_attendees = self.filtered('active').attendee_ids
-        skip_attendee_notification = self.env.context.get('skip_attendee_notification')
-        if not skip_attendee_notification and 'partner_ids' in values:
-            ignore_past_event_attendees = current_attendees.filtered(lambda attendee: attendee.event_id.start < fields.Datetime.now())
-            # we send to all partners and not only the new ones
-            (current_attendees - previous_attendees - ignore_past_event_attendees)._notify_attendees(
-                self.env.ref('calendar.calendar_template_meeting_invitation', raise_if_not_found=False),
-                force_send=True,
-            )
-        if not skip_attendee_notification and not self.env.context.get('is_calendar_event_new') and 'start' in values:
+        if not self.env.context.get('skip_attendee_notification') and not self.env.context.get('is_calendar_event_new') and 'start' in values:
             start_date = fields.Datetime.to_datetime(values.get('start'))
             # Only notify on future events
             if start_date and start_date >= fields.Datetime.now():
-                (current_attendees & previous_attendees).with_context(
+                (self.filtered('active').attendee_ids & previous_attendees).with_context(
                     calendar_template_ignore_recurrence=not update_recurrence
                 )._notify_attendees(
                     self.env.ref('calendar.calendar_template_meeting_changedate', raise_if_not_found=False),
@@ -1096,6 +1085,22 @@ class CalendarEvent(models.Model):
         for old_event, new_event in zip(self, new_events):
             new_event.write({'partner_ids': [(Command.set(old_event.partner_ids.ids))]})
         return new_events
+
+    def action_open_invite_wizard(self, partner_ids):
+        self.ensure_one()
+        if not self.partner_ids or self.partner_ids == self.user_id.partner_id or self.user_id._has_any_active_synchronization():
+            return {}
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': 'calendar.attendee.invite.wizard',
+            'views': [(False, 'form')],
+            'target': 'new',
+            'name': _('Notify Attendees'),
+            'context': {
+                'default_calendar_attendee_ids': self.attendee_ids.filtered_domain([('partner_id', 'in', partner_ids)]).ids,
+                'dialog_size': 'small',
+            },
+        }
 
     def action_unlink(self, attendee_id=None, next_action=None, recurrence_choice=None):
         """
