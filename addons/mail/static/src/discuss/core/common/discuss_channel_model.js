@@ -673,12 +673,16 @@ export class DiscussChannel extends Record {
         ]);
     }
 
-    messagePin(message) {
-        this.store.env.services.dialog.add(MessagePinDialog, { message });
+    messagePin(message, owner) {
+        this.store.env.services.dialog.add(MessagePinDialog, { message }, { context: owner });
     }
 
-    messageUnpin(message) {
-        this.store.env.services.dialog.add(MessagePinDialog, { message, isUnpin: true });
+    messageUnpin(message, owner) {
+        this.store.env.services.dialog.add(
+            MessagePinDialog,
+            { message, isUnpin: true },
+            { context: owner }
+        );
     }
 
     /** @param {string} data base64 representation of the binary */

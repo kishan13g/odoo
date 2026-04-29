@@ -840,10 +840,10 @@ export class Rtc extends Record {
         }
     }
 
-    async toggleMicrophone() {
+    async toggleMicrophone(options = {}) {
         if (this.selfSession.isMute) {
             if (this.selfSession.is_muted) {
-                await this.unmute();
+                await this.unmute(options);
             }
             if (this.selfSession.is_deaf) {
                 await this.undeafen();
@@ -890,13 +890,13 @@ export class Rtc extends Record {
                 },
             },
             {
-                context: { root: { el: this.rootEl } },
+                context: options.context || { root: { el: this.rootEl } },
                 ...options,
             }
         );
     }
 
-    showMediaUnavailableWarning({ microphone, camera, screen }) {
+    showMediaUnavailableWarning({ microphone, camera, screen }, options = {}) {
         if (screen) {
             this.notification.add(
                 _t("Screen sharing access blocked. Enable in browser settings."),
@@ -908,12 +908,13 @@ export class Rtc extends Record {
         if (microphone !== camera) {
             permissionType = microphone ? "microphone" : "camera";
         }
-        this.dialog.add(CallPermissionDeniedDialog, { permissionType });
+        this.dialog.add(CallPermissionDeniedDialog, { permissionType }, options);
     }
 
-    async askForBrowserPermission({ audio, video }) {
+    async askForBrowserPermission({ audio, video }, options = {}) {
         try {
-            const stream = await browser.navigator.mediaDevices.getUserMedia({
+            const sourceWindow = options.context?.root?.el?.ownerDocument?.defaultView || browser;
+            const stream = await sourceWindow.navigator.mediaDevices.getUserMedia({
                 audio: audio ? this.store.settings.audioConstraints : false,
                 video: video ? this.store.settings.cameraConstraints : false,
             });
@@ -927,7 +928,7 @@ export class Rtc extends Record {
             }
             closeStream(stream);
         } catch {
-            this.showMediaUnavailableWarning({ microphone: audio, camera: video });
+            this.showMediaUnavailableWarning({ microphone: audio, camera: video }, options);
         }
         if (audio && video) {
             return this.microphonePermission === "granted" && this.cameraPermission === "granted";
@@ -937,19 +938,19 @@ export class Rtc extends Record {
             : this.cameraPermission === "granted";
     }
 
-    async unmute() {
+    async unmute(options = {}) {
         if (this.isRemote) {
             this._remoteAction({ is_muted: false });
             return;
         }
         if (this.microphonePermission === "prompt") {
-            this.showMediaPermissionDialog("microphone");
+            this.showMediaPermissionDialog("microphone", { options });
             return;
         }
         if (this.micAudioTrack) {
             await this.setMute(false);
         } else {
-            await this.resetMicAudioTrack({ force: true });
+            await this.resetMicAudioTrack({ force: true }, options);
         }
         this.soundEffectsService.play("mic-on");
     }
@@ -1885,7 +1886,7 @@ export class Rtc extends Record {
         switch (type) {
             case "camera": {
                 if (this.cameraPermission === "prompt" && !this.cameraTrack) {
-                    this.showMediaPermissionDialog("camera");
+                    this.showMediaPermissionDialog("camera", { options });
                     return;
                 }
                 const track = this.cameraTrack;
@@ -1895,6 +1896,7 @@ export class Rtc extends Record {
                     activateVideo: isSendingCamera,
                     env,
                     refreshStream,
+                    context: options?.context,
                 });
                 break;
             }
@@ -2058,10 +2060,13 @@ export class Rtc extends Record {
                 this.soundEffectsService.play("screen-sharing");
             }
         } catch {
-            this.showMediaUnavailableWarning({
-                camera: type === "camera",
-                screen: type === "screen",
-            });
+            this.showMediaUnavailableWarning(
+                {
+                    camera: type === "camera",
+                    screen: type === "screen",
+                },
+                options
+            );
             stopVideo();
             return;
         }
@@ -2149,7 +2154,7 @@ export class Rtc extends Record {
         await this.network?.updateUpload("audio", this.audioTrack);
     }
 
-    async resetMicAudioTrack({ force = false }) {
+    async resetMicAudioTrack({ force = false }, options = {}) {
         this.micAudioTrack?.stop();
         this.micAudioTrack = undefined;
         this.audioTrack?.stop();
@@ -2171,7 +2176,7 @@ export class Rtc extends Record {
                     this.setMute(false);
                 }
             } catch {
-                this.showMediaUnavailableWarning({ microphone: true });
+                this.showMediaUnavailableWarning({ microphone: true }, options);
                 return;
             }
             if (!this.localSession) {

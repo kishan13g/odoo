@@ -76,7 +76,9 @@ export class Call extends Component {
             browser.clearTimeout(this.overlayTimeout);
         });
         useHotkey("shift+d", () => this.rtc.toggleDeafen());
-        useHotkey("shift+m", () => this.rtc.toggleMicrophone());
+        useHotkey("shift+m", ({ target }) =>
+            this.rtc.toggleMicrophone({ context: { root: { el: target } } })
+        );
         useHotkey("shift+h", () => this.rtc.raiseHand(!this.rtc.selfSession.raisingHand));
         useInDiscussCallView();
     }

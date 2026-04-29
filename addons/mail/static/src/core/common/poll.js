@@ -1,4 +1,4 @@
-import { useState } from "@web/owl2/utils";
+import { useRef, useState } from "@web/owl2/utils";
 import { PollVotesPanel } from "@mail/core/common/poll_votes_panel";
 import { useDynamicInterval } from "@mail/utils/common/misc";
 
@@ -23,6 +23,7 @@ export class Poll extends Component {
             selectedOptionIds: new Set(),
             voting: false,
         });
+        this.root = useRef("root");
         useDynamicInterval(
             (endDt) => {
                 if (!endDt) {
@@ -91,7 +92,7 @@ export class Poll extends Component {
     }
 
     onClickNumberOfVotes() {
-        this.env.services.dialog.add(PollVotesPanel, { poll: this.props.poll });
+        this.env.services.dialog.add(PollVotesPanel, { poll: this.props.poll }, { context: this });
     }
 
     onOptionCheckboxToggle(optionId, checked) {

@@ -1,11 +1,28 @@
-import { App } from "@odoo/owl";
+import { App, Component, xml } from "@odoo/owl";
 
 import { browser } from "@web/core/browser/browser";
+import { useOwnDebugContext } from "@web/core/debug/debug_context";
 import { appTranslateFn } from "@web/core/l10n/translation";
+import { OverlayContainer } from "@web/core/overlay/overlay_container";
 import { registry } from "@web/core/registry";
 import { getTemplate } from "@web/core/templates";
+import { useService } from "@web/core/utils/hooks";
+import { customDirectives, globalValues } from "@web/env";
 
 const DEFAULT_ID = Symbol("default");
+
+class OverlayWrapper extends Component {
+    static template = xml`
+        <t t-component="props.component" t-props="props.componentProps"/>
+        <OverlayContainer overlays="overlayService.overlays"/>
+    `;
+    static components = { OverlayContainer };
+    static props = ["component", "componentProps"];
+    setup() {
+        this.overlayService = useService("overlay");
+        useOwnDebugContext();
+    }
+}
 
 export const mailPopoutService = {
     /**
@@ -112,7 +129,8 @@ export const mailPopoutService = {
                 pollClosedWindow(id);
             }
             await reset(id, { useAlternativeAssets });
-            popout.app = new App(component, {
+            externalWindow.document.host = { ...externalWindow.document.host, id: String(id) };
+            popout.app = new App(OverlayWrapper, {
                 name: "Popout",
                 env: Object.assign({}, env, {
                     /**
@@ -121,12 +139,18 @@ export const mailPopoutService = {
                      */
                     pipWindow: externalWindow,
                 }),
-                props,
+                props: {
+                    component,
+                    componentProps: props,
+                },
+                customDirectives,
                 getTemplate,
+                globalValues,
                 translatableAttributes: ["data-tooltip"],
                 translateFn: appTranslateFn,
             });
             popout.app.mount(externalWindow.document.body);
+            env.services.hotkey.registerWindow(externalWindow);
             return externalWindow;
         }
 

@@ -39,7 +39,7 @@ export class NavigableList extends Component {
         this.hotkey = useService("hotkey");
         this.hotkeysToRemove = [];
 
-        useExternalListener(window, "keydown", this.onKeydown, true);
+        useExternalListener(this.env.pipWindow || window, "keydown", this.onKeydown, true);
         onExternalClick("root", async (ev) => {
             // Let event be handled by bubbling handlers first.
             await new Promise(setTimeout);
