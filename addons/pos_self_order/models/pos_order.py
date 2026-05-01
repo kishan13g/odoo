@@ -42,6 +42,9 @@ class PosOrder(models.Model):
         self._send_notification(order_ids)
         return result
 
+    def _get_linked_table(self):
+        return super()._get_linked_table() or self.self_ordering_table_id
+
     def cancel_order_from_pos(self):
         orders = super().cancel_order_from_pos()
         success_orders_ids = [o['id'] for o in orders['pos.order'] if o['state'] == 'cancel']

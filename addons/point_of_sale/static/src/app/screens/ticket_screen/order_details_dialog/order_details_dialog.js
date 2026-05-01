@@ -90,11 +90,11 @@ export class OrderDetailsDialog extends Component {
     }
 
     getCustomerFields() {
-        const partner = this.order.partner_id;
+        const partner = this.props.order.partner_id;
         let address = "";
-        let name = this.order.floatingOrderName;
-        let email = this.order.email;
-        let phone = this.order.mobile;
+        let name = this.props.order.floatingOrderName;
+        let email = this.props.order.email;
+        let phone = this.props.order.mobile;
         if (partner) {
             address = [partner.street, partner.zip && partner.city, partner.country_id?.name]
                 .filter(Boolean)

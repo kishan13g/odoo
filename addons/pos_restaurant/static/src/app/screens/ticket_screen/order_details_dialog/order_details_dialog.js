@@ -3,6 +3,9 @@ import { patch } from "@web/core/utils/patch";
 import { _t } from "@web/core/l10n/translation";
 
 patch(OrderDetailsDialog.prototype, {
+    setup() {
+        super.setup();
+    },
     getOrderFields() {
         const order = this.props.order;
         const fields = super.getOrderFields();
