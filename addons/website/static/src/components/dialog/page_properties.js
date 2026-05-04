@@ -11,6 +11,7 @@ import { renderToFragment } from "@web/core/utils/render";
 import { Component, onWillDestroy, xml } from "@odoo/owl";
 import { FormController } from "@web/views/form/form_controller";
 import { registry } from "@web/core/registry";
+import { addLoadingEffect } from "@web/core/utils/ui";
 
 export class PageDependencies extends Component {
     static template = "website.PageDependencies";
@@ -226,6 +227,7 @@ export class PagePropertiesDialog extends FormViewDialog {
         this.dialog = useService("dialog");
         this.orm = useService("orm");
         this.website = useService("website");
+        this.deleteInProgress = false;
 
         this.viewProps = {
             ...this.viewProps,
@@ -242,6 +244,7 @@ export class PagePropertiesDialog extends FormViewDialog {
             ...(this.isPage
                 ? {
                       buttonTemplate: "website.PagePropertiesDialogButtons",
+                      buttonDialogTemplate: "website.DeletePageButton",
                       clonePage: this.clonePage.bind(this),
                       deletePage: this.deletePage.bind(this),
                   }
@@ -283,21 +286,32 @@ export class PagePropertiesDialog extends FormViewDialog {
         });
     }
 
-    async deletePage() {
-        const pageIds = [this.targetId];
-        const newPageTemplateFields = await this.orm.read("website.page", pageIds, [
-            "is_new_page_template",
-        ]);
-        this.dialog.add(DeletePageDialog, {
-            resIds: pageIds,
-            resModel: "website.page",
-            onDelete: async () => {
-                await this.orm.unlink("website.page", pageIds);
-                this.website.goToWebsite({ path: "/" });
-                this.props.close();
-                this.props.onClose();
-            },
-            hasNewPageTemplate: newPageTemplateFields[0].is_new_page_template,
-        });
+    async deletePage(ev) {
+        if (this.deleteInProgress) {
+            return;
+        }
+        let restoreButton;
+        try {
+            this.deleteInProgress = true;
+            restoreButton = addLoadingEffect(ev.currentTarget);
+            const pageIds = [this.targetId];
+            const newPageTemplateFields = await this.orm.read("website.page", pageIds, [
+                "is_new_page_template",
+            ]);
+            this.dialog.add(DeletePageDialog, {
+                resIds: pageIds,
+                resModel: "website.page",
+                onDelete: async () => {
+                    await this.orm.unlink("website.page", pageIds);
+                    this.website.goToWebsite({ path: "/" });
+                    this.props.close();
+                    this.props.onClose();
+                },
+                hasNewPageTemplate: newPageTemplateFields[0].is_new_page_template,
+            });
+        } finally {
+            restoreButton();
+            this.deleteInProgress = false;
+        }
     }
 }
