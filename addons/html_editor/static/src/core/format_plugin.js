@@ -234,8 +234,8 @@ export class FormatPlugin extends Plugin {
         this.dependencies.history.addStep();
     }
 
-    removeFontSizeFormat(el) {
-        this.removeFormats(["fontSize", "setFontSizeClassName"], [el, ...descendants(el)]);
+    removeFontSizeFormat({ block }) {
+        this.removeFormats(["fontSize", "setFontSizeClassName"], [block, ...descendants(block)]);
     }
 
     /**
