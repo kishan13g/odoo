@@ -128,4 +128,32 @@ class TestUblImportBis3InvoiceBEDecodeInvoiceLine(TestUblImportBis3InvoiceBE):
             'price_subtotal': 1.5,
             'price_unit': 2.0,
             'discount': 25.0,
+         }])
+
+    def test_partial_import_invoice_line_price_include_quantity(self):
+        """The importer must not inflate price_unit when the matched tax is
+        price-included and the invoiced quantity is greater than 1."""
+        self.ensure_installed('account_accountant')
+        tax_21_pi = self.percent_tax(21.0, type_tax_use='purchase', price_include_override='tax_included')
+        # The UBL importer's tax retrieval only searches for price_include=False taxes by default; a price-include tax can
+        # only be matched through predictive matching, which requires a posted bill from
+        # the same partner with the same line name.
+        self._create_invoice(
+            move_type='in_invoice',
+            partner_id=self.partner_be,
+            invoice_line_ids=[
+                self._prepare_invoice_line(name='turlututu', price_unit=1.21, tax_ids=tax_21_pi),
+            ],
+            post=True,
+        )
+        invoice = self._import_invoice_as_attachment_on(test_name='test_partial_import_invoice_line_price_include_quantity')
+        self.assertRecordValues(invoice.invoice_line_ids, [{
+            'quantity': 2.0,
+            'price_unit': 1.21,
+            'tax_ids': tax_21_pi.ids,
+        }])
+        self.assertRecordValues(invoice, [{
+            'amount_untaxed': 2.0,
+            'amount_tax': 0.42,
+            'amount_total': 2.42,
         }])
