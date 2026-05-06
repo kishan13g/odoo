@@ -65,9 +65,10 @@ class TestGetDiscussChannel(TestImLivechatCommon, MailCommon):
         self.assertEqual(
             data["res.partner"],
             self._filter_partners_fields(
-              {
+                {
                     "active": False,
                     "avatar_128_access_token": self.partner_root._get_avatar_128_access_token(),
+                    "employee_ids": [],
                     "id": self.user_root.partner_id.id,
                     "im_status": "bot",
                     "im_status_access_token": self.partner_root._get_im_status_access_token(),
@@ -80,6 +81,7 @@ class TestGetDiscussChannel(TestImLivechatCommon, MailCommon):
                     "active": True,
                     "avatar_128_access_token": operator.partner_id._get_avatar_128_access_token(),
                     "country_id": False,
+                    "employee_ids": [],
                     "id": operator.partner_id.id,
                     "im_status": "offline",
                     "im_status_access_token": operator.partner_id._get_im_status_access_token(),
@@ -127,6 +129,7 @@ class TestGetDiscussChannel(TestImLivechatCommon, MailCommon):
                     "active": False,
                     "avatar_128_access_token": self.partner_root._get_avatar_128_access_token(),
                     "email": "odoobot@example.com",
+                    "employee_ids": [],
                     "id": self.user_root.partner_id.id,
                     "im_status": "bot",
                     "im_status_access_token": self.partner_root._get_im_status_access_token(),
@@ -139,6 +142,7 @@ class TestGetDiscussChannel(TestImLivechatCommon, MailCommon):
                     "active": True,
                     "avatar_128_access_token": test_user.partner_id._get_avatar_128_access_token(),
                     "country_id": belgium.id,
+                    "employee_ids": [],
                     "id": test_user.partner_id.id,
                     "im_status": "offline",
                     "im_status_access_token": test_user.partner_id._get_im_status_access_token(),
@@ -151,10 +155,11 @@ class TestGetDiscussChannel(TestImLivechatCommon, MailCommon):
                     "user_livechat_username": False,
                     "write_date": fields.Datetime.to_string(test_user.write_date),
                 },
-               {
+                {
                     "active": True,
                     "avatar_128_access_token": operator.partner_id._get_avatar_128_access_token(),
                     "country_id": False,
+                    "employee_ids": [],
                     "id": operator.partner_id.id,
                     "im_status": "offline",
                     "im_status_access_token": operator.partner_id._get_im_status_access_token(),
@@ -170,7 +175,6 @@ class TestGetDiscussChannel(TestImLivechatCommon, MailCommon):
             self._filter_users_fields(
                 {
                     "id": self.user_root.id,
-                    "employee_ids": [],
                     "partner_id": self.partner_root.id,
                     "share": False,
                 },
@@ -243,6 +247,7 @@ class TestGetDiscussChannel(TestImLivechatCommon, MailCommon):
                     "active": False,
                     "avatar_128_access_token": self.partner_root._get_avatar_128_access_token(),
                     "email": "odoobot@example.com",
+                    "employee_ids": [],
                     "id": self.user_root.partner_id.id,
                     "im_status": "bot",
                     "im_status_access_token": self.partner_root._get_im_status_access_token(),
@@ -255,6 +260,7 @@ class TestGetDiscussChannel(TestImLivechatCommon, MailCommon):
                     "active": True,
                     "avatar_128_access_token": operator.partner_id._get_avatar_128_access_token(),
                     "country_id": False,
+                    "employee_ids": [],
                     "id": operator.partner_id.id,
                     "im_status": "offline",
                     "im_status_access_token": operator.partner_id._get_im_status_access_token(),
@@ -297,7 +303,6 @@ class TestGetDiscussChannel(TestImLivechatCommon, MailCommon):
             self._filter_users_fields(
                 {
                     "id": self.user_root.id,
-                    "employee_ids": [],
                     "partner_id": self.partner_root.id,
                     "share": False,
                 },

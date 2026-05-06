@@ -127,6 +127,7 @@ class TestChannelInternals(MailCommon, HttpCase):
                                 "res.partner": self._filter_partners_fields(
                                     {
                                         "avatar_128_access_token": self.env.user.partner_id._get_avatar_128_access_token(),
+                                        "employee_ids": [],
                                         "id": self.env.user.partner_id.id,
                                         "is_company": False,
                                         "main_user_id": self.env.user.id,
@@ -164,6 +165,7 @@ class TestChannelInternals(MailCommon, HttpCase):
                                 {
                                     "active": True,
                                     "avatar_128_access_token": self.test_partner._get_avatar_128_access_token(),
+                                    "employee_ids": [],
                                     "id": self.test_partner.id,
                                     "im_status": "offline",
                                     "im_status_access_token": self.test_partner._get_im_status_access_token(),
@@ -216,6 +218,7 @@ class TestChannelInternals(MailCommon, HttpCase):
                                     "active": True,
                                     "avatar_128_access_token": self.test_partner._get_avatar_128_access_token(),
                                     "email": "test_customer@example.com",
+                                    "employee_ids": [],
                                     "id": self.test_partner.id,
                                     "im_status": "offline",
                                     "im_status_access_token": self.test_partner._get_im_status_access_token(),
@@ -229,7 +232,6 @@ class TestChannelInternals(MailCommon, HttpCase):
                             "res.users": self._filter_users_fields(
                                 {
                                     "id": self.test_user.id,
-                                    "employee_ids": [],
                                     "partner_id": self.test_partner.id,
                                     "share": False,
                                 },
@@ -460,6 +462,7 @@ class TestChannelInternals(MailCommon, HttpCase):
                     "res.partner": self._filter_partners_fields(
                         {
                             "avatar_128_access_token": self.user_admin.partner_id._get_avatar_128_access_token(),
+                            "employee_ids": [],
                             "id": self.user_admin.partner_id.id,
                             "im_status": self.user_admin.im_status,
                             "im_status_access_token": self.user_admin.partner_id._get_im_status_access_token(),
