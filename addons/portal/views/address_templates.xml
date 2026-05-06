@@ -293,6 +293,7 @@
                     t-as="c"
                     t-att-value="c.id"
                     t-att-selected="c.id == city.id"
+                    t-att-data-state-id="c.state_id.id"
                     t-att-data-zipcode="c.zipcode"
                     t-out="c.name"
                 />
