@@ -203,7 +203,27 @@ export class WebsiteTranslator extends WebsiteEditorComponent {
             });
             $edited = $edited.add(attrEdit);
         });
+<<<<<<< 299b3b833a2198c6814141c037a9bd6c69f14ee3
         const textEdit = $editable.filter('textarea:contains(data-oe-translation-source-sha)');
+||||||| ef9772bba1515bdaf5410c3af5a3e395f562d513
+        const textEdit = $editable.filter('textarea:contains(data-oe-translation-initial-sha)');
+=======
+        // Placeholder attributes on non-form elements (i.e. not input, select,
+        // textarea) are intended for content editors, not visible text
+        // for end-users. Example of such a placeholder: a blog post title.
+        const nodesToEditEls = Array.from($editable).filter(
+            (nodeEl) =>
+                nodeEl.matches('[placeholder*="data-oe-translation-initial-sha="]') &&
+                !nodeEl.matches(":empty, input, select, textarea")
+        );
+        for (const nodeEl of nodesToEditEls) {
+            const trans = nodeEl.getAttribute("placeholder");
+            const match = trans.match(translationRegex);
+            nodeEl.setAttribute("placeholder", match[2]);
+        }
+
+        const textEdit = $editable.filter('textarea:contains(data-oe-translation-initial-sha)');
+>>>>>>> ecfd7fc9bb70ade2fa6edce8b66169d12283a0ff
         textEdit.each(function () {
             var $node = $(this);
             var translation = $node.data('translation') || {};
