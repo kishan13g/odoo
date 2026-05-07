@@ -59,6 +59,10 @@
         align-self: baseline;
     }
 
+    .hb-row-label-wrapper {
+        min-width: 0;
+    }
+
     .hb-row-content {
         --hb-row-content-gap: 2%;
 
