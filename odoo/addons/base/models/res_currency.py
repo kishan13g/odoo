@@ -4,8 +4,8 @@ import logging
 import math
 from collections.abc import Iterable
 
-from odoo import api, fields, models, tools
-from odoo.exceptions import UserError, ValidationError
+from odoo import api, fields, models, tools, _
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import ormcache, parse_date, SQL
 
 _logger = logging.getLogger(__name__)
@@ -275,8 +275,10 @@ class ResCurrency(models.Model):
         if from_currency == to_currency:
             return 1
         company = company or self.env.company
+        if not company.root_id in self.env['res.company'].browse(self.env.user._get_company_ids()).root_id:
+            raise AccessError(_("You don't have the access rights to convert currencies in this company."))
         date = date or fields.Date.context_today(self)
-        return from_currency.with_company(company).with_context(to_currency=to_currency.id, date=str(date)).inverse_rate
+        return from_currency.sudo().with_company(company).with_context(to_currency=to_currency.id, date=str(date)).inverse_rate
 
     def _convert(self, from_amount, to_currency, company=None, date=None, round=True):  # noqa: A002 builtin-argument-shadowing
         """Returns the converted amount of ``from_amount``` from the currency
