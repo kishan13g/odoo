@@ -16,4 +16,22 @@ registry
                 "Optional product", '10.00'
             ),
         ],
-   });
+    })
+    .add('website_sale_product_configurator_strikethrough_price_uom_change', {
+        url: '/shop?search=Packaged product',
+        steps: () => [
+            {
+                trigger: '.oe_product_cart:contains("Packaged product")',
+                run: "hover && click .o_wsale_product_btn_primary",
+            },
+            configuratorTourUtils.assertProductPrice("Packaged product", '50.00'),
+            websiteConfiguratorTourUtils.assertProductStrikethroughPrice(
+                "Packaged product", '100.00'
+            ),
+            configuratorTourUtils.setProductUoM("Packaged product", "Pack of 6"),
+            configuratorTourUtils.assertProductPrice("Packaged product", '300.00'),
+            websiteConfiguratorTourUtils.assertProductStrikethroughPrice(
+                "Packaged product", '600.00'
+            ),
+        ],
+    });

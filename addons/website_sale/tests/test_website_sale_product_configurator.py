@@ -433,6 +433,30 @@ class TestWebsiteSaleProductConfigurator(HttpCase, WebsiteSaleCommon):
         ]
         self.start_tour('/shop', 'website_sale_product_configurator_strikethrough_price')
 
+    def test_product_configurator_strikethrough_price_uom_change(self):
+        """Test that the strikethrough price is updated when changing the packaging."""
+        self.env["res.config.settings"].create({
+            "group_product_price_comparison": True,
+            # Need to enable pricelists for self.pricelist to be considered and applied
+            "group_product_pricelist": True,
+            "group_uom": True,
+        }).execute()
+        product = self.env["product.template"].create({
+            "name": "Packaged product",
+            "website_published": True,
+            "list_price": 100,
+            "uom_ids": [Command.set(self.env.ref("uom.product_uom_pack_6").ids)],
+        })
+        self.pricelist.item_ids = [
+            Command.create({
+                "applied_on": "1_product",
+                "percent_price": 50,
+                "compute_price": "percentage",
+                "product_tmpl_id": product.id,
+            })
+        ]
+        self.start_tour("/shop", "website_sale_product_configurator_strikethrough_price_uom_change")
+
     def test_get_product_combination_multi_attribute_with_archived_variant_and_inactive_ptav(self):
         """
         This test covers a case where a product has multiple attributes and one
