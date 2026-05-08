@@ -22,9 +22,9 @@ class WebClient(WebclientController):
     def _process_request_for_internal_user(cls, store: Store, name, params):
         super()._process_request_for_internal_user(store, name, params)
         if name == "im_livechat.channel":
-            store.add(request.env["im_livechat.channel"].search([]), ["are_you_inside", "name"])
+            store.add(request.env["im_livechat.channel"].search_fetch([]), ["are_you_inside", "name"])
         if name == "/im_livechat/looking_for_help":
-            chats_looking_for_help = request.env["discuss.channel"].search(
+            chats_looking_for_help = request.env["discuss.channel"].search_fetch(
                 [("livechat_status", "=", "need_help")],
                 order="livechat_looking_for_help_since_dt ASC, id ASC",
                 limit=100,
@@ -36,7 +36,7 @@ class WebClient(WebclientController):
             channel_id = params.get("channel_id")
             if not channel_id:
                 return
-            channel = request.env["discuss.channel"].search([("id", "=", channel_id)])
+            channel = request.env["discuss.channel"].search_fetch([("id", "=", channel_id)])
             if not channel:
                 return
             store.add(channel, "_store_livechat_extra_fields")
