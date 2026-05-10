@@ -3,6 +3,7 @@ import { LoadingDataError } from "@spreadsheet/o_spreadsheet/errors";
 import { BatchEndpoint, Request, ServerData } from "@spreadsheet/data_sources/server_data";
 import { Deferred } from "@web/core/utils/concurrency";
 import { describe, expect, test } from "@odoo/hoot";
+import { EvaluationError } from "@odoo/o-spreadsheet";
 import { defineSpreadsheetActions, defineSpreadsheetModels } from "../helpers/data";
 
 describe.current.tags("headless");
@@ -130,12 +131,20 @@ test("batch get with one error", async () => {
         "data-fetching-notification",
         // retries one by one
         "partner/get_something_in_batch",
-        "partner/get_something_in_batch",
-        "partner/get_something_in_batch",
+        "partner/get_something_in_batch", // stops retrying after failure on args currently [5]
     ]);
     expect(serverData.batch.get("partner", "get_something_in_batch", 4)).toBe(4);
-    expect(() => serverData.batch.get("partner", "get_something_in_batch", 5)).toThrow(Error);
-    expect(serverData.batch.get("partner", "get_something_in_batch", 6)).toBe(6);
+    expect(() => serverData.batch.get("partner", "get_something_in_batch", 5)).toThrow(
+        EvaluationError,
+        { message: "error while fetching data" }
+    );
+    expect(() => serverData.batch.get("partner", "get_something_in_batch", 6)).toThrow(
+        EvaluationError,
+        {
+            message:
+                "Skipped due to a batch failure (arguments: 5). Find the formula with these arguments. Fix it and refresh the spreadsheet.",
+        }
+    );
     expect.verifySteps([]);
 });
 
