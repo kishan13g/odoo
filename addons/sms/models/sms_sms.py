@@ -153,11 +153,11 @@ class SmsSms(models.Model):
         domain = [('state', '=', 'outgoing'), ('to_delete', '!=', True)]
 
         batch_size = self._get_send_batch_size()
-        records = self.search(domain, limit=batch_size, order='id').try_lock_for_update()
+        records = self.search(domain, limit=batch_size, order='id')
         if not records:
             return
 
-        records._send(unlink_failed=False, unlink_sent=True, raise_exception=False)
+        records.send(unlink_failed=False, unlink_sent=True, raise_exception=False)
         self.env['ir.cron']._commit_progress(len(records), remaining=self.search_count(domain) if len(records) == batch_size else 0)
 
     def _get_send_batch_size(self):
