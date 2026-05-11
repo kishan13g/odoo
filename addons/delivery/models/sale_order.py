@@ -131,10 +131,21 @@ class SaleOrder(models.Model):
             carrier = self.carrier_id
         else:
             name = _('Add a shipping method')
+<<<<<<< 848866532458dce178a2ac9a04943ec15775aa3f
             shipping_partner_id = self.with_company(self.company_id).partner_shipping_id
             carrier_property = (
                 shipping_partner_id.property_delivery_carrier_id
                 or shipping_partner_id.commercial_partner_id.property_delivery_carrier_id
+||||||| a7aa7a8aab975e53fc843ffdc5688e5672c3833c
+            carrier = (
+                self.with_company(self.company_id).partner_shipping_id.property_delivery_carrier_id
+                or self.with_company(self.company_id).partner_shipping_id.commercial_partner_id.property_delivery_carrier_id
+=======
+            partner_id = self.with_company(self.company_id).partner_shipping_id
+            carrier = (
+                partner_id.property_delivery_carrier_id.filtered("active")
+                or partner_id.commercial_partner_id.property_delivery_carrier_id.filtered("active")
+>>>>>>> 9e5e6386a27e67c96330b3951c729c84c7fe7784
             )
             carrier = carrier_property.available_carriers(self.partner_shipping_id, self)
         return {
