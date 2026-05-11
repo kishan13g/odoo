@@ -1273,3 +1273,29 @@ class TestEdiXmls(TestEsEdiCommon):
                 },
                 'PeriodoLiquidacion': {'Periodo': '01', 'Ejercicio': '2019'}
             })
+
+    def test_out_invoice_period_match_tax_periodicity(self):
+        """
+        Test that an invoice in April correctly reflects the '2T' period
+        when the company's tax periodicity is set to 'trimester
+        """
+        if self.env['ir.module.module']._get('account_reports').state != 'installed':
+            self.skipTest("Account reports is required to set 'account_tax_periodicity'")
+        with freeze_time(self.frozen_today), \
+             patch('odoo.addons.l10n_es_edi_sii.models.account_edi_format.AccountEdiFormat._l10n_es_edi_call_web_service_sign',
+                   new=mocked_l10n_es_edi_call_web_service_sign):
+            self.env.company.account_tax_periodicity = 'trimester'
+            invoice = self.create_invoice(
+                partner_id=self.partner_a.id,
+                invoice_line_ids=[
+                    {'price_unit': 100.0},
+                ],
+                date='2019-04-02'
+            )
+            invoice.action_post()
+
+            generated_files = self._process_documents_web_services(invoice, {'es_sii'})
+            self.assertTrue(generated_files)
+
+            json_file = json.loads(generated_files[0].decode())[0]
+            self.assertEqual(json_file.get('PeriodoLiquidacion'), {'Periodo': '2T', 'Ejercicio': '2019'})
