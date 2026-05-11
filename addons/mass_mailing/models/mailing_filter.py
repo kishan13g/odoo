@@ -41,16 +41,14 @@ class MailingFilter(models.Model):
                     )
 
     def _compute_mailing_count(self):
-        data = {}
         if self.ids:
-            self.env.cr.execute('''
-                SELECT mailing_filter_id, count(*)
-                FROM mail_mass_mailing_filter_rel
-                WHERE mailing_filter_id IN %s
-                GROUP BY mailing_filter_id''', (tuple(self.ids),))
-            data = dict(self.env.cr.fetchall())
+            groups = dict(
+                self.env['mailing.mailing']._read_group(
+                domain=[('mailing_filter_ids', 'in', self.ids)],
+                groupby=['mailing_filter_ids'],
+                aggregates=['__count']))
         for mailing_filter in self:
-            mailing_filter.mailing_count = data.get(mailing_filter._origin.id, 0)
+            mailing_filter.mailing_count = groups.get(mailing_filter, 0)
 
     # ------------------------------------------------------
     # ACTIONS
@@ -58,17 +56,15 @@ class MailingFilter(models.Model):
 
     def action_view_recipients(self):
         self.ensure_one()
-        target_model = self.mailing_model_id
-        action = {
+        return {
             'type': 'ir.actions.act_window',
-            'name': target_model.name,
-            'res_model': target_model.model,
+            'name': self.mailing_model_id.name,
+            'res_model': self.mailing_model_id.model,
             'views': [(False, 'list'), (False, 'form')],
             'target': 'current',
             'domain': literal_eval(self.mailing_domain),
             'context': {**self.env.context, 'create': False},
         }
-        return action
 
     def action_view_mailings(self):
         action = self.env["ir.actions.actions"]._for_xml_id('mass_mailing.mailing_mailing_action_mail')
@@ -105,7 +101,7 @@ class MailingFilter(models.Model):
             return (today + timedelta(days=interval)).strftime("%Y-%m-%d %H:%M:%S")
         return {
             'start_from_scratch': {
-                'title': _('Start from Scratch'),
+                'title': _('Define your own rules'),
                 'description': _('Define your own rules'),
                 'icon': '/mass_mailing/static/img/strike.svg',
                 'function': 'get_mailing_list_template_values',

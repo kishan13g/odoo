@@ -265,14 +265,14 @@ class MailingMailing(models.Model):
 
     @api.constrains('mailing_model_id', 'mailing_filter_ids')
     def _check_mailing_filter_model(self):
-        """Check that if the favorite filter(s) is/are set, it/they must contain the same recipient model as mailing"""
+        """Check that if the favorite filter are set, they must contain the same recipient model as mailing"""
         for mailing in self:
             if any(
                 mailing.mailing_model_id != mailing_filter_id.mailing_model_id
                 for mailing_filter_id in mailing.mailing_filter_ids
             ):
                 raise ValidationError(
-                    _("The saved filter(s) target(s) different recipients and is/are incompatible with this mailing.")
+                    _("The saved filters targetdifferent recipients and are incompatible with this mailing.")
                 )
 
     @api.depends('campaign_id.ab_testing_winner_mailing_id')

@@ -25,34 +25,40 @@ class TestMailingContact(MassMailCommon):
             {
                 'trace_type': 'mail',
                 'model': 'mailing.contact',
-                'res_id': self.partner_employee.id,
+                'res_id': self.contacts[0].id,
                 'email': self.contacts[0].email,
             },
             {
                 'trace_type': 'mail',
                 'model': 'mailing.contact',
-                'res_id': self.partner_employee.id,
+                'res_id': self.contacts[0].id,
                 'email': self.contacts[0].email,
             },
             {
                 'trace_type': 'mail',
                 'model': 'mailing.contact',
-                'res_id': self.partner_employee.id,
+                'res_id': self.contacts[1].id,
                 'email': self.contacts[1].email,
             },
             {
                 'trace_type': 'mail',
                 'model': 'mailing.contact',
-                'res_id': self.partner_employee.id,
+                'res_id': self.contacts[1].id,
                 'email': self.contacts[1].email,
             },
             {
                 'trace_type': 'mail',
                 'model': 'mailing.contact',
-                'res_id': self.partner_employee.id,
+                'res_id': self.contacts[2].id,
                 'email': self.contacts[2].email
             },
         ])
+        link = self.env['link.tracker'].create({'url': 'https://example.com'})
+        click = self.env['link.tracker.click']
+        click.add_click(link.code, mailing_trace_id=self.traces[0].id)
+        click.add_click(link.code, mailing_trace_id=self.traces[1].id)
+        click.add_click(link.code, mailing_trace_id=self.traces[2].id)
+
         # Adding traces
         self.traces[0].set_sent()
         self.traces[1].set_sent()
@@ -64,10 +70,6 @@ class TestMailingContact(MassMailCommon):
         self.traces[2].set_opened()
 
         self.traces[1].set_replied()
-
-        self.traces[0].set_clicked()
-        self.traces[1].set_clicked()
-        self.traces[2].set_clicked()
 
         self.traces[0].open_datetime -= timedelta(days=5)
         self.traces[2].open_datetime -= timedelta(days=6)
@@ -167,3 +169,57 @@ class TestMailingContact(MassMailCommon):
             domain = self.env['mailing.filter'].get_dynamic_list_templates_info()[temp_name]['domain']
             contacts = self.env['mailing.contact'].search(literal_eval(domain))
             self.assertEqual(expected, contacts)
+
+    def test_compute_mailing_count(self):
+        # Pepare
+        test_params = [
+            # (contact, expected)
+            (self.contacts[0], 2),
+            (self.contacts[1], 2),
+            (self.contacts[2], 0),
+            (self.contacts[3], 0)
+        ]
+        # Execute & assert
+        for contact, expected in test_params:
+            self.assertEqual(expected, contact.mailing_count)
+
+    def test_compute_clicks_ratio(self):
+        # Prepare
+        test_params = [
+            # (contact, expected)
+            (self.contacts[0], 100),
+            (self.contacts[1], 50),
+            (self.contacts[2], 0),
+            (self.contacts[3], 0)
+        ]
+        # Execute & assert
+        for contact, expected in test_params:
+            self.assertEqual(expected, contact.clicks_ratio)
+
+    def test_action_view_mailings(self):
+        # Prepare
+        mailing_1, mailing_2, mailing_3 = self.env['mailing.mailing'].create([
+            {
+                'subject': 'Mailing One',
+                'mailing_trace_ids': [self.traces[0].id, self.traces[2].id]
+            },
+            {
+                'subject': 'Mailing Two',
+                'mailing_trace_ids': [self.traces[0].id]
+            }
+            ,
+            {
+                'subject': 'Mailing Three',
+                'mailing_trace_ids': [self.traces[2].id]
+            }
+        ])
+        self.traces[0].mass_mailing_id = mailing_1.id
+        self.traces[1].mass_mailing_id = mailing_2.id
+        self.traces[2].mass_mailing_id = mailing_3.id
+
+        # Execte
+        res_action = self.contacts[0].action_view_mailings()
+
+        # Assert
+        self.assertEqual('mailing.mailing', res_action['res_model'])
+        self.assertEqual([('id', 'in', [mailing_1.id, mailing_2.id])], res_action['domain'])

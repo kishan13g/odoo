@@ -11,7 +11,7 @@ class TestMailingFilter(MassMailCommon):
     def setUpClass(cls):
         super().setUpClass()
 
-    def test_compute_mailig_count(self):
+    def test_compute_mailing_count(self):
         # Prepapre
         res_partner_model_id = self.env['ir.model']._get('res.partner').id
         filter_1, filter_2 = self.env['mailing.filter'].create([

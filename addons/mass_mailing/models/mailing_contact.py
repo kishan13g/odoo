@@ -68,7 +68,7 @@ class MailingContact(models.Model):
     received_ratio = fields.Float(compute="_compute_statistics", string='Received Ratio')
     opened_ratio = fields.Float(compute="_compute_statistics", string='Opened Ratio', search='_search_opened_ratio')
     replied_ratio = fields.Float(compute="_compute_statistics", string='Replied Ratio')
-    clicks_ratio = fields.Float(compute="_compute_clicks_ratio", string="Number of Clicks")
+    clicks_ratio = fields.Float(compute="_compute_clicks_ratio", string="Clicks Ratio")
     trace_ids = fields.Many2many('mailing.trace', compute='_compute_trace_ids', search='_search_trace_ids', string='Traces')
 
     def _search_opened_ratio(self, operator, value):
@@ -180,35 +180,33 @@ class MailingContact(models.Model):
             contact.trace_ids = self.env['mailing.trace'].search([('model', '=', 'mailing.contact'), ('email', '=', contact.email)])
 
     def _compute_mailing_count(self):
-        self.env.cr.execute("""
-            SELECT COUNT(DISTINCT(mass_mailing_id)) nb_mails, email
-            FROM mailing_trace
-            WHERE trace_type = 'mail' AND model = 'mailing.contact'
-            GROUP BY email
-            """)
-        mass_mailing_data = self.env.cr.dictfetchall()
-        mapped_data = {m['email']: m['nb_mails'] for m in mass_mailing_data}
+        grouped_contacts_mailing_count = dict(self.env['mailing.trace']._read_group(
+            domain=[
+                ('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids),
+                ('sent_datetime', '!=', False), ('trace_type', '=', 'mail')],
+            groupby=['res_id'],
+            aggregates=['__count']))
         for contact in self:
-            contact.mailing_count = mapped_data.get(contact.email, 0)
+            contact.mailing_count = grouped_contacts_mailing_count.get(contact.id, 0)
 
     def _compute_clicks_ratio(self):
-        self.env.cr.execute("""
-            SELECT COUNT(DISTINCT(stats.id)) nb_mails, COUNT(DISTINCT(clicks.mailing_trace_id)) nb_clicks, email
-            FROM mailing_trace stats
-            LEFT JOIN link_tracker_click clicks
-            ON clicks.mailing_trace_id = stats.id
-            WHERE trace_type = 'mail' AND model = 'mailing.contact' AND stats.trace_status NOT IN ('bounce', 'cancel', 'error')
-            GROUP BY email
-        """)
-        mailing_contact_data = self.env.cr.dictfetchall()
-        mapped_data = {m['email']: float_round(100 * m['nb_clicks'] / m['nb_mails'], precision_digits=2) for m in mailing_contact_data}
+        grouped_mailings = dict(self.env['mailing.trace']._read_group(
+            domain=[('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids)],
+            groupby=[('res_id')],
+            aggregates=[('id:count_distinct')]
+        ))
+        grouped_clicks = dict(self.env['link.tracker.click']._read_group(
+            domain=[('mailing_trace_id.model', '=', 'mailing.contact'), ('mailing_trace_id.res_id', 'in', self.ids)],
+            groupby=[('mailing_trace_id.res_id')],
+            aggregates=[('id:count_distinct')]
+        ))
         for contact in self:
-            contact.clicks_ratio = mapped_data.get(contact.email, 0)
+            contact.clicks_ratio = float_round(100 * grouped_clicks.get(contact.id, 0) / grouped_mailings.get(contact.id, 1), precision_digits=2)
 
     def _compute_statistics(self):
         """ Compute statistics of the mailing contact """
         result = self.env["mailing.trace"].sudo()._read_group(
-            [("email", "in", self.mapped('email'))],
+            [('email', 'in', self.mapped('email'))],
             ['email', 'trace_status'],
             ['__count', 'links_click_datetime:count', 'sent_datetime:count'])
 
@@ -330,29 +328,26 @@ class MailingContact(models.Model):
 
     def action_view_mailings(self):
         self.ensure_one()
-        self.env.cr.execute("""
-            SELECT mass_mailing_id mailing_ids
-            FROM mailing_trace
-            WHERE trace_type = 'mail' AND model = 'mailing.contact' AND email = %s
-            """, (self.email,))
-        mailing_ids = self.env.cr.fetchall()
-        mailing_ids = [m_id[0] for m_id in mailing_ids]
+        traces = self.env['mailing.trace'].search([('trace_type', '=', 'mail'), ('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids)])
         action = self.env["ir.actions.actions"]._for_xml_id('mass_mailing.mailing_mailing_action_mail')
-        action['domain'] = [('id', 'in', mailing_ids)]
-        action['context'] = {'default_mailing_type': 'mail', 'default_mailing_filter_ids': self.ids}
+        action['domain'] = [('id', 'in', traces.mapped('mass_mailing_id').ids)]
         return action
 
     def action_view_received(self):
-        return self.env['mailing.mailing']._action_view_mailing_statistics_filtered('delivered', Domain('email', '=', self.email))
+        self.ensure_one()
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('email', '=', self.email), 'delivered')
 
     def action_view_opened(self):
-        return self.env['mailing.mailing']._action_view_mailing_statistics_filtered('open', Domain('email', '=', self.email))
+        self.ensure_one()
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('email', '=', self.email), 'open')
 
     def action_view_replied(self):
-        return self.env['mailing.mailing']._action_view_mailing_statistics_filtered('reply', Domain('email', '=', self.email))
+        self.ensure_one()
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('email', '=', self.email), 'reply')
 
     def action_view_clicked(self):
-        return self.env['mailing.mailing']._action_view_mailing_statistics_filtered('clicked', Domain('email', '=', self.email))
+        self.ensure_one()
+        return self.env['link.tracker.click']._action_view_mailing_statistics(Domain('email', '=', self.email))
 
     @api.model
     def get_import_templates(self):
