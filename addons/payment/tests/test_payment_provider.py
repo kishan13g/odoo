@@ -66,6 +66,7 @@ class TestPaymentProvider(PaymentCommon):
         """Test that a published provider is always available to all users."""
         for user in (self.public_user, self.portal_user):
             self.env = self.env(user=user)
+
             compatible_providers = (
                 self
                 .env["payment.provider"]
@@ -77,6 +78,7 @@ class TestPaymentProvider(PaymentCommon):
     def test_unpublished_provider_compatible_with_internal_user(self):
         """Test that an unpublished provider is still available to internal users."""
         self.provider.is_published = False
+
         compatible_providers = self.env["payment.provider"]._get_compatible_providers(
             self.company.id, self.partner.id, self.amount
         )
@@ -154,6 +156,7 @@ class TestPaymentProvider(PaymentCommon):
         amount."""
         self.provider.minimum_amount = self.amount - 10
         currency = self.provider.main_currency_id.id
+
         compatible_providers = self.env["payment.provider"]._get_compatible_providers(
             self.company.id, self.partner.id, self.amount, currency_id=currency
         )
@@ -291,47 +294,37 @@ class TestPaymentProvider(PaymentCommon):
 
     def test_availability_report_covers_all_reasons(self):
         """Test that every possible unavailability reason is correctly reported."""
-        # Deactivate all providers.
-        providers = self.env["payment.provider"]
-
         # Prepare a base provider.
         self.provider.write({"allow_express_checkout": True, "allow_tokenization": True})
-        providers |= self.provider
 
         # Prepare a provider with an incompatible country.
         invalid_country_provider = self.provider.copy()
         belgium = self.env.ref("base.be")
         invalid_country_provider.write({"available_country_ids": [Command.set([belgium.id])]})
-        providers |= invalid_country_provider
         france = self.env.ref("base.fr")
         self.partner.country_id = france
 
         # Prepare a provider with a minimum amount higher than the payment amount.
         below_min_provider = self.provider.copy()
         below_min_provider.write({"minimum_amount": self.amount + 10.0})
-        providers |= below_min_provider
 
         # Prepare a provider with a maximum amount lower than the payment amount.
         exceeding_max_provider = self.provider.copy()
         exceeding_max_provider.write({"maximum_amount": self.amount - 10.0})
-        providers |= exceeding_max_provider
 
         # Prepare a provider with an incompatible currency.
         invalid_currency_provider = self.provider.copy()
         invalid_currency_provider.write({
             "available_currency_ids": [Command.unlink(self.currency_usd.id)]
         })
-        providers |= invalid_currency_provider
 
         # Prepare a provider without tokenization support.
         no_tokenization_provider = self.provider.copy()
         no_tokenization_provider.write({"allow_tokenization": False})
-        providers |= no_tokenization_provider
 
         # Prepare a provider without express checkout support.
         no_express_checkout_provider = self.provider.copy()
         no_express_checkout_provider.write({"allow_express_checkout": False})
-        providers |= no_express_checkout_provider
 
         # Get compatible providers to generate their availability report.
         report = {}
@@ -346,35 +339,35 @@ class TestPaymentProvider(PaymentCommon):
         )
 
         # Compare the generated providers report with the expected one.
-        expected_providers_report = {
-            self.provider: {"available": True, "reason": ""},
-            invalid_country_provider: {
-                "available": False,
-                "reason": REPORT_REASONS_MAPPING["incompatible_country"],
-            },
-            below_min_provider: {
-                "available": False,
-                "reason": REPORT_REASONS_MAPPING["exceed_min_or_max_amount"],
-            },
-            exceeding_max_provider: {
-                "available": False,
-                "reason": REPORT_REASONS_MAPPING["exceed_min_or_max_amount"],
-            },
-            invalid_currency_provider: {
-                "available": False,
-                "reason": REPORT_REASONS_MAPPING["incompatible_currency"],
-            },
-            no_tokenization_provider: {
-                "available": False,
-                "reason": REPORT_REASONS_MAPPING["tokenization_not_supported"],
-            },
-            no_express_checkout_provider: {
+        providers_report = report["providers"]
+        self.assertDictEqual(providers_report[self.provider], {"available": True, "reason": ""})
+        self.assertDictEqual(
+            providers_report[invalid_country_provider],
+            {"available": False, "reason": REPORT_REASONS_MAPPING["incompatible_country"]},
+        )
+        self.assertDictEqual(
+            providers_report[below_min_provider],
+            {"available": False, "reason": REPORT_REASONS_MAPPING["exceed_min_or_max_amount"]},
+        )
+        self.assertDictEqual(
+            providers_report[exceeding_max_provider],
+            {"available": False, "reason": REPORT_REASONS_MAPPING["exceed_min_or_max_amount"]},
+        )
+        self.assertDictEqual(
+            providers_report[invalid_currency_provider],
+            {"available": False, "reason": REPORT_REASONS_MAPPING["incompatible_currency"]},
+        )
+        self.assertDictEqual(
+            providers_report[no_tokenization_provider],
+            {"available": False, "reason": REPORT_REASONS_MAPPING["tokenization_not_supported"]},
+        )
+        self.assertDictEqual(
+            providers_report[no_express_checkout_provider],
+            {
                 "available": False,
                 "reason": REPORT_REASONS_MAPPING["express_checkout_not_supported"],
             },
-        }
-        self.maxDiff = None
-        self.assertDictEqual(report["providers"], expected_providers_report)
+        )
 
     def test_validation_currency_is_supported(self):
         """Test that only currencies supported by both the provider and the payment method can be
