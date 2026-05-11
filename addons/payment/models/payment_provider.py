@@ -203,7 +203,9 @@ class PaymentProvider(models.Model):
         comodel_name="payment.transaction",
         inverse_name="provider_id",
     )
-    transaction_count = fields.Integer(compute="_compute_transaction_count")
+    transaction_count = fields.Integer(
+        string="No. of Payment Transactions", compute="_compute_transaction_count"
+    )
     txs_amount = fields.Monetary(
         compute="_compute_transaction_amount", currency_field="main_currency_id"
     )
@@ -211,7 +213,7 @@ class PaymentProvider(models.Model):
     payment_token_ids = fields.One2many(
         string="Payment Tokens", comodel_name="payment.token", inverse_name="provider_id"
     )
-    token_count = fields.Integer(compute="_compute_token_count")
+    token_count = fields.Integer(string="No. of Payment Tokens", compute="_compute_token_count")
 
     # Kanban view fields
     image_128 = fields.Image(string="Image", max_width=128, max_height=128)
@@ -441,9 +443,7 @@ class PaymentProvider(models.Model):
         :return: None
         """
         unsupported_pms = self.payment_method_ids.filtered(
-            lambda pm: (
-                not any(p.module_state in ("installed", "uninstallable") for p in pm.provider_ids)
-            )
+            lambda pm: not any(p.module_state == "installed" for p in pm.provider_ids)
         )
         (unsupported_pms + unsupported_pms.brand_ids).active = False
 

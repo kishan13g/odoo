@@ -18,6 +18,12 @@ class WebsiteSaleLoyaltyTestUi(TestSaleCommon, HttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+
+        if "payment_stripe" in cls.env["ir.module.module"]._installed():
+            cls.env["payment.provider"].with_context(skip_required_if_provider_check=True).search([
+                ("code", "=", "stripe")
+            ]).allow_express_checkout = False
+
         cls.env.ref("base.user_admin").write({
             "company_id": cls.env.company.id,
             "company_ids": [(4, cls.env.company.id)],
