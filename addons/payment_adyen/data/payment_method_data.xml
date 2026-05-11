@@ -179,6 +179,18 @@
         <field name="provider_id" ref="payment.payment_provider_adyen"/>
     </record>
 
+    <record id="payment_method_benefit" model="payment.method">
+        <field name="name">Benefit</field>
+        <field name="code">benefit</field>
+        <field name="image" type="bytes" file="payment/static/img/benefit.png"/>
+        <field name="support_tokenization">False</field>
+        <field name="support_manual_capture">none</field>
+        <field name="support_refund">partial</field>
+        <field name="supported_country_ids" eval="[Command.set([ref('base.bh')])]"/>
+        <field name="supported_currency_ids" eval="[Command.set([ref('base.BHD')])]"/>
+        <field name="provider_id" ref="payment.payment_provider_adyen"/>
+    </record>
+
     <record id="payment_method_bizum" model="payment.method">
         <field name="name">Bizum</field>
         <field name="code">bizum</field>
