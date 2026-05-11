@@ -58,7 +58,7 @@ def _mock_peppol_register_receiver(func, self, *args, **kwargs):
 
 
 def _mock_pdp_annuaire_lookup_participant(func, self, *args, **kwargs):
-    (edi_identification, _invoice_edi_format) = args
+    edi_identification = args[0]
     peppol_eas = edi_identification.partition(":")[0]
     return {'in_annuaire': peppol_eas == '0225'}
 
