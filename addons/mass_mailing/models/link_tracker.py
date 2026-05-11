@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import api, fields, models
+from markupsafe import Markup
+
+from odoo import api, fields, models, _
 
 
 class LinkTracker(models.Model):
@@ -42,3 +44,30 @@ class LinkTrackerClick(models.Model):
             click.mailing_trace_id.set_clicked()
 
         return click
+
+    def _action_view_mailing_statistics(self, domain):
+        """Display the click statistics for the given domain"""
+        context = {
+            **self.env.context,
+            'create': False,
+            'search_default_groupby_email': True,
+            'stacked': False,
+            'graph_mode': 'pie'
+        }
+        views = [(self.env.ref('mass_mailing.link_tracker_click_view_list_simplified').id, 'list'), (False, 'graph')]
+        helper_header = _("No Recipient clicked your mailing yet!")
+        helper_message = _(
+            "Come back once your mailing has been sent to track who clicked on the embedded links.")
+        action = {
+            'name': _('Link Clicks'),
+            'type': 'ir.actions.act_window',
+            'view_mode': 'list,graph',
+            'res_model': 'link.tracker.click',
+            'views': views,
+            'domain': domain,
+            'context': context,
+        }
+        action['help'] = Markup('<p class="o_view_nocontent_smiling_face">%s</p><p>%s</p>') % (
+            helper_header, helper_message,
+        )
+        return action
