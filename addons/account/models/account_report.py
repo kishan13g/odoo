@@ -18,6 +18,7 @@ FIGURE_TYPE_SELECTION_VALUES = [
     ('boolean', 'Boolean'),
     ('string', 'String'),
     ('many2one', 'Many2One'),
+    ('selection', "Selection"),
 ]
 
 DOMAIN_REGEX = re.compile(r'(-?sum)\((.*)\)')
