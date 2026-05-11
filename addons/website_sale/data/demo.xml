@@ -933,7 +933,7 @@
             <field name="partner_invoice_id" ref="base.res_partner_address_25"/>
             <field name="partner_shipping_id" ref="base.res_partner_address_25"/>
             <field name="user_id" ref="base.user_demo"/>
-            <field name="website_id" ref="website.default_website"/>
+            <field name="website_id" ref="base.default_website"/>
             <field name="team_id" ref="sales_team.salesteam_website_sales"/>
             <field name="date_order" eval="datetime.now()"/>
             <field name="state">sale</field>
@@ -964,7 +964,7 @@
             <field name="partner_invoice_id" ref="base.res_partner_address_25"/>
             <field name="partner_shipping_id" ref="base.res_partner_address_25"/>
             <field name="user_id" ref="base.user_demo"/>
-            <field name="website_id" ref="website.default_website"/>
+            <field name="website_id" ref="base.default_website"/>
             <field name="team_id" ref="sales_team.salesteam_website_sales"/>
             <field name="date_order" eval="datetime.now()"/>
             <field name="state">sale</field>
@@ -995,7 +995,7 @@
             <field name="partner_invoice_id" ref="base.res_partner_address_25"/>
             <field name="partner_shipping_id" ref="base.res_partner_address_25"/>
             <field name="user_id" ref="base.user_demo"/>
-            <field name="website_id" ref="website.default_website"/>
+            <field name="website_id" ref="base.default_website"/>
             <field name="team_id" ref="sales_team.salesteam_website_sales"/>
             <field name="date_order" eval="datetime.now()"/>
             <field name="state">sale</field>
@@ -1026,7 +1026,7 @@
             <field name="partner_invoice_id" ref="base.res_partner_address_25"/>
             <field name="partner_shipping_id" ref="base.res_partner_address_25"/>
             <field name="user_id" ref="base.user_demo"/>
-            <field name="website_id" ref="website.default_website"/>
+            <field name="website_id" ref="base.default_website"/>
             <field name="team_id" ref="sales_team.salesteam_website_sales"/>
             <field name="date_order" eval="datetime.now()"/>
             <field name="state">sale</field>

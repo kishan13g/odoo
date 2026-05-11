@@ -539,9 +539,10 @@ class IrHttp(models.AbstractModel):
 
         if force_create:
             force_track_values = force_track_values or {}
+            website = self.env['website'].sudo().get_current_website()
             visitor_id, _ = self.env['website.visitor']._upsert_visitor(
                 token_or_partner_id=access_token,
-                website_id=request.website.id,
+                website_id=website.id,
                 lang_id=request.lang.id,
                 country_code=request.geoip.country_code,  # GEOIP might return a country code unknown to odoo
                 timezone=self.env['website.visitor']._get_visitor_timezone(),

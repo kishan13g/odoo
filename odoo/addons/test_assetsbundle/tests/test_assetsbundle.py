@@ -1832,7 +1832,7 @@ class TestAssetsManifest(AddonManifestPatched):
             'path': '/test_assetsbundle/%s' % path_to_dummy,
         })
 
-        files = self.env['ir.asset']._get_asset_paths('test_assetsbundle.irassetsec', {})
+        files = self.env['ir.asset']._get_asset_paths('test_assetsbundle.irassetsec')
         self.assertEqual(files, [('/test_assetsbundle/../../tests/dummy.xml', None, 'test_assetsbundle.irassetsec', None)])
         # TODO, validate this behaviour
         # the idea is that if the second element is False (not None) it will be added to the assetbundle, but considered in any case as an attachment url)
@@ -1849,7 +1849,7 @@ class TestAssetsManifest(AddonManifestPatched):
             'bundle': 'test_assetsbundle.irassetsec',
             'path': '%s' % path_to_dummy,
         })
-        files = self.env['ir.asset']._get_asset_paths('test_assetsbundle.irassetsec', {})
+        files = self.env['ir.asset']._get_asset_paths('test_assetsbundle.irassetsec')
         self.assertEqual(files, [('../../tests/dummy.xml', None, 'test_assetsbundle.irassetsec', None)])
 
     def test_33(self):
@@ -1896,7 +1896,7 @@ class TestAssetsManifest(AddonManifestPatched):
             'bundle': 'test_assetsbundle.irassetsec',
             'path': '/test_assetsbundle/data/ir_asset.xml',
         })
-        files = self.env['ir.asset']._get_asset_paths('test_assetsbundle.irassetsec', {})
+        files = self.env['ir.asset']._get_asset_paths('test_assetsbundle.irassetsec')
         self.assertEqual(files, [('/test_assetsbundle/data/ir_asset.xml', None, 'test_assetsbundle.irassetsec', None)])
 
     def test_36(self):
@@ -1905,7 +1905,7 @@ class TestAssetsManifest(AddonManifestPatched):
             'bundle': 'test_assetsbundle.irassetsec',
             'path': '/test_assetsbundle/static/accessible.xml',
         })
-        files = self.env['ir.asset']._get_asset_paths('test_assetsbundle.irassetsec', {})
+        files = self.env['ir.asset']._get_asset_paths('test_assetsbundle.irassetsec')
         modified = files[0][3]
 
         base_path = __file__.replace('/tests/test_assetsbundle.py', '')
@@ -2091,7 +2091,7 @@ class AssetsNodeOrmCacheUsage(TransactionCase):
 class TestErrorManagement(HttpCase):
 
     def test_assets_bundle_css_error_backend(self):
-        self.env['ir.qweb']._get_asset_bundle('web.assets_backend', assets_params={}).css() # force pregeneration so that we have the base style
+        self.env['ir.qweb']._get_asset_bundle('web.assets_backend').css()  # force pregeneration so that we have the base style
         self.env['ir.asset'].create({
             'name': 'Css error',
             'bundle': 'web.assets_backend',
@@ -2102,8 +2102,8 @@ class TestErrorManagement(HttpCase):
             self.start_tour('/odoo', 'css_error_tour', login='admin')
 
     def test_assets_bundle_css_error_frontend(self):
-        whatever = {'website_id': website.search([], limit=1).id} if (website := self.env.get('website')) else {}
-        self.env['ir.qweb']._get_asset_bundle('web.assets_frontend', assets_params=whatever).css()  # force pregeneration so that we have the base style
+        website_id = self.env['website'].search([], limit=1).id
+        self.env['ir.qweb'].with_context(website_id=website_id)._get_asset_bundle('web.assets_frontend').css()  # force pregeneration so that we have the base style
         self.env['ir.asset'].create({
             'name': 'Css error',
             'bundle': 'web.assets_frontend',

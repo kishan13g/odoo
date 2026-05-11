@@ -615,7 +615,7 @@ class WithContext(HttpCase):
         self.assertEqual(r.status_code, 404, "Generic should not be reachable")
 
     def test_20_depend_lang(self):
-        website = self.env.ref('website.default_website')
+        website = self.env.ref('base.default_website')
         lang_fr = self.env['res.lang']._activate_lang('fr_FR')
         # lang_fr.write({'url_code': 'fr'})
         website.language_ids = self.env.ref('base.lang_en') + lang_fr
@@ -643,7 +643,7 @@ class TestNewPage(common.TransactionCase):
         self.assertNotEqual(pages.key, "website.snippets", "Page's key cannot be website.snippets.")
 
     def test_pagenew_links_menu_without_leading_slash(self):
-        website = self.env.ref('website.default_website')
+        website = self.env.ref('base.default_website')
         controller = Website()
 
         menus = self.env['website.menu'].create([

@@ -281,8 +281,6 @@ class Website(models.CachedModel):
         for vals in vals_list:
             self._handle_create_write(vals)
 
-            if 'default_lang_id' not in vals:
-                vals['default_lang_id'] = self._default_language()
             if 'user_id' not in vals:
                 company = self.env['res.company'].browse(vals.get('company_id'))
                 vals['user_id'] = company._get_public_user().id if company else self.env.ref('base.public_user').id
@@ -1559,6 +1557,7 @@ class Website(models.CachedModel):
             By default, returns template views marked as pages.
             :param str query_string: a (user-provided) string, fetches pages
                                      matching the string
+
             :param boolean ignore_custom_homepage: used to exclude the hompage url
                 from the page list if the homepage is not ``/``
             :returns: a list of mappings with two keys: ``name`` is the displayable
@@ -2074,7 +2073,7 @@ class Website(models.CachedModel):
             - count: total number of results across all involved models
             - results: list of results per model (see _search_exact)
             - fuzzy_term: similar word against which results were obtained, indicates there were
-                no results for the initially requested search
+            no results for the initially requested search
         """
         fuzzy_term = False
         search_details = self._search_get_details(search_type, order, options)

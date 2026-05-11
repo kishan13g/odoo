@@ -5,6 +5,7 @@ from logging import getLogger
 from werkzeug import urls
 
 from odoo import api, fields, models, tools
+from odoo.fields import Domain
 from odoo.modules import Manifest
 from odoo.tools import misc
 from odoo.tools.constants import ASSET_EXTENSIONS, EXTERNAL_ASSET, BINARY_EXTENSIONS
@@ -77,15 +78,15 @@ class IrAsset(models.Model):
     target = fields.Char(string='Target')
     active = fields.Boolean(string='active', default=True)
     sequence = fields.Integer(string="Sequence", default=DEFAULT_SEQUENCE, required=True)
+    website_id = fields.Many2one(
+        "website",
+        string="Website",
+        ondelete="restrict",
+        help="Restrict to a specific website.",
+        index=True,
+    )
 
-    def _get_asset_params(self):
-        """
-        This method can be overriden to add param _get_asset_paths call.
-        Those params will be part of the orm cache key
-        """
-        return {}
-
-    def _get_asset_bundle_url(self, filename, unique, assets_params, ignore_params=False):
+    def _get_asset_bundle_url(self, filename, unique, ignore_params=False):
         return f'/web/assets/{unique}/{filename}'
 
     def _parse_bundle_name(self, bundle_name, debug_assets):
@@ -114,9 +115,9 @@ class IrAsset(models.Model):
 
     @tools.conditional(
         'xml' not in tools.config['dev_mode'],
-        tools.ormcache('bundle', 'tuple(sorted(assets_params.items()))', cache='assets'),
+        tools.ormcache('bundle', 'self.env.context.get("website_id") or False', cache='assets'),
     )
-    def _get_asset_paths(self, bundle, assets_params):
+    def _get_asset_paths(self, bundle):
         """
         Fetches all asset file paths from a given list of addons matching a
         certain bundle. The returned list is composed of tuples containing the
@@ -134,21 +135,19 @@ class IrAsset(models.Model):
         records matching the bundle are also applied to the current list.
 
         :param bundle: name of the bundle from which to fetch the file paths
-        :param assets_params: parameters needed by overrides, mainly website_id
-            see _get_asset_params
         :returns: the list of tuples (path, addon, bundle)
         """
         installed = self._get_installed_addons_list()
-        addons = self._get_active_addons_list(**assets_params)
+        addons = self._get_active_addons_list()
 
         asset_paths = AssetPaths()
 
         addons = self._topological_sort(tuple(addons))
 
-        self._fill_asset_paths(bundle, asset_paths, [], addons, installed, **assets_params)
+        self._fill_asset_paths(bundle, asset_paths, [], addons, installed)
         return asset_paths.list
 
-    def _fill_asset_paths(self, bundle, asset_paths, seen, addons, installed, **assets_params):
+    def _fill_asset_paths(self, bundle, asset_paths, seen, addons, installed):
         """
         Fills the given AssetPaths instance by applying the operations found in
         the matching bundle of the given addons manifests.
@@ -158,11 +157,8 @@ class IrAsset(models.Model):
         :param addons: list of addon names as strings
         :param asset_paths: the AssetPath object to fill
         :param seen: a list of bundles already checked to avoid circularity
-        :param assets_params: Keyword arguments:
-
-            * css: bool: whether or not to include style files
-            * js: bool: whether or not to include script files
-            * xml: bool: whether or not to include template files
+        :param css: whether or not to include style files
+        :param js: whether or not to include script files
         """
         if bundle in seen:
             raise Exception("Circular assets bundle declaration: %s" % " > ".join(seen + [bundle]))
@@ -171,22 +167,22 @@ class IrAsset(models.Model):
         # of the CURRENT bundle.
         bundle_start_index = len(asset_paths.list)
 
-        assets = self._get_related_assets([('bundle', '=', bundle)], **assets_params).filtered('active')
+        assets = self._get_related_assets([('bundle', '=', bundle)]).filtered('active')
         # 1. Process the first sequence of 'ir.asset' records
         for asset in assets.filtered(lambda a: a.sequence < DEFAULT_SEQUENCE):
-            self._process_path(bundle, asset.directive, asset.target, asset.path, asset_paths, seen, addons, installed, bundle_start_index, **assets_params)
+            self._process_path(bundle, asset.directive, asset.target, asset.path, asset_paths, seen, addons, installed, bundle_start_index)
 
         # 2. Process all addons' manifests.
         for addon in addons:
             for command in Manifest.for_addon(addon)._Manifest__manifest_cached['assets'].get(bundle, ()):
                 directive, target, path_def = self._process_command(command)
-                self._process_path(bundle, directive, target, path_def, asset_paths, seen, addons, installed, bundle_start_index, **assets_params)
+                self._process_path(bundle, directive, target, path_def, asset_paths, seen, addons, installed, bundle_start_index)
 
         # 3. Process the rest of 'ir.asset' records
         for asset in assets.filtered(lambda a: a.sequence >= DEFAULT_SEQUENCE):
-            self._process_path(bundle, asset.directive, asset.target, asset.path, asset_paths, seen, addons, installed, bundle_start_index, **assets_params)
+            self._process_path(bundle, asset.directive, asset.target, asset.path, asset_paths, seen, addons, installed, bundle_start_index)
 
-    def _process_path(self, bundle, directive, target, path_def, asset_paths, seen, addons, installed, bundle_start_index, **assets_params):
+    def _process_path(self, bundle, directive, target, path_def, asset_paths, seen, addons, installed, bundle_start_index):
         """
         This sub function is meant to take a directive and a set of
         arguments and apply them to the current asset_paths list
@@ -201,7 +197,7 @@ class IrAsset(models.Model):
         """
         if directive == INCLUDE_DIRECTIVE:
             # recursively call this function for each INCLUDE_DIRECTIVE directive.
-            self._fill_asset_paths(path_def, asset_paths, seen + [bundle], addons, installed, **assets_params)
+            self._fill_asset_paths(path_def, asset_paths, seen + [bundle], addons, installed)
             return
         if can_aggregate(path_def):
             paths = self._get_paths(path_def, installed)
@@ -235,15 +231,15 @@ class IrAsset(models.Model):
             # this should never happen
             raise ValueError("Unexpected directive")
 
-    def _get_related_assets(self, domain, **kwargs):
+    def _get_related_assets(self, domain):
         """
         Returns a set of assets matching the domain, regardless of their
         active state. This method can be overridden to filter the results.
         :param domain: search domain
         :returns: ir.asset recordset
         """
-        # active_test is needed to disable some assets through filter_duplicate for website
-        # they will be filtered on active afterward
+        if website_id := self.env.context.get('website_id'):
+            domain = Domain(domain) & Domain('website_id', '=', website_id)
         return self.with_context(active_test=False).sudo().search(domain, order='sequence, id')
 
     def _get_related_bundle(self, target_path_def, root_bundle):
@@ -259,8 +255,7 @@ class IrAsset(models.Model):
         """
         installed = self._get_installed_addons_list()
         target_path, _full_path, _modified = self._get_paths(target_path_def, installed)[0]
-        assets_params = self._get_asset_params()
-        asset_paths = self._get_asset_paths(root_bundle, assets_params)
+        asset_paths = self._get_asset_paths(root_bundle)
 
         for path, _full_path, bundle, _modified in asset_paths:
             if path == target_path:
@@ -268,7 +263,7 @@ class IrAsset(models.Model):
 
         return root_bundle
 
-    def _get_active_addons_list(self, **kwargs):
+    def _get_active_addons_list(self):
         """Can be overridden to filter the returned list of active modules."""
         return self._get_installed_addons_list()
 

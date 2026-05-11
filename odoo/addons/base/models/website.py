@@ -1,6 +1,7 @@
 from odoo import api, fields, models, tools
 from urllib.parse import urlparse
 
+
 class Website(models.CachedModel):
     _name = 'website'
     _description = "Website"
