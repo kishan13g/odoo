@@ -281,6 +281,8 @@ class Website(models.CachedModel):
         for vals in vals_list:
             self._handle_create_write(vals)
 
+            if 'default_lang_id' not in vals:
+                vals['default_lang_id'] = self._default_language()
             if 'user_id' not in vals:
                 company = self.env['res.company'].browse(vals.get('company_id'))
                 vals['user_id'] = company._get_public_user().id if company else self.env.ref('base.public_user').id
