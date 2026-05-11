@@ -36,7 +36,6 @@
                         t-on-focus="() => this.picker.activeInput = this.startDateField"
                         t-on-blur="this.onInputBlured"
                         t-att-title="this.props.warnFuture and this.isDateInTheFuture(0) ? this.futureWarningMsg : ''"
-                        t-on-keydown="this.onkeyDown"
                     />
                 </t>
             </t>
@@ -79,7 +78,6 @@
                             t-on-focus="() => this.picker.activeInput = this.endDateField"
                             t-on-blur="this.onInputBlured"
                             t-att-title="this.props.warnFuture and this.isDateInTheFuture(1) ? this.futureWarningMsg : ''"
-                            t-on-keydown="this.onkeyDown"
                         />
                     </t>
                 </t>
