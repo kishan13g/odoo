@@ -22,5 +22,15 @@ EXEMPTION_REASON_CODES = [
 class AccountTax(models.Model):
     _inherit = 'account.tax'
 
-    l10n_sa_exemption_reason_code = fields.Selection(string="Exemption Reason Code",
-                                                     selection=EXEMPTION_REASON_CODES, help="Tax Exemption Reason Code (ZATCA)")
+    ubl_cii_tax_exemption_reason_code = fields.Selection(selection_add=EXEMPTION_REASON_CODES)
+    l10n_sa_show_exemption_reason = fields.Boolean(compute="_compute_l10n_sa_show_exemption_reason")
+
+    def _compute_ubl_cii_requires_exemption_reason(self):
+        super()._compute_ubl_cii_requires_exemption_reason()
+        for record in self.filtered(lambda rec: rec.company_id.account_fiscal_country_id.code == 'SA'):
+            record.ubl_cii_requires_exemption_reason = record.ubl_cii_tax_category_code in {'AE', 'E', 'G', 'O', 'K', 'Z'}
+
+    def _compute_l10n_sa_show_exemption_reason(self):
+        to_show = self.filtered(lambda rec: rec.company_id.account_fiscal_country_id.code != 'SA' or rec.ubl_cii_tax_category_code not in {'Z', 'E'})
+        to_show.l10n_sa_show_exemption_reason = True
+        (self - to_show).l10n_sa_show_exemption_reason = False
