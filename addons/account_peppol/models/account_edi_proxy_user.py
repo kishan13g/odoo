@@ -348,6 +348,23 @@ class AccountEdiProxyClientUser(models.Model):
             processed_message_uuids.append(uuid)
         return processed_message_uuids
 
+    def _peppol_process_participant_status(self, proxy_user):
+        self.ensure_one()
+        local_state = {
+            'draft': 'not_registered',
+            'sender': 'sender',
+            'smp_registration': 'smp_registration',
+            'receiver': 'receiver',
+            'rejected': 'rejected',
+        }.get(proxy_user.get('peppol_state'))
+
+        if local_state == 'not_registered':
+            self.sudo().company_id._reset_peppol_configuration()
+        elif local_state:
+            self.company_id.account_peppol_proxy_state = local_state
+        else:
+            _logger.warning("Received unknown Peppol state '%s' for EDI proxy user id=%s", proxy_user.get('peppol_state'), self.id)
+
     def _peppol_get_participant_status(self):
         for edi_user in self:
             edi_user = edi_user.with_company(edi_user.company_id)
@@ -372,20 +389,8 @@ class AccountEdiProxyClientUser(models.Model):
                 _logger.error('Error while updating Peppol participant status: %s', error_message)
                 continue
 
-            local_state = {
-                'draft': 'not_registered',
-                'sender': 'sender',
-                'smp_registration': 'smp_registration',
-                'receiver': 'receiver',
-                'rejected': 'rejected',
-            }.get(proxy_user.get('peppol_state'))
+            edi_user._peppol_process_participant_status(proxy_user)
 
-            if local_state == 'not_registered':
-                edi_user.sudo().company_id._reset_peppol_configuration()
-            elif local_state:
-                edi_user.company_id.account_peppol_proxy_state = local_state
-            else:
-                _logger.warning("Received unknown Peppol state '%s' for EDI proxy user id=%s", proxy_user.get('peppol_state'), edi_user.id)
     # -------------------------------------------------------------------------
     # BUSINESS ACTIONS
     # -------------------------------------------------------------------------

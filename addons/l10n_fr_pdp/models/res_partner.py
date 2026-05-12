@@ -30,7 +30,7 @@ class ResPartner(models.Model):
             ('peppol_not_valid_format', 'Partner cannot receive format'),  # registered on Peppol but cannot receive the selected document type
             ('peppol_valid', 'Partner is on Peppol'),
         ],
-        string='French E-Invoicing State',
+        string='E-Invoicing State',
         company_dependent=True,
         compute="_compute_pdp_verification_display_state",
     )
@@ -44,8 +44,7 @@ class ResPartner(models.Model):
         if not self._context.get("studio") and (company.country_code == 'FR' or company.pdp_identifier) and 'invoice_sending_method' in fields:
             field = fields['invoice_sending_method']
             if 'selection' in field:
-                _translated_label = self.env._('by Approved Platform')
-                field['selection'] = [('peppol', 'by Approved Platform') if option[0] == 'peppol' else option for option in field['selection']]
+                field['selection'] = [('peppol', self.env._('by Approved Platform')) if option[0] == 'peppol' else option for option in field['selection']]
         return fields
 
     # -------------------------------------------------------------------------
@@ -133,7 +132,7 @@ class ResPartner(models.Model):
     def _get_ubl_cii_formats_info(self):
         # EXTENDS 'account_edi_ubl_cii'
         formats_info = super()._get_ubl_cii_formats_info()
-        formats_info['ubl_21_fr'] = {'countries': ['FR'], 'on_peppol': True}
+        formats_info['ubl_21_fr'] = {'countries': ['FR'], 'on_peppol': False}
         return formats_info
 
     def _get_suggested_invoice_edi_format(self):
@@ -147,7 +146,7 @@ class ResPartner(models.Model):
         state = state if state is not None else self.peppol_verification_state
         if not state or state == 'not_verified':
             return state
-        elif self._get_pdp_receiver_identification_info()[0] == 'pdp':
+        elif self.env.company._get_peppol_proxy_type() == 'pdp' and self._get_pdp_receiver_identification_info()[0] == 'pdp':
             return f'pdp_{state}'
         else:
             return f'peppol_{state}'
@@ -155,7 +154,7 @@ class ResPartner(models.Model):
     def _get_suggested_peppol_edi_format(self):
         # EXTENDS 'account_edi_ubl_cidd`
         self.ensure_one()
-        if self.commercial_partner_id._get_pdp_receiver_identification_info()[0] == 'pdp':
+        if self.env.company._get_peppol_proxy_type() == 'pdp' and self.commercial_partner_id._get_pdp_receiver_identification_info()[0] == 'pdp':
             return 'ubl_21_fr'
         return super()._get_suggested_peppol_edi_format()
 
@@ -197,7 +196,7 @@ class ResPartner(models.Model):
     @handle_demo
     def _get_peppol_verification_state(self, peppol_endpoint, peppol_eas, invoice_edi_format):
         proxy_type, edi_identification = self._get_peppol_proxy_identification_info(peppol_eas, peppol_endpoint)
-        if proxy_type != 'pdp':
+        if proxy_type != 'pdp' or self.env.company._get_peppol_proxy_type() != 'pdp':
             return super()._get_peppol_verification_state(peppol_endpoint, peppol_eas, invoice_edi_format)
         return self._get_pdp_annuaire_verification_state(edi_identification, invoice_edi_format)
 

@@ -47,12 +47,6 @@
                         string="Send Response"
                         invisible="not pdp_can_send_response"/>
             </header>
-            <label for="peppol_move_state" position="attributes">
-                <attribute name="invisible">not peppol_move_state</attribute>
-            </label>
-            <xpath expr="//div[@name='peppol_div']" position="attributes">
-                <attribute name="invisible">not peppol_move_state</attribute>
-            </xpath>
             <xpath expr="//div[@name='peppol_div']" position="after">
                 <field name="pdp_ppf_move_state" invisible="not pdp_ppf_move_state"/>
             </xpath>

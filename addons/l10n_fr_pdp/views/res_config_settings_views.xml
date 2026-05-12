@@ -28,8 +28,14 @@
                                 <span class="ps-2" invisible="account_peppol_edi_mode == 'prod'">
                                     (<field class="oe_inline o_form_label text-uppercase" name="account_peppol_edi_mode" />)
                                 </span>
-                                <p invisible="account_peppol_eas != '0225' or account_peppol_proxy_state != 'smp_registration'">
+                                <p invisible="account_peppol_proxy_state not in ('smp_registration', 'receiver') or not l10n_fr_pdp_annuaire_start_date">
+                                    You are registered on the annuaire starting on <field class="oe_inline o_form_label text-uppercase" name="l10n_fr_pdp_annuaire_start_date"/>
+                                </p>
+                                <p invisible="l10n_fr_pdp_annuaire_start_date or account_peppol_eas != '0225' or account_peppol_proxy_state != 'smp_registration'">
                                     For information: French administration annuaire can be updated once a day so your validation should be done tomorrow.
+                                </p>
+                                <p invisible="account_peppol_proxy_state != 'receiver' or l10n_fr_pdp_registered" class="text-warning">
+                                    <i class="fa fa-exclamation-triangle"/>You can only send and receive <span class="o_form_label">unregulated</span> messages currently (via Peppol).
                                 </p>
                             </div>
                             <div invisible="peppol_use_parent_company or account_peppol_proxy_state != 'rejected'">
@@ -98,6 +104,11 @@
                                 <field name="l10n_fr_pdp_send_to_ppf"/>
                                 <span class="text-muted">
                                     Enable e-reporting &amp; sending of invoices to the PPF
+                                </span>
+                                <br/>
+                                <field name="l10n_fr_pdp_pilot_phase"/>
+                                <span class="text-muted">
+                                    Participate in the pilot phase
                                 </span>
                             </div>
                         </div>

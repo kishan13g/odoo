@@ -22,6 +22,9 @@
         'wizard/pdp_registration_views.xml',
         'wizard/pdp_response_wizard_views.xml',
     ],
+    'demo': [
+        'demo/demo.xml',
+    ],
     'license': 'LGPL-3',
     'post_init_hook': '_post_init_pdp',
     'uninstall_hook': 'uninstall_hook',

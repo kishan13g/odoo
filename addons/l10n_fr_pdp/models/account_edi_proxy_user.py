@@ -57,12 +57,12 @@ PROCESS_CONDITION_CODE_TO_RESPONSE_CODE = {
 STATUS_TO_PROCESS_CONDITION_CODE_PDP = {status: code for code, status in PROCESS_CONDITION_CODE_TO_RESPONSE_CODE_PDP.items()}
 
 PAYMENT_TYPE_CODES = {
-    'RAP': _lt("Amount remaining due"),  # Reste à payer
-    'ESC': _lt("Early Payment Discount granted"),  # Escompte accordé
-    'RAB': _lt("Discount granted"),  # Rabais accordé
-    'REM': _lt("Discount granted"),  # Remise accordée
+    'RAP': _lt("Amount remaining to be paid"),  # Reste à payer
+    'ESC': _lt("Discount granted"),  # Escompte accordé ; EPD
+    'RAB': _lt("Rebate granted"),  # Rabais accordé
+    'REM': _lt("Allowance granted"),  # Remise accordée
     'MPA': _lt("Amount paid"),  # Montant payé
-    'MEN': _lt("Amount collected (including VAT)"),  # Montant encaissé (TTC)
+    'MEN': _lt("Amount collected (including tax)"),  # Montant encaissé (TTC)
 }
 
 FULLY_PAID_CODES = {'MPA', 'MEN'}
@@ -102,6 +102,14 @@ class AccountEdiProxyClientUser(models.Model):
             scheme = dict(self.env["res.partner"]._fields['peppol_eas']._description_selection(self.env))["0225"]
             raise UserError(self.env._("Please fill the Peppol Endpoint field with scheme '%s' on the company partner.", scheme))
         return f'0225:{company.pdp_identifier}'
+
+    def _get_company_details(self):
+        self.ensure_one()
+        result = super()._get_company_details()
+        if self.proxy_type != 'pdp':
+            return result
+        result['pdp_pilot_phase'] = self.company_id.l10n_fr_pdp_pilot_phase
+        return result
 
     @handle_demo
     def _register_proxy_user(self, company, proxy_type, edi_mode):
@@ -152,12 +160,24 @@ class AccountEdiProxyClientUser(models.Model):
         if company.account_peppol_proxy_state in {'smp_registration', 'receiver'}:
             # A participant can only try registering as a receiver if they are not registered
             proxy_state_translated = dict(company._fields['account_peppol_proxy_state']._description_selection(self.env))[company.account_peppol_proxy_state]
-            raise UserError(self.env._('Cannot register a user with a %s application', proxy_state_translated))
+            raise UserError(self.env._("Cannot register a user with a '%(proxy_state)s' application.", proxy_state=proxy_state_translated))
 
         super()._peppol_register_receiver()
 
         datetime_in_1_hour = fields.Datetime.add(fields.Datetime.now(), hours=1)
         self.env.ref('account_peppol.ir_cron_peppol_get_participant_status')._trigger(at=datetime_in_1_hour)
+
+    def _peppol_process_participant_status(self, proxy_user):
+        self.ensure_one()
+        super()._peppol_process_participant_status(proxy_user)
+
+        if self.proxy_type != 'pdp':
+            return
+
+        if annuaire_start_date := proxy_user.get('annuaire_line_start_date'):
+            self.sudo().company_id.l10n_fr_pdp_annuaire_start_date = fields.Date.to_date(annuaire_start_date)
+        if 'pilot_phase' in proxy_user:
+            self.sudo().company_id.l10n_fr_pdp_pilot_phase = proxy_user['pilot_phase']
 
     def _pdp_get_new_regulatory_documents(self, batch_size=None):
         job_count = batch_size or BATCH_SIZE
@@ -276,22 +296,24 @@ class AccountEdiProxyClientUser(models.Model):
                 },
             )
         except UserError as e:
-            log_message = Markup(self.env._(
-                "An error occurred with the French e-invoicing proxy while sending a response.<br/>Status: %(status)s - %(error)s",
+            log_message = self.env._(
+                "An error occurred with the Approved Platform while sending a response.%(br)sStatus: %(status)s - %(error)s",
+                br=Markup('<br>'),
                 status=status_string,
                 error=str(e),
-            ))
+            )
             reference_moves._message_log_batch(
                 bodies={move.id: log_message for move in reference_moves},
             )
             return
 
         if response.get('error'):
-            log_message = Markup(self.env._(
-                "An error occurred with the French e-invoicing server while sending a response.<br/>Status: %(status)s - %(error)s",
+            log_message = self.env._(
+                "An error occurred with the Approved Platform while sending a response.%(br)sStatus: %(status)s - %(error)s",
+                br=Markup('<br>'),
                 status=status_string,
                 error=response['error']['message'],
-            ))
+            )
             reference_moves._message_log_batch(
                 bodies={move.id: log_message for move in reference_moves},
             )
@@ -389,13 +411,13 @@ class AccountEdiProxyClientUser(models.Model):
         if not response_code_description or not issue_date or (flow_number == '6' and not ref_status_code_description):
             origin_move._message_log(
                 body=self.env._(
-                    "[Flow %(flow_number)s] Failed to process incoming response%(ref_status_info)s (Response Code = %(response_code)s; Issue Date = %(issue_date)s).%(br)s%(status_info)s",
+                    "[Flow %(flow_number)s] Failed to process incoming response%(ref_status_info)s (Response Code = %(response_code)s; Issue Date = %(issue_date)s).%(status_info_heading)s%(status_info)s",
                     flow_number=flow_number,
                     ref_status_info=f" for status {ref_status_code_description or origin_ref_status_code}" if origin_ref_status_code else '',
                     response_code=response_code,
                     issue_date=issue_date,
                     status_info=markup_status_info,
-                    br=Markup('<br/>It included the following status info:<br/>') if markup_status_info else '',
+                    status_info_heading=self.env._("%(br)sIt included the following status info:%(br)s", br=Markup('<br/>')) if markup_status_info else '',
                 ),
             )
             return response
@@ -426,13 +448,13 @@ class AccountEdiProxyClientUser(models.Model):
         if content['state'] == 'done':
             origin_move._message_log(
                 body=self.env._(
-                    "[Flow %(flow_number)s] Received response%(ref_status_info)s with Response Code '%(response_code)s' issued on %(issue_date)s.%(br)s%(status_info)s",
+                    "[Flow %(flow_number)s] Received response%(ref_status_info)s with Response Code '%(response_code)s' issued on %(issue_date)s.%(status_info_heading)s%(status_info)s",
                     flow_number=flow_number,
                     ref_status_info=f" for status {ref_status_code_description or origin_ref_status_code}" if origin_ref_status_code else '',
                     response_code=response_code_description,
                     issue_date=issue_date,
                     status_info=markup_status_info,
-                    br=Markup('<br/>It included the following status info:<br/>') if markup_status_info else '',
+                    status_info_heading=self.env._("%(br)sIt included the following status info:%(br)s", br=Markup('<br/>')) if markup_status_info else '',
                 ),
                 attachment_ids=attachment.ids,
             )

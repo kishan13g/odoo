@@ -16,7 +16,17 @@ class PdpRegistration(models.TransientModel):
         readonly=False,
         required=True,
     )
-    pdp_identifier = fields.Char(related='company_id.pdp_identifier', readonly=False, required=True)
+    pdp_identifier = fields.Char(
+        related='company_id.pdp_identifier',
+        readonly=False,
+        required=True,
+    )
+    pdp_pilot_phase = fields.Boolean(
+        related='company_id.l10n_fr_pdp_pilot_phase',
+        readonly=False,
+        string=" Pilot Phase",
+        help="Participate in the Pilot Phase of the French E-Invoicing. This way you are able to test it before it becomes mandatory.",
+    )
     edi_mode = fields.Selection(
         string='EDI mode',
         selection=[('demo', 'Demo'), ('test', 'Test'), ('prod', 'Live')],
@@ -28,7 +38,10 @@ class PdpRegistration(models.TransientModel):
         string='EDI user',
         compute='_compute_edi_user_id',
     )
-    account_peppol_proxy_state = fields.Selection(related='company_id.account_peppol_proxy_state', readonly=False)
+    account_peppol_proxy_state = fields.Selection(
+        related='company_id.account_peppol_proxy_state',
+        readonly=False,
+    )
     warnings = fields.Json(
         string="Warnings",
         compute="_compute_warnings",
