@@ -1,9 +1,11 @@
+from collections import defaultdict
 import logging
 
 from odoo import _, api, fields, models
 from odoo.addons.l10n_fr_pdp_reports.utils import drom_com_territories
 from odoo.addons.l10n_fr_pdp_reports.models.pdp_flow import FLOW_OPEN_STATES, FLOW_SENT_STATES, FLOW_OPEN_STATES_SELECTION, FLOW_SENT_STATES_SELECTION
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools import frozendict
 
 _logger = logging.getLogger(__name__)
 
@@ -11,17 +13,16 @@ _logger = logging.getLogger(__name__)
 class AccountMove(models.Model):
     _inherit = 'account.move'
 
-    l10n_fr_pdp_original_flow_id = fields.Many2one(  # first flow for this move (can be a rectificative flow)
+    l10n_fr_pdp_sent_in_flow_ids = fields.Many2many(
         comodel_name='l10n.fr.pdp.reports.flow',
-        readonly=True,
-        store=True,
-        compute='_compute_l10n_fr_pdp_original_flow_id',
-        string="Initial PDP Flow",
+        string="Sent in PDP Flows",
     )
-    l10n_fr_pdp_flow_ids = fields.Many2many(
+    l10n_fr_pdp_last_flow_id = fields.Many2one(
         comodel_name='l10n.fr.pdp.reports.flow',
-        string="PDP Flows",
-        compute='_compute_l10n_fr_pdp_flow_10_fields'
+        string="Last PDP Flows",
+        compute='_compute_l10n_fr_pdp_last_flow_id',
+        # search='_search_l10n_fr_pdp_last_flow_id',
+        store=True,  # TODO remove for search
     )
     l10n_fr_pdp_status = fields.Selection(
         selection=[
@@ -30,14 +31,13 @@ class AccountMove(models.Model):
         ] + FLOW_OPEN_STATES_SELECTION + FLOW_SENT_STATES_SELECTION,
         string="E-Reporting Status",
         compute='_compute_l10n_fr_pdp_status',
-        store=True,
-        copy=False,
-        help="Lifecycle of the invoice within the French PDP reporting process.",
+        store=True,  # TODO must be stored ?
     )
     l10n_fr_pdp_display_info = fields.Boolean(related='company_id.l10n_fr_f10_enable_reporting')
     l10n_fr_pdp_is_flow_10_scope = fields.Selection(
         selection=[('transaction', 'Transaction'), ('payment', 'Payment')],
         compute='_compute_l10n_fr_pdp_is_flow_10_scope',
+        store=True,
     )
     l10n_fr_pdp_error_message = fields.Text(
         string="Flow 10 blocking errors",
@@ -62,47 +62,50 @@ class AccountMove(models.Model):
         'l10n_fr_pdp_has_error',
         'line_ids.matched_debit_ids.debit_move_id',
         'line_ids.matched_credit_ids.credit_move_id',
-        'l10n_fr_pdp_original_flow_id',
     )
-    def _compute_l10n_fr_pdp_status(self):
+    def _compute_l10n_fr_pdp_last_flow_id(self):
+        scopes_moves_map = defaultdict(list)
+        Flow = self.env['l10n.fr.pdp.reports.flow']
         for move in self:
-            if not move.l10n_fr_pdp_is_flow_10_scope:
-                move.l10n_fr_pdp_status = 'out_of_scope'
-            elif move.l10n_fr_pdp_has_error:
-                move.l10n_fr_pdp_status = 'error'
-            elif not move.l10n_fr_pdp_flow_ids:
-                move.l10n_fr_pdp_status = None
-            else:
-                move.l10n_fr_pdp_status = move.l10n_fr_pdp_flow_ids[-1].state
+            scopes_moves_map[Flow._get_scope_params_for_move(move)].append(move.id)
+        for scope, move_ids in scopes_moves_map.itmes():
+            moves = self.browse(move_ids)
+            last_flow = self.search(
+                domain=[(key, '=', value) for key, value in scope.items()],
+                order='id desc',
+                limit=1,
+            )
+            if not last_flow:
+                last_flow = Flow._get_open_flow_and_create_if_needed(moves[0])
+            for move in moves:
+                move._l10n_fr_pdp_last_flow_id = last_flow
+
+    # def _search_l10n_fr_pdp_last_flow_id(self, operator, value):
+    #     if operator not in ['=', 'in', '!=', 'not in']:
+    #         raise UserError(_('Operation not supported'))
 
     @api.depends(
         'date',
         'move_type',
+        'state',
         'company_id.account_fiscal_country_id',
         'commercial_partner_id.country_id',
         'commercial_partner_id.vat',
-        'move_type',
         'l10n_fr_pdp_has_error',
         'line_ids.matched_debit_ids.debit_move_id',
         'line_ids.matched_credit_ids.credit_move_id',
-        'l10n_fr_pdp_is_flow_10_scope',
+        'l10n_fr_pdp_last_flow_id',
     )
-    def _compute_l10n_fr_pdp_original_flow_id(self):
+    def _compute_l10n_fr_pdp_status(self):
         for move in self:
             if move.state == 'draft':
-                continue
-            if move.l10n_fr_pdp_original_flow_id.state not in FLOW_SENT_STATES: # once a move has been sent in a flow, do not change it's original flow !
-                if not move.l10n_fr_pdp_is_flow_10_scope:
-                    move.l10n_fr_pdp_original_flow_id = None
-                else:
-                    report_type = move.l10n_fr_pdp_is_flow_10_scope
-                    move.l10n_fr_pdp_original_flow_id = self.env['l10n.fr.pdp.reports.flow'].\
-                        _get_open_flow_and_create_if_needed(move, report_type)
-            elif move.move_type == 'entry' and not move.l10n_fr_pdp_is_flow_10_scope:
-                # if move is entry and has sent l10n_fr_pdp_original_flow_id and scope is now None
-                # it means it's a payment that has been unreconciled after been send
-                # -> we ensure there is an open payment flow to rectify the period
-                self.env['l10n.fr.pdp.reports.flow']._get_open_flow_and_create_if_needed(move, 'payment')
+                move.l10n_fr_pdp_status = None
+            elif not move.l10n_fr_pdp_is_flow_10_scope:
+                move.l10n_fr_pdp_status = 'out_of_scope'
+            elif move.l10n_fr_pdp_has_error:
+                move.l10n_fr_pdp_status = 'error'
+            else:
+                move.l10n_fr_pdp_status = move.l10n_fr_pdp_last_flow_id.state
 
     @api.depends(
         'state',
@@ -120,6 +123,7 @@ class AccountMove(models.Model):
 
     @api.depends(
         'move_type',
+        'state',
         'company_id.account_fiscal_country_id',
         'commercial_partner_id.country_id',
         'commercial_partner_id.vat',
@@ -128,7 +132,7 @@ class AccountMove(models.Model):
     )
     def _compute_l10n_fr_pdp_is_flow_10_scope(self):
         for move in self:
-            if not move.company_id.l10n_fr_f10_enable_reporting:
+            if move.state == 'draft' or not move.company_id.l10n_fr_f10_enable_reporting:
                 move.l10n_fr_pdp_is_flow_10_scope = None
                 continue
             if (
@@ -136,10 +140,12 @@ class AccountMove(models.Model):
                 or (move.is_purchase_document(include_receipts=False) and move._is_b2bi_partner_for_purchase())
             ):
                 move.l10n_fr_pdp_is_flow_10_scope = 'transaction'
-            elif (
-                move.move_type == 'entry' and move._l10n_fr_pdp_get_matched_transaction()
-            ):
-                move.l10n_fr_pdp_is_flow_10_scope = 'payment'
+            elif move.move_type == 'entry':
+                if move._l10n_fr_pdp_get_matched_transaction():
+                    move.l10n_fr_pdp_is_flow_10_scope = 'payment'
+                elif move.l10n_fr_pdp_sent_in_flow_ids:
+                    # payment was sent but is not linked to an invoice anymore, must create rectificative flow
+                    self.env['l10n.fr.pdp.reports.flow']._get_open_flow_and_create_if_needed(move)
             else:
                 move.l10n_fr_pdp_is_flow_10_scope = None
 
@@ -151,23 +157,10 @@ class AccountMove(models.Model):
         'commercial_partner_id.vat',
         'line_ids.matched_debit_ids.debit_move_id',
         'line_ids.matched_credit_ids.credit_move_id',
-        'l10n_fr_pdp_original_flow_id',
         'l10n_fr_pdp_is_flow_10_scope',
     )
     def _compute_l10n_fr_pdp_flow_10_fields(self):
         for move in self:
-            ### FLOW IDS ###
-            # original flow is rectificative : get it and later rectificative flows
-            if move.l10n_fr_pdp_original_flow_id.initial_flow_id:
-                rectificative_flows = move.l10n_fr_pdp_original_flow_id.initial_flow_id.rectificative_flow_ids
-                move.l10n_fr_pdp_flow_ids = rectificative_flows.filtered(
-                    lambda flow: flow.id >= move.l10n_fr_pdp_original_flow_id.id
-                )
-            # original flow is initial
-            elif move.l10n_fr_pdp_original_flow_id:
-                move.l10n_fr_pdp_flow_ids = move.l10n_fr_pdp_original_flow_id + move.l10n_fr_pdp_original_flow_id.rectificative_flow_ids
-            else:
-                move.l10n_fr_pdp_flow_ids = None
 
             ### ERROR MESSAGE ###
             errors = move._get_l10n_fr_pdp_errors()

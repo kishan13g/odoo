@@ -119,18 +119,21 @@ class PdpFlow(models.Model):
 
     def _compute_move_ids(self):
         # get all the moves for which this is the orignial flow but also all the moves linked to any flow with same scope
+        sale_types = self.env['account.move'].get_sale_types(True)
+        purchase_types = self.env['account.move'].get_purchase_types(False)
         for flow in self:
-            if flow.initial_flow_id:
-                # flow is rectificative, get it's initial flow and all rectificative flows
-                all_flows = flow.initial_flow_id + flow.initial_flow_id.rectificative_flow_ids
-            else:
-                # flow is initial, get itself & rectificative flows
-                all_flows = flow + flow.rectificative_flow_ids
-            self.move_ids = self.env['account.move'].search([('l10n_fr_pdp_original_flow_id', 'in', all_flows.ids)])
-            self.error_moves_count = self.env['account.move'].search_count([
-                ('l10n_fr_pdp_original_flow_id', 'in', all_flows.ids),
-                ('l10n_fr_pdp_status', '=', 'error'),
+            # serach in loop, but there are few flows, keeping things simplier
+            flow.move_ids = self.env['account.move'].search_fetch([
+                ('company_id', '=', flow.self.company_id),
+                ('date', '>=', flow.self.period_start),
+                ('date', '<=', flow.self.period_end),
+                ('state', '=', 'posted'),
+                ('l10n_fr_pdp_is_flow_10_scope', '=', flow.report_type),
+                ('move_type', 'in', sale_types if flow.operation_type == 'sale' else purchase_types),
+            ], [
+            'l10n_fr_pdp_status',
             ])
+            flow.error_moves_count = sum(move.l10n_fr_pdp_status == 'error' for move in flow.move_ids)
 
     def _compute_payload_attachment(self):
         """Compute the payload attachment record linked to this flow."""
@@ -174,22 +177,36 @@ class PdpFlow(models.Model):
     # -------------------------------------------------------------------------
 
     @api.model
-    def _get_open_flow_and_create_if_needed(self, move, report_type):
-        """ This returns a flow that meets the move scope and that is open.
-        It creates a new initial flow or a rectificative flow if needed.
-        """
-        if not report_type:
-            return
+    def _get_scope_params_for_move(self, move):
         period_data = self._get_period_flow_properties(move.company_id, move.date, report_type)
-
-
-        scope = {
+        operation_type = 'sale' if move.is_sale_document(include_receipts=True) else 'purchase'
+        report_type = 'payment' if move.move_type == 'entry' else 'transaction'
+        return {
             'company_id': move.company_id.id,
             'period_start': period_data['period_start'],
             'period_end': period_data['period_end'],
-            'operation_type': 'sale' if move.is_sale_document(include_receipts=True) else 'purchase',
+            'operation_type': operation_type,
             'report_type': report_type,
         }
+
+    @api.model
+    def _get_last_flow_for_scope(self, scope):
+        self.search(
+            domain=[(key, '=', value) for key, value in scope.items()],
+            order='id desc',
+            limit=1,
+        )
+
+    @api.model
+    def _get_open_flow_and_create_if_needed(self, move):
+        """ This returns a flow that meets the move scope and that is open.
+        It creates a new initial flow or a rectificative flow if needed.
+        """
+        
+        period_data = self._get_period_flow_properties(move.company_id, move.date, report_type)
+        report_type = 'payment' if move.move_type == 'entry' else 'transaction'
+
+        scope = self._get_scope_params_for_move(move)
 
         existing_flows = self.search(
             domain=[(key, '=', value) for key, value in scope.items()],
@@ -326,6 +343,7 @@ class PdpFlow(models.Model):
             # Post audit messages on sent moves
             if flow_state in FLOW_SENT_STATES:
                 flow._post_sent_message_on_moves(valid_moves)
+                valid_moves.l10n_fr_pdp_sent_in_flow_ids += flow.id
 
             # Log send result
             flow._message_post_once(_(
@@ -340,10 +358,7 @@ class PdpFlow(models.Model):
             if error_moves:
                 # if flow is sent, and some moves weren't, link not send moves to (new) RE flow
                 error_moves.l10n_fr_pdp_original_flow_id = self.env['l10n.fr.pdp.reports.flow']\
-                    ._get_open_flow_and_create_if_needed(
-                        error_moves[0],
-                        flow.report_type,
-                    )
+                    ._get_open_flow_and_create_if_needed(error_moves[0])
 
         return True
 
@@ -392,6 +407,7 @@ class PdpFlow(models.Model):
         ppf_messages = result.get('ppf_messages') or []
         if not ppf_messages:
             raise UserError(_("The PDP proxy did not return a flow tracking identifier."))
+        
         proxy_message = ppf_messages[0]
         return {
             'id': proxy_message.get('uuid') or proxy_message.get('flow_id'),
