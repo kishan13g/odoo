@@ -3162,6 +3162,8 @@ class BaseModel(metaclass=MetaModel):
             if field.store:
                 fields_to_fetch.append(field)
             else:
+                if field.compute_sql:
+                    fields_to_fetch.append(field)
                 # optimization: fetch field dependencies
                 for dotname in self.pool.field_depends[field]:
                     dep_field = self._fields[dotname.split('.', 1)[0]]
