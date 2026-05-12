@@ -104,6 +104,7 @@ class PdpFlow10XMLBuilder(models.AbstractModel):
 
     @api.model
     def _add_payments(self, document, flow, moves):
+        # TODO: this will fail if a payment is reconciled with more than 1 invoice
         def get_payment_node(date, subtotals, transaction=None):
             node = {
                 **({
