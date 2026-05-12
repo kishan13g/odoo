@@ -96,22 +96,25 @@ class RecurrenceRule(models.Model):
         emails = [a.get('email') for a in google_attendees]
         partners = self._get_sync_partner(emails)
         existing_attendees = self.calendar_event_ids.attendee_ids
-        for attendee in zip(emails, partners, google_attendees):
-            email = attendee[0]
+        partners_by_email = {(p.email_normalized or p.email): p for p in partners}
+        for google_attendee in google_attendees:
+            email = google_attendee.get('email')
             if email in existing_attendees.mapped('email'):
                 # Update existing attendees
-                existing_attendees.filtered(lambda att: att.email == email).write({'state': attendee[2].get('responseStatus')})
+                existing_attendees.filtered(lambda att: att.email == email).write({'state': google_attendee.get('responseStatus')})
             else:
                 # Create new attendees
-                if attendee[2].get('self'):
+                if google_attendee.get('self'):
                     partner = self.env.user.partner_id
-                elif attendee[1]:
-                    partner = attendee[1]
+                elif partners_by_email.get(email_normalize(email) or ""):
+                    partner = partners_by_email[email_normalize(email) or ""]
+                elif partners_by_email.get(email):
+                    partner = partners_by_email[email]
                 else:
                     continue
-                self.calendar_event_ids.write({'attendee_ids': [(0, 0, {'state': attendee[2].get('responseStatus'), 'partner_id': partner.id})]})
-                if attendee[2].get('displayName') and not partner.name:
-                    partner.name = attendee[2].get('displayName')
+                self.calendar_event_ids.write({'attendee_ids': [(0, 0, {'state': google_attendee.get('responseStatus'), 'partner_id': partner.id})]})
+                if google_attendee.get('displayName') and not partner.name:
+                    partner.name = google_attendee.get('displayName')
 
         organizers_partner_ids = [event.user_id.partner_id for event in self.calendar_event_ids if event.user_id]
         for odoo_attendee_email in set(existing_attendees.mapped('email')):
