@@ -62,7 +62,11 @@ class MailMail(models.Model):
         if not self.res_id or not self.mailing_id:
             return email_list
 
-        base_url = self.mailing_id.get_base_url()
+        # Must match the base URL used to render the body: _render_template_postprocess
+        # rewrites local links via the recipient record's get_base_url(), which may differ
+        # from the mailing's (e.g. multi-company / multi-website setups).
+        recipient = self.env[self.model].browse(self.res_id) if self.model else None
+        base_url = (recipient or self.mailing_id).get_base_url()
         for email_values in email_list:
             if not email_values['email_to']:
                 continue
