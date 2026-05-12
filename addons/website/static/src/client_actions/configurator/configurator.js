@@ -1017,6 +1017,9 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
             "heading_font",
             this.state.selectedHeadingsFont || "Inter Tight"
         );
+        if (this.state.selectedIndustry?.id) {
+            previewUrl.searchParams.set("industry", this.state.selectedIndustry.id);
+        }
         return previewUrl.toString();
     }
 
