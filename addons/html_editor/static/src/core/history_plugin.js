@@ -377,9 +377,13 @@ export class HistoryPlugin extends Plugin {
             return;
         }
         this.trigger("on_will_invalidate_pending_changes_handlers");
+        const commitsToReverse = this.getNextCommitsToReverse(type);
+        if (!commitsToReverse.length) {
+            return;
+        }
         /** @type { type extends "undo" ? HistoryCommit<"standard" | "redo"> : HistoryCommit<"undo"> } */
         let reversedCommit;
-        for (reversedCommit of this.getNextCommitsToReverse(type)) {
+        for (reversedCommit of commitsToReverse) {
             this.revertCommit(reversedCommit, { ensureNewMutations: true });
             this.revertedCommits.add(reversedCommit.id);
             /** @type { HistoryCommitData<T> } */
