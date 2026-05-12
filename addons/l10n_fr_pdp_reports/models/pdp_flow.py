@@ -9,7 +9,7 @@ from dateutil.relativedelta import relativedelta
 from markupsafe import Markup
 
 from odoo import Command, _, api, fields, models, tools
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, RedirectWarning
 
 from ..utils.vat import is_valid_vat
 
@@ -271,6 +271,16 @@ class PdpFlow(models.Model):
         """Send flow payload to transport gateway."""
         # TODO if a flow is rectificative -> only send if previous flow is complete
         #                                 -> check that there are actual differences between flows ?
+        if not self.env.user.totp_enabled:
+            raise RedirectWarning(
+                message=self.env._("To be able to register, you need to enable the two-factor authentification."),
+                action=self.env.user._get_records_action(
+                    target='new',
+                    views=[(self.env.ref('base.view_users_form_simple_modif').id, "form")]
+                ),
+                button_text=self.env._("Go to the preference panel"),
+            )
+        
         for flow in self:
             flow._ensure_tracking_id()
             ignore_errors = self.env.context.get('ignore_error_invoices')
