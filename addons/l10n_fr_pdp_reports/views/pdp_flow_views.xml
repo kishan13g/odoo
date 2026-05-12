@@ -163,7 +163,7 @@
         <field name="res_model">account.move</field>
         <field name="view_mode">list,form</field>
         <field name="domain">[('l10n_fr_pdp_status', '=', 'error')]</field>
-        <field name="context">{'search_default_group_by_move_type': 1, 'group_by': ['l10n_fr_pdp_original_flow_id']}</field>
+        <field name="context">{'search_default_group_by_move_type': 1, 'group_by': ['l10n_fr_pdp_last_flow_id']}</field>
     </record>
 
     <!-- Menu structure: Reporting > France > E-reporting -->

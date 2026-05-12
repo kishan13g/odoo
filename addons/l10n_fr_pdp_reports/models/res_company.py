@@ -40,14 +40,13 @@ class ResCompany(models.Model):
         readonly=True,
     )
 
-
     @api.depends('l10n_fr_pdp_send_to_ppf', 'country_code', 'account_peppol_edi_user')
     def _compute_l10n_fr_f10_enable_reporting(self):
         for company in self:
             enable_reporting = (
                 company.l10n_fr_pdp_send_to_ppf
                 and company.account_peppol_edi_user
-                and company.country_code == 'FR'
+                and company.account_fiscal_country_id.code == 'FR'
             )
             company.l10n_fr_f10_enable_reporting = enable_reporting
             if enable_reporting:

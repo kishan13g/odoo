@@ -7,18 +7,18 @@ from lxml import etree
 from odoo import _, api, fields, models
 from odoo.addons.account.tools import dict_to_xml
 from odoo.addons.l10n_fr_pdp_reports.utils import drom_com_territories
-from odoo.tools import float_round, ormcache
+from odoo.tools import float_round, frozendict, ormcache
 
 
 G1_05_RE = re.compile(r'^(?! )(?!.*  )[A-Za-z0-9+\-_/ ]{1,20}(?<! )$')  # can't start with space, can't have 2 consecutive spaces, max 20 chars, allowed chars are alphanumeric, space, -, _, /, can't end with space
 VALID_TAX_CODES = {
-    'S',  # Taux de TVA standard
-    'E',  # Exonéré de TVA
+    'S',   # Taux de TVA standard
+    'E',   # Exonéré de TVA
     'AE',  # Autoliquidation de TVA
-    'K',  # Exonération pour cause de livraison intracommunautaire
-    'G',  # Exonération de TVA pour Export hors UE
-    'O',  # Hors du périmètre d'application de la TVA
-    'Z',  # Taux de TVA égal à 0 (cf. G1.47)
+    'K',   # Exonération pour cause de livraison intracommunautaire
+    'G',   # Exonération de TVA pour Export hors UE
+    'O',   # Hors du périmètre d'application de la TVA
+    'Z',   # Taux de TVA égal à 0 (cf. G1.47)
 }
 MOVE_ERRORS = {
     'delivery': {
@@ -65,9 +65,7 @@ class PdpFlow10XMLBuilder(models.AbstractModel):
         document['ReportDocument'] = {
             'Id': {'_text': flow.tracking_id},
             'IssueDateTime': {
-                'IssueDateTime': {
-                    'DateTimeString': {'_text': self._format_date(fields.Datetime.now())},
-                },
+                'DateTimeString': {'_text': self._format_date(fields.Datetime.now())},
             },
             'TypeCode': {'_text': 'RE' if flow.transmission_type == 'rectificative' else 'IN'},
             'Sender': {
@@ -79,7 +77,7 @@ class PdpFlow10XMLBuilder(models.AbstractModel):
                 },
             },
             'Issuer': {
-                'Id': {'schemeId': '0238', '_text': flow.company_id.siret[:9]},
+                'Id': {'schemeId': '0002', '_text': flow.company_id.siret[:9]},
                 'Name': {'_text': flow.company_id.name[:99]},
                 'RoleCode': {'_text':  'BY' if flow.operation_type == 'purchase' else 'SE'},
                 **({'URIUniversalCommunication': {
@@ -95,7 +93,7 @@ class PdpFlow10XMLBuilder(models.AbstractModel):
         b2c_moves = self.env['account.move']
         b2bi_moves = self.env['account.move']
         for move in moves:
-            transaction_type = move._get_l10n_fr_pdp_transaction_type()
+            transaction_type = move._l10n_fr_pdp_get_transaction_type()
             if transaction_type == 'b2c':
                 b2c_moves += move
             elif transaction_type == 'b2bi':
@@ -150,7 +148,7 @@ class PdpFlow10XMLBuilder(models.AbstractModel):
 
         for date, subtotals in dates.items():
             transactions.append(
-                get_payment_node(date, [{'tax':tax, 'amount':amount} for tax, amount in subtotals.itmes()])
+                get_payment_node(date, [{'tax':tax, 'amount':amount} for tax, amount in subtotals.items()])
             )
 
         if invoices or transactions:
@@ -158,9 +156,9 @@ class PdpFlow10XMLBuilder(models.AbstractModel):
                 'ReportPeriod': {
                     'StartDate': {'_text': self._format_date(flow.period_start)},
                     'EndDate': {'_text': self._format_date(flow.period_end)},
-                    'Invoice': invoices,
-                    'Transactions': transactions,
                 },
+                'Invoice': invoices,
+                'Transactions': transactions,
             }
 
     @api.model
@@ -230,12 +228,12 @@ class PdpFlow10XMLBuilder(models.AbstractModel):
         b2c_agregates = []
         summary = self._get_tax_summary(
             move_lines=b2c_moves.line_ids,
-            agregation_function=lambda line: {
+            agregation_function=lambda line: frozendict({
                 'date': line.date,
                 'currency_id': line.currency_id,
                 'tax_due_date_type_code': self._get_move_tax_data(line.move_id)['tax_due_date_type_code'],
                 'category_code': self._get_line_category_code(line),
-            },
+            }),
         )
         for agregate, taxes in summary.items():
             b2c_agregates.append({
@@ -248,7 +246,7 @@ class PdpFlow10XMLBuilder(models.AbstractModel):
                 'TaxSubtotal': [{
                     'TaxPercent': {'_text': tax.amount if tax else 0},
                     'TaxableAmount': {'_text': subtotal['taxable_amount']},
-                    'TaxTotal': {'_text': tax['tax_amount']},
+                    'TaxTotal': {'_text': subtotal['tax_amount']},
                 } for tax, subtotal in taxes['subtotals'].items()],
             })
 
@@ -396,7 +394,7 @@ class PdpFlow10XMLBuilder(models.AbstractModel):
                 'CityName': {'_text': move.partner_shipping_id.city},
                 'PostalZone': {'_text': move.partner_shipping_id.zip},
                 **({'CountrySubentity': {'_text': move.partner_shipping_id.state_id}} if move.partner_shipping_id.state_id else {}),
-                'CountryId': {'_text': move.partner_shipping_id.country_id.code},
+                'CountryId': {'_text': drom_com_territories.map_country_code_for_ppf(move.partner_shipping_id.country_id.code)},
             }
             # errors = []
             # for key, message in MOVE_ERRORS['delivery'].items():

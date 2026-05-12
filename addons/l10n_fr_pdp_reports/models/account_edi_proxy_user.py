@@ -19,7 +19,7 @@ class AccountEdiProxyClientUser(models.Model):
         if self.env.company._get_peppol_edi_mode() == 'demo' and endpoint in DEMO_ENDPOINTS:
             self.ensure_one()
             if self.proxy_type != 'pdp':
-                raise UserError(_('EDI user should be of type PDP'))
+                raise UserError(self.env._('EDI user should be of type PDP'))
             return DEMO_ENDPOINTS[endpoint](params)
         else:
             return super()._call_peppol_proxy(endpoint, params)

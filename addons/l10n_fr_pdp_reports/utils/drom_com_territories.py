@@ -55,7 +55,7 @@ ALL_FRANCE_TERRITORIES = FRANCE_METRO | ALL_DROM_COM
 
 # According to technical specifications, these ISO country codes must be
 # mapped to 'FR' in XML flows (Flux 1 & Flux 10) transmitted to the PPF
-COUNTRY_CODE_MAPPEDN_TO_FR = {
+COUNTRY_CODE_MAPPED_TO_FR = {
     'GP',  # Guadeloupe
     'MQ',  # Martinique
     'GF',  # Guyane
@@ -123,8 +123,6 @@ def get_territory_type(country_code):
     elif code in COM_TERRITORIES:
         return 'com'
 
-    return None
-
 
 def should_use_einvoicing(company_country, partner_country):
     """Determine if e-invoicing (Flux 1) should be used for a transaction."""
@@ -136,7 +134,7 @@ def should_use_einvoicing(company_country, partner_country):
 
 def map_country_code_for_ppf(country_code):
     """Map a country code to the value that should be used in PPF XML flows."""
-    if (country_code or '').upper() in COUNTRY_CODE_MAPPEDN_TO_FR:
+    if (country_code or '').upper() in COUNTRY_CODE_MAPPED_TO_FR:
         return 'FR'
 
     return country_code
@@ -148,44 +146,3 @@ def get_specific_identifier_scheme(country_code):
         return None
 
     return SPECIFIC_IDENTIFIER_SCHEMES.get(country_code.upper())
-
-
-def get_transaction_flow_type(company_country, partner_country, partner_vat):
-    """Determine the type of transaction flow for reporting purposes."""
-    # No VAT = B2C domestic
-    if not partner_vat or len(partner_vat) == 1:
-        return 'b2c'
-
-    # If no country info, cannot determine
-    if not company_country or not partner_country:
-        return None
-
-    # One party outside French territories = International
-    if not get_territory_type(company_country) or not get_territory_type(partner_country):
-        return 'b2bi'
-
-    # Both parties in e-invoicing zones = Domestic B2B (excluded from Flux 10)
-    if should_use_einvoicing(company_country, partner_country):
-        return None
-
-    # All other cases: International
-    return 'b2bi'
-
-
-def get_drom_com_info():
-    """Get comprehensive information about DROM-COM territories."""
-    return {
-        'GP': {'name': 'Guadeloupe', 'type': 'drom_einvoicing', 'vat_regime': 'similar_to_metro'},
-        'MQ': {'name': 'Martinique', 'type': 'drom_einvoicing', 'vat_regime': 'similar_to_metro'},
-        'RE': {'name': 'La Réunion', 'type': 'drom_einvoicing', 'vat_regime': 'similar_to_metro'},
-        'GF': {'name': 'Guyane Française', 'type': 'drom_ereporting', 'vat_regime': 'specific_export'},
-        'YT': {'name': 'Mayotte', 'type': 'drom_ereporting', 'vat_regime': 'specific_export'},
-        'BL': {'name': 'Saint-Barthélemy', 'type': 'com', 'vat_regime': 'non_domestic'},
-        'MF': {'name': 'Saint-Martin', 'type': 'com', 'vat_regime': 'non_domestic'},
-        'PM': {'name': 'Saint-Pierre-et-Miquelon', 'type': 'com', 'vat_regime': 'non_domestic'},
-        'PF': {'name': 'Polynésie Française', 'type': 'com', 'vat_regime': 'non_domestic', 'identifier': 'TAHITI'},
-        'WF': {'name': 'Wallis-et-Futuna', 'type': 'com', 'vat_regime': 'non_domestic', 'identifier': 'WF_ID'},
-        'TF': {'name': 'TAAF', 'type': 'com', 'vat_regime': 'non_domestic'},
-        'NC': {'name': 'Nouvelle-Calédonie', 'type': 'com', 'vat_regime': 'non_domestic', 'identifier': 'RIDET'},
-        'FR': {'name': 'France Métropolitaine', 'type': 'metro', 'vat_regime': 'standard'},
-    }
