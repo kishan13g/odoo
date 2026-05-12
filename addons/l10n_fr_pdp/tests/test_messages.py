@@ -262,7 +262,7 @@ class TestPdpMessage(TestL10nFrPdpCommon, TestAccountMoveSendCommon):
 
     def test_silent_error_while_creating_xml(self):
         """When in multi/async mode, the generation of XML can fail silently (without raising).
-        This needs to be reflected as an error and put the move in PDP Error state.
+        This needs to be reflected as an error and put the move in 'error' peppol state.
         """
         def mocked_export_invoice_constraints(self, invoice, vals):
             return {'test_error_key': 'test_error_description'}

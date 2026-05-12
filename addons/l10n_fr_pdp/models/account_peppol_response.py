@@ -48,5 +48,5 @@ class AccountPeppolResponse(models.Model):
         ],
     )
     pdp_fully_paid = fields.Boolean(string="Fully Paid")
-    pdp_issue_date = fields.Datetime(string="Issue Date", required=True)
+    pdp_issue_date = fields.Datetime(string="Issue Date")
     pdp_status_info = fields.Text(string="Status Info")

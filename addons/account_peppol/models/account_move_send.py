@@ -34,7 +34,7 @@ class AccountMoveSend(models.AbstractModel):
 
         def filter_peppol_state(moves, states):
             return peppol_partner(moves.filtered(
-                lambda m: self.env['res.partner']._get_peppol_verification_state(
+                lambda m: self.env['res.partner'].with_company(m.company_id)._get_peppol_verification_state(
                     peppol_partner(m).peppol_endpoint,
                     peppol_partner(m).peppol_eas,
                     moves_data[m]['invoice_edi_format']) in states))
@@ -164,12 +164,13 @@ class AccountMoveSend(models.AbstractModel):
         if method == 'peppol':
             partner = move.partner_id.commercial_partner_id.with_company(move.company_id)
             invoice_edi_format = move_data.get('invoice_edi_format') or partner._get_peppol_edi_format()
-            return all([
+            result = all([
                 self._is_applicable_to_company(method, move.company_id),
-                self.env['res.partner']._get_peppol_verification_state(partner.peppol_endpoint, partner.peppol_eas, invoice_edi_format) == 'valid',
+                self.env['res.partner'].with_company(move.company_id)._get_peppol_verification_state(partner.peppol_endpoint, partner.peppol_eas, invoice_edi_format) == 'valid',
                 move.company_id.account_peppol_proxy_state != 'rejected',
                 move._need_ubl_cii_xml(invoice_edi_format) or move.ubl_cii_xml_id and not move.peppol_is_sent,
             ])
+            return result
         else:
             return super()._is_applicable_to_move(method, move, **move_data)
 
@@ -205,6 +206,7 @@ class AccountMoveSend(models.AbstractModel):
                 if (
                     peppol_verification_state := self.env['res.partner']
                         .with_context(check_self_billing_support=invoice._is_exportable_as_self_invoice())
+                        .with_company(invoice.company_id)
                         ._get_peppol_verification_state(partner.peppol_endpoint, partner.peppol_eas, invoice_data['invoice_edi_format'])
                  ) != 'valid':
                     invoice.peppol_move_state = 'error'

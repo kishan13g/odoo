@@ -20,6 +20,7 @@ class AccountMoveSend(models.AbstractModel):
         # EXTENDS 'account'
         if (
             'peppol' in kwargs.get('sending_methods', [])
+            and move.company_id._get_peppol_proxy_type() == 'pdp'
             and move.partner_id._get_pdp_receiver_identification_info()[0] == 'pdp'
         ):
             return 'ubl_21_fr'
@@ -27,7 +28,7 @@ class AccountMoveSend(models.AbstractModel):
 
     def _is_applicable_to_company(self, method, company):
         # EXTENDS 'account'
-        if method == 'peppol' and company.country_code == 'FR':
+        if method == 'peppol' and company._get_peppol_proxy_type() == 'pdp':
             return company.account_peppol_proxy_state == 'receiver'
         return super()._is_applicable_to_company(method, company)
 

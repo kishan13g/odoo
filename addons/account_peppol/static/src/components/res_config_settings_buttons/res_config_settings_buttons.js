@@ -37,7 +37,7 @@ class PeppolSettingsButtons extends Component {
         return this.props.record.data.account_peppol_edi_identification || "";
     }
 
-    get isPpdEdiIdentification() {
+    get isPdpEdiIdentification() {
         return this.ediIdentification.startsWith('0225:')
     }
 
@@ -110,7 +110,7 @@ class PeppolSettingsButtons extends Component {
             this.props.record._discard();
         } else if (['sender', 'smp_registration', 'receiver'].includes(this.proxyState)) {
             this.showConfirmation(
-                this.isPdpEdiIdentification ? "This will delete your Approved Platform registration." : "This will delete your Peppol registration.",
+                this.isPdpEdiIdentification ? _t("This will delete your Approved Platform registration.") : _t("This will delete your Peppol registration."),
                 "button_deregister_peppol_participant"
             )
         }
