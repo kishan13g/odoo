@@ -24,12 +24,12 @@ class AccountJournal(models.Model):
                     ('state', 'in', FLOW_OPEN_STATES),
                 ],
                 limit=1,
-                order='due_date asc',
+                order='due_period_start asc',
             )
             if not flow:
                 return False, False, False
             has_errors = flow.state == 'error' or flow.error_moves_count
-            return flow.due_date, format_date(self.env, flow.due_date), has_errors
+            return flow.due_period_start, format_date(self.env, flow.due_period_start), has_errors
 
         # Compute PDP data per company
         for company, journals in pdp_enabled_journals.grouped('company_id').items():
@@ -81,7 +81,7 @@ class AccountJournal(models.Model):
                 ('state', 'in', FLOW_OPEN_STATES),
             ],
             limit=1,
-            order='due_date asc',
+            order='due_period_start asc',
         )
         if flow:
             return flow._get_records_action()

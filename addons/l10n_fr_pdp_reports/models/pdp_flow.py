@@ -8,7 +8,7 @@ import uuid
 from dateutil.relativedelta import relativedelta
 from markupsafe import Markup
 
-from odoo import Command, _, api, fields, models, tools
+from odoo import api, fields, models
 from odoo.exceptions import UserError, RedirectWarning
 
 from ..utils.vat import is_valid_vat
@@ -83,7 +83,8 @@ class PdpFlow(models.Model):
     tracking_id = fields.Char(help="External tracking identifier sent to the Flow Service.")
     period_start = fields.Date(required=True)
     period_end = fields.Date(required=True)
-    due_date = fields.Date(required=True)
+    due_period_start = fields.Date(required=True)
+    due_period_end = fields.Date(required=True)
     periodicity_code = fields.Char()
     last_send_datetime = fields.Datetime(string="Last Send On")
     send_datetime = fields.Datetime(string="Sent On")
@@ -107,7 +108,11 @@ class PdpFlow(models.Model):
     error_moves_count = fields.Integer(compute='_compute_move_ids')
     error_move_message = fields.Text(string="Invalid Invoice Details")
     period_status = fields.Selection(
-        selection=[('open', "Open"), ('grace', "Grace"), ('closed', "Closed")],
+        selection=[
+            ('open', "Open"),
+            ('grace', "Grace"),
+            ('closed', "Closed")
+        ],
         string="Period Status",
         compute='_compute_period_status',
         help="Current status of the reporting period: Open (before grace), Grace (can send), Closed (after deadline).",
@@ -119,18 +124,24 @@ class PdpFlow(models.Model):
 
     def _compute_move_ids(self):
         # get all the moves for which this is the orignial flow but also all the moves linked to any flow with same scope
+        sale_types = self._get_sale_move_types()
+        purchase_types = self.env['account.move'].get_purchase_types(False)
         for flow in self:
-            if flow.initial_flow_id:
-                # flow is rectificative, get it's initial flow and all rectificative flows
-                all_flows = flow.initial_flow_id + flow.initial_flow_id.rectificative_flow_ids
-            else:
-                # flow is initial, get itself & rectificative flows
-                all_flows = flow + flow.rectificative_flow_ids
-            self.move_ids = self.env['account.move'].search([('l10n_fr_pdp_original_flow_id', 'in', all_flows.ids)])
-            self.error_moves_count = self.env['account.move'].search_count([
-                ('l10n_fr_pdp_original_flow_id', 'in', all_flows.ids),
-                ('l10n_fr_pdp_status', '=', 'error'),
+            # search in loop, but there are few flows, keeping things simplier
+            flow.move_ids = self.env['account.move'].search_fetch([
+                ('company_id', '=', flow.company_id.id),
+                ('date', '>=', flow.period_start),
+                ('date', '<=', flow.period_end),
+                ('state', '=', 'posted'),
+                ('l10n_fr_pdp_is_flow_10_report_type', '=', flow.report_type),
+                ('l10n_fr_pdp_is_flow_10_operation_type', '=', flow.operation_type),
+            ], [
+            'l10n_fr_pdp_status',
             ])
+            flow.error_moves_count = sum(move.l10n_fr_pdp_status == 'error' for move in flow.move_ids)
+
+    def _get_sale_move_types(self):
+        return self.env['account.move'].get_sale_types(True)
 
     def _compute_payload_attachment(self):
         """Compute the payload attachment record linked to this flow."""
@@ -143,14 +154,14 @@ class PdpFlow(models.Model):
         for flow in self:
             flow.payload_id = attachments_map.get(flow.id)
 
-    @api.depends('period_end', 'due_date')
+    @api.depends('period_end', 'due_period_start', 'due_period_end')
     def _compute_period_status(self):
         """Compute the current status of the reporting period."""
         today = fields.Date.context_today(self)
         for flow in self:
-            if today <= flow.period_end:
+            if today < flow.due_period_start:
                 flow.period_status = 'open'
-            elif today < flow.due_date:
+            elif today <= flow.due_period_end:
                 flow.period_status = 'grace'
             else:
                 flow.period_status = 'closed'
@@ -164,33 +175,52 @@ class PdpFlow(models.Model):
     # CRUD Methods
     # -------------------------------------------------------------------------
 
-    # def unlink(self):
-    #     if any(flow.state in FLOW_SENT_STATES for flow in self):
-    #         raise UserError(_("You cannot delete flows that have been sent."))
-    #     return super().unlink()
+    def unlink(self):
+        if any(flow.state in FLOW_SENT_STATES for flow in self):
+            raise UserError(self.env._("You cannot delete sent flows."))
+        return super().unlink()
 
     # -------------------------------------------------------------------------
     # Business Methods - Validation
     # -------------------------------------------------------------------------
 
     @api.model
-    def _get_open_flow_and_create_if_needed(self, move, report_type):
-        """ This returns a flow that meets the move scope and that is open.
-        It creates a new initial flow or a rectificative flow if needed.
+    def _get_scope_params_for_move(self, move):
+        """ This method returns a flow 10 scope dict for a move
+        but it DOES NOT verifiy is move is eligible for flow 10
         """
-        if not report_type:
-            return
+        if matched_moves := move._l10n_fr_pdp_get_matched_transactions():
+            transaction = matched_moves[0]
+            report_type = 'payment'
+        else:
+            transaction = move
+            report_type = 'transaction'
         period_data = self._get_period_flow_properties(move.company_id, move.date, report_type)
-
-
-        scope = {
+        operation_type = 'purchase' if transaction._l10n_fr_pdp_is_purchase() else 'sale'
+        return {
             'company_id': move.company_id.id,
             'period_start': period_data['period_start'],
             'period_end': period_data['period_end'],
-            'operation_type': 'sale' if move.is_sale_document(include_receipts=True) else 'purchase',
+            'operation_type': operation_type,
             'report_type': report_type,
         }
 
+    @api.model
+    def _get_last_flow_for_scope(self, scope):
+        self.search(
+            domain=[(key, '=', value) for key, value in scope.items()],
+            order='id desc',
+            limit=1,
+        )
+
+    @api.model
+    def _get_open_flow_and_create_if_needed(self, move):
+        """ This returns a flow that meets the move scope and that is open.
+        It creates a new initial flow or a rectificative flow if needed.
+        """
+        scope = self._get_scope_params_for_move(move)
+        report_type = scope['report_type']
+        period_data = self._get_period_flow_properties(move.company_id, move.date, report_type)
         existing_flows = self.search(
             domain=[(key, '=', value) for key, value in scope.items()],
             order='id',
@@ -199,7 +229,7 @@ class PdpFlow(models.Model):
         is_rectificative = existing_flows and existing_flows[-1].state in FLOW_SENT_STATES
 
         if not existing_flows or is_rectificative:
-            name = _(
+            name = self.env._(
                 '%(date)s - %(report_type)s - %(type)s',
                 date=f'{period_data['period_start']} > {period_data['period_end']}',
                 report_type='Transaction' if report_type == 'transaction' else 'Payment',
@@ -208,7 +238,8 @@ class PdpFlow(models.Model):
             existing_flows += self.create([{
                 **scope,
                 'name': name,
-                'due_date': period_data['due_date'],
+                'due_period_start': period_data['due_period_start'],
+                'due_period_end': period_data['due_period_end'],
                 'initial_flow_id': existing_flows[0].id if is_rectificative else None,
             }])
 
@@ -219,7 +250,6 @@ class PdpFlow(models.Model):
     # -------------------------------------------------------------------------
 
     def _build_payload(self, valid_moves=None):
-        # TODO: untangle this, 'buil_payload' should only build payload ...
         """Build single XML payload for the entire flow period."""
         for flow in self:
             if flow.state not in FLOW_OPEN_STATES:
@@ -251,13 +281,13 @@ class PdpFlow(models.Model):
             # Log build completion
             error_moves_len = len(valid_moves) < len(flow.move_ids)
             if error_moves_len:
-                flow._message_post_once(_(
+                flow._message_post_once(self.env._(
                     "Payload built with %(valid)s valid invoice(s) and %(invalid)s error(s).",
                     valid=len(valid_moves),
-                    invalid=lerror_moves_len,
+                    invalid=error_moves_len,
                 ))
             else:
-                flow._message_post_once(_(
+                flow._message_post_once(self.env._(
                     "Payload built successfully with %(count)s invoice(s).",
                     count=len(valid_moves),
                 ))
@@ -326,24 +356,15 @@ class PdpFlow(models.Model):
             # Post audit messages on sent moves
             if flow_state in FLOW_SENT_STATES:
                 flow._post_sent_message_on_moves(valid_moves)
+                valid_moves.l10n_fr_pdp_sent_in_flow_ids += flow
 
             # Log send result
-            flow._message_post_once(_(
+            flow._message_post_once(self.env._(
                 "Flow sent: status %(status)s, transport %(transport)s. %(details)s",
                 status=flow_state,
-                transport=response.get('id') or _("n/a"),
+                transport=response.get('id') or self.env._("n/a"),
                 details=response.get('message') or '',
             ))
-
-            
-
-            if error_moves:
-                # if flow is sent, and some moves weren't, link not send moves to (new) RE flow
-                error_moves.l10n_fr_pdp_original_flow_id = self.env['l10n.fr.pdp.reports.flow']\
-                    ._get_open_flow_and_create_if_needed(
-                        error_moves[0],
-                        flow.report_type,
-                    )
 
         return True
 
@@ -351,7 +372,7 @@ class PdpFlow(models.Model):
         """Post audit message on successfully sent moves."""
         self.ensure_one()
         flow_link = Markup('<a href="/web#id=%s&amp;model=l10n.fr.pdp.reports.flow&amp;view_type=form">%s</a>') % (self.id, self.name)
-        body = _("E-reports %s sent", flow_link)
+        body = self.env._("E-reports %s sent", flow_link)
         for move in moves:
             move.message_post(body=body, subtype_xmlid='mail.mt_note')
 
@@ -359,7 +380,7 @@ class PdpFlow(models.Model):
         self.ensure_one()
         proxy_user = self.company_id.account_peppol_edi_user
         if not proxy_user:
-            raise UserError(_(
+            raise UserError(self.env._(
                 "No active PDP proxy user is configured for company %(company)s.",
                 company=self.company_id.display_name,
             ))
@@ -368,7 +389,7 @@ class PdpFlow(models.Model):
     def _send_to_proxy(self):
         self.ensure_one()
         if not self.payload_id:
-            raise UserError(_("The flow payload is missing. Build the payload before sending."))
+            raise UserError(self.env._("The flow payload is missing. Build the payload before sending."))
         proxy_user = self._get_pdp_proxy_user()
         payload_doc = {
             'flow_number': 10,
@@ -376,22 +397,15 @@ class PdpFlow(models.Model):
             'ubl': self.payload_id.raw.decode(),
             'external_ref': self.tracking_id,
         }
-        # if not proxy_user:
-        #     # Keep local test runs deterministic without requiring a remote proxy setup.
-        #     return {
-        #         'id': str(uuid.uuid4()),
-        #         'flow_id': self.tracking_id,
-        #         'status': 'DRAFT',
-        #         'message': _("PDP proxy mocked in test mode."),
-        #         'acknowledgement': [],
-        #     }
+
         result = proxy_user._call_peppol_proxy(
             proxy_user._get_peppol_proxy_endpoint('send_document'),
             {'documents': [payload_doc]},
         )
         ppf_messages = result.get('ppf_messages') or []
         if not ppf_messages:
-            raise UserError(_("The PDP proxy did not return a flow tracking identifier."))
+            raise UserError(self.env._("The PDP proxy did not return a flow tracking identifier."))
+        
         proxy_message = ppf_messages[0]
         return {
             'id': proxy_message.get('uuid') or proxy_message.get('flow_id'),
@@ -617,7 +631,7 @@ class PdpFlow(models.Model):
                         continue
                     flow.write(write_vals)
                     flow._log_cron_event(
-                        _("Proxy status synchronized by cron (status: %(status)s).",
+                        self.env._("Proxy status synchronized by cron (status: %(status)s).",
                           status=flow.transport_status or flow.state)
                     )
                     ack_uuids.append(flow.transport_identifier)
@@ -641,7 +655,6 @@ class PdpFlow(models.Model):
         today = fields.Date.context_today(self)
         companies = self.env['res.company'].search([
             ('l10n_fr_f10_enable_reporting', '=', True),
-            ('l10n_fr_pdp_send_mode', '=', 'auto'),
         ])
         if not companies:
             return True
@@ -656,7 +669,7 @@ class PdpFlow(models.Model):
                     if today < flow.period_end:
                         continue
                     if flow.error_moves_count:
-                        if today < flow.due_date:
+                        if today < flow.due_period_end:
                             continue
                         ctx = {'ignore_error_invoices': True}
                     else:
@@ -668,9 +681,9 @@ class PdpFlow(models.Model):
                     ctx = {}
                 flow.with_context(**ctx).with_company(flow.company_id).sudo().action_send()
                 flow._log_cron_event(
-                    _("Flow automatically sent by cron (status: %(status)s). %(extra)s",
+                    self.env._("Flow automatically sent by cron (status: %(status)s). %(extra)s",
                       status=flow.transport_status or flow.state,
-                      extra=_("Invalid invoices were excluded.") if flow.error_moves_count else ""),
+                      extra=self.env._("Invalid invoices were excluded.") if flow.error_moves_count else ""),
                 )
             except Exception:
                 _logger.exception('Failed to send PDP flow %s during cron', flow.id)
@@ -690,11 +703,15 @@ class PdpFlow(models.Model):
         def get_next_10th_due(date):
             return date.replace(day=10, month=(date.month + 1) % 12, year=date.year + (date.month // 12))
 
-        def get_end_of_month_after(date):
+        def get_end_of_month_window_after(date):
             month = (date.month + 1) % 12,
             year = date.year + (date.month // 12)
             return date.replace(
-                day=calendar.monthrange(year, month)[1],
+                day=25,
+                month=month,
+                year=year
+            ), date.replace(
+                day=min(30,calendar.monthrange(year, month)[1]),
                 month=month,
                 year=year
             )
@@ -705,37 +722,41 @@ class PdpFlow(models.Model):
             if report_type == 'transaction':
                 if date.day <= 10:
                     period_start, period_end = date.replace(day=1), date.replace(day=10)
-                    due_date = date.replace(day=20)
+                    due_period_start = due_period_end = date.replace(day=20)
                 elif date.day <= 20:
                     period_start, period_end = date.replace(day=11), date.replace(day=20)
-                    due_date = date.replace(day=last_month_day)
+                    due_period_start = due_period_end = date.replace(day=last_month_day)
                 else:
                     period_start, period_end = date.replace(day=21), date.replace(day=last_month_day)
-                    due_date = date.replace(day=10, month=(date.month + 1) % 12, year=date.year + (date.month // 12))
+                    due_period_start = due_period_end = date.replace(day=10, month=(date.month + 1) % 12, year=date.year + (date.month // 12))
             else:
                 period_start, period_end = get_monthly_period(date)
-                due_date = get_next_10th_due(date)
+                due_period_start = due_period_end = get_next_10th_due(date)
         elif company_id.l10n_fr_pdp_periodicity == 'normal_quarterly':
             period_start, period_end = get_monthly_period(date)
-            due_date = get_next_10th_due(date)
+            due_period_start = due_period_end = get_next_10th_due(date)
         elif company_id.l10n_fr_pdp_periodicity == 'simplified_monthly':
             period_start, period_end = get_monthly_period(date)
-            due_date = get_end_of_month_after(period_end)
+            due_period_start, due_period_end = get_end_of_month_window_after(period_end)
         else:  # simplified_bimonthly
             period_start = date.replace(month=date.month - (date.month - 1) % 2, day=1)
             period_end = date.replace(
                 month=period_start.month+1,
                 day=calendar.monthrange(date.year, period_start.month+1)[1]
             )
-            due_date = get_end_of_month_after(period_end)
+            due_period_start, due_period_end = get_end_of_month_window_after(period_end)
 
-        return {'period_start': period_start, 'period_end': period_end, 'due_date': due_date}
+        return {
+            'period_start': period_start,
+            'period_end': period_end,
+            'due_period_start': due_period_start,
+            'due_period_end': due_period_end,
+        }
 
     def _is_last_send_day(self):
         """Check if today is the last day of the send window."""
         self.ensure_one()
-        today = fields.Date.context_today(self)
-        return (self.due_date - relativedelta(days=1)) < today <= self.due_date
+        return fields.Date.context_today(self) == self.due_period_end
 
 
     # -------------------------------------------------------------------------
@@ -805,11 +826,11 @@ class PdpFlow(models.Model):
 
             # Type (Transaction/Acquisition/Payment)
             if flow.report_type == 'payment':
-                flow_type = _("Payment")
+                flow_type = self.env._("Payment")
             elif flow.operation_type == 'purchase':
-                flow_type = _("Acquisition")
+                flow_type = self.env._("Acquisition")
             else:
-                flow_type = _("Transaction")
+                flow_type = self.env._("Transaction")
 
             # Date format: MM/YYYY with optional Decade
             date_str = f"{date_ref.strftime('%m')}/{date_ref.strftime('%Y')}"
@@ -819,7 +840,7 @@ class PdpFlow(models.Model):
                 date_str = f"{date_str} Décade {decade}"
 
             # Transmission type (v1.2: IN or RE only)
-            trans_type = _("Rectificative") if flow.transmission_type == 'rectificative' else _("Initial")
+            trans_type = self.env._("Rectificative") if flow.transmission_type == 'rectificative' else self.env._("Initial")
 
             # Format: Type - Date - Transmission Type
             flow.name = f"{flow_type} - {date_str} - {trans_type}"
@@ -904,9 +925,10 @@ class PdpFlow(models.Model):
         """Send flow from UI with error checking."""
         self._ensure_tracking_id()
         ctx = dict(self.env.context)
+        today = fields.Date.context_today(self)
         for flow in self:
-            if flow.error_moves_count and not (ctx.get('ignore_error_invoices') or flow._is_last_send_day()):
-                raise UserError(_(
+            if flow.error_moves_count and not (ctx.get('ignore_error_invoices') or today == flow.due_period_end):
+                raise UserError(self.env._(
                     "This flow still contains invoices with validation errors. "
                     "Fix them or use the 'Send without invalid invoices' button.",
                 ))
@@ -946,7 +968,7 @@ class PdpFlow(models.Model):
                 ('id', 'in', self.move_ids.ids),
                 ('l10n_fr_pdp_status', '=', 'error')
             ],
-            _("Invalid Invoices"),
+            self.env._("Invalid Invoices"),
         )
 
     def action_open_send_wizard(self):
@@ -968,7 +990,7 @@ class PdpFlow(models.Model):
         """Open list view of related invoices."""
         return self._action_open_moves(
             [('id', 'in', self.move_ids.ids)],
-            _("Related Invoices"),
+            self.env._("Related Invoices"),
             {'create': False, 'group_by': ['move_type']},
         )
 

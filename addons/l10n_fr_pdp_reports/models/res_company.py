@@ -26,13 +26,6 @@ class ResCompany(models.Model):
         Franchised VAT Regime (Bimonthly) : transactions reported bimonthly, payments reported bimonthly
         """,
     )
-    l10n_fr_pdp_send_mode = fields.Selection(
-        selection=[('auto', "Automatic cron"), ('manual', "Manual only")],
-        string="PDP Send Mode",
-        default='auto',
-        help="Choose whether the sending cron dispatches ready flows automatically.",
-        required=True,
-    )
     l10n_fr_f10_enable_reporting = fields.Boolean(
         string="Enable Flux 10 Reporting",
         compute='_compute_l10n_fr_f10_enable_reporting',
@@ -40,14 +33,14 @@ class ResCompany(models.Model):
         readonly=True,
     )
 
-
     @api.depends('l10n_fr_pdp_send_to_ppf', 'country_code', 'account_peppol_edi_user')
     def _compute_l10n_fr_f10_enable_reporting(self):
         for company in self:
             enable_reporting = (
                 company.l10n_fr_pdp_send_to_ppf
                 and company.account_peppol_edi_user
-                and company.country_code == 'FR'
+                and company.account_fiscal_country_id.code == 'FR'
+                and company.currency_id == self.env.ref('base.EUR')
             )
             company.l10n_fr_f10_enable_reporting = enable_reporting
             if enable_reporting:

@@ -1,10 +1,15 @@
+import logging
+
 from odoo import models
 from odoo.addons.l10n_fr_pdp_reports.models.pdp_flow import FLOW_OPEN_STATES
 
 
+_logger = logging.getLogger(__name__)
+
 class PdpFlowHandler(models.AbstractModel):
     _name = 'l10n.fr.pdp.reports.flow.handler'
     _description = 'PDP Flow Handler'
+    # TODO add a batch mechanism to split moves if too many ? Supported ?
 
     def _cron_update_and_send_flows(self):
         companies = self.env['res.company'].search([
