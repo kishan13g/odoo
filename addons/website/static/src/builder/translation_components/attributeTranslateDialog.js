@@ -1,4 +1,4 @@
-import { Component } from "@odoo/owl";
+import { Component, useRef } from "@odoo/owl";
 import { WebsiteDialog } from "@website/components/dialog/dialog";
 
 export class AttributeTranslateDialog extends Component {
@@ -14,30 +14,42 @@ export class AttributeTranslateDialog extends Component {
 
     setup() {
         this.modifiedAttrs = {};
+        this.container = useRef("container");
     }
 
-    onInputChange(ev) {
-        const inputEl = ev.target;
-        const attr = inputEl.previousSibling.textContent;
-        const translateEl = this.props.node;
-        const newValue = inputEl.value;
-        this.modifiedAttrs[attr] = newValue;
-        if (attr !== "textContent") {
-            translateEl.setAttribute(attr, newValue);
-            if (attr === "value") {
+    updateAttributes() {
+        let hasChanged = false;
+        for (const [attr, oldValue] of Object.entries(this.translationInfos)) {
+            const translateEl = this.props.node;
+            const inputEl = this.container.el.querySelector(`input.${attr}-translation`);
+            const newValue = inputEl.value;
+            if (newValue === oldValue.translation) {
+                continue;
+            }
+            hasChanged = true;
+            this.modifiedAttrs[attr] = newValue;
+            if (attr !== "textContent") {
+                translateEl.setAttribute(attr, newValue);
+                if (attr === "value") {
+                    translateEl.value = newValue;
+                }
+            } else {
                 translateEl.value = newValue;
             }
-        } else {
-            translateEl.value = newValue;
+            translateEl.classList.add("oe_translated");
         }
-        translateEl.classList.add("oe_translated");
+        return hasChanged;
     }
 
     get translationInfos() {
         return this.props.elToTranslationInfoMap.get(this.props.node);
     }
 
-    addStepAndClose() {
+    addStep() {
+        const hasChanged = this.updateAttributes();
+        if (!hasChanged) {
+            return;
+        }
         const oldValue = JSON.parse(JSON.stringify(this.translationInfos));
         this.props.applyCustomMutation({
             apply: () => {
