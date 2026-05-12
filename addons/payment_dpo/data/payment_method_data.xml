@@ -6,13 +6,41 @@
     <record id="payment_method_dpo" model="payment.method">
         <field name="name">Card / Mobile</field>
         <field name="code">dpo</field>
-        <field name="sequence">1000</field>
-        <field name="active">False</field>
         <field name="image" type="bytes" file="payment/static/img/card.png"/>
-        <field name="support_tokenization">False</field>
-        <field name="support_express_checkout">False</field>
-        <field name="support_manual_capture">none</field>
-        <field name="support_refund">none</field>
+        <field name="provider_id" ref="payment.payment_provider_dpo"/>
+    </record>
+
+    <!-- Generic payment method representing an unknown payment method -->
+    <record id="payment_method_unknown" model="payment.method">
+        <field name="name">Payment method</field>
+        <field name="code">unknown</field>
+        <field name="image" type="bytes" file="payment/static/img/unknown.png"/>
+        <field name="provider_id" ref="payment.payment_provider_dpo"/>
+    </record>
+
+    <!-- === PAYMENT METHOD BRANDS === -->
+
+    <record id="payment_method_amex" model="payment.method">
+        <field name="name">American Express</field>
+        <field name="code">amex</field>
+        <field name="primary_payment_method_id" eval="ref('payment_dpo.payment_method_dpo')"/>
+        <field name="image" type="bytes" file="payment/static/img/amex.png"/>
+        <field name="provider_id" ref="payment.payment_provider_dpo"/>
+    </record>
+
+    <record id="payment_method_mastercard" model="payment.method">
+        <field name="name">MasterCard</field>
+        <field name="code">mastercard</field>
+        <field name="primary_payment_method_id" eval="ref('payment_dpo.payment_method_dpo')"/>
+        <field name="image" type="bytes" file="payment/static/img/mastercard.png"/>
+        <field name="provider_id" ref="payment.payment_provider_dpo"/>
+    </record>
+
+    <record id="payment_method_visa" model="payment.method">
+        <field name="name">VISA</field>
+        <field name="code">visa</field>
+        <field name="primary_payment_method_id" eval="ref('payment_dpo.payment_method_dpo')"/>
+        <field name="image" type="bytes" file="payment/static/img/visa.png"/>
         <field name="provider_id" ref="payment.payment_provider_dpo"/>
     </record>
 
