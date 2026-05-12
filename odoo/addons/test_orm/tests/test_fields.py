@@ -1764,6 +1764,18 @@ class TestFields(TransactionCaseWithUserDemo, TransactionExpressionCase):
             company0_query.table.default_partner_id,
         )), [(None,)])
 
+    def test_27_company_dependent_default_many2one_compute_sql_reuse(self):
+        company0 = self.env.ref('base.main_company')
+        partner = self.env.company.partner_id
+        company0.default_partner_id = partner
+
+        # Accessing the field twice must reuse the same compute_sql many2one join.
+        company0_query = company0._as_query(ordered=False)
+        self.assertEqual(self.env.execute_query(company0_query.select(
+            company0_query.table.default_partner_id,
+            company0_query.table.default_partner_id,
+        )), [(partner.id, partner.id)])
+
     def test_27_company_dependent_default_check_global_default(self):
         # The default is set on all the companies, so a global default doesn't change anything
         company0 = self.env.ref('base.main_company')
