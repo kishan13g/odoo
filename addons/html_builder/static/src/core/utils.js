@@ -1313,3 +1313,16 @@ export function convertParamToObject(param) {
     }
     return param;
 }
+export function resolveBuilderLevel(env, props) {
+    const parentLevel = env.builderLevel ?? 0;
+
+    if (props.level !== undefined) {
+        return props.level;
+    }
+
+    if (props.incrementLevel) {
+        return parentLevel + 1;
+    }
+
+    return parentLevel;
+}

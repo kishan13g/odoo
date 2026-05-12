@@ -5,6 +5,7 @@ import { uniqueId } from "@web/core/utils/functions";
 import { useService } from "@web/core/utils/hooks";
 import {
     basicContainerBuilderComponentProps,
+    resolveBuilderLevel,
     useApplyVisibility,
     useBuilderComponent,
     useVisibilityObserver,
@@ -20,6 +21,7 @@ export class BuilderRow extends Component {
         tooltip: { type: String, optional: true },
         slots: { type: Object, optional: true },
         level: { type: Number, optional: true },
+        incrementLevel: { type: Boolean, optional: true },
         expand: { type: Boolean, optional: true },
         initialExpandAnim: { type: Boolean, optional: true },
         extraLabelClass: { type: String, optional: true },
@@ -48,6 +50,11 @@ export class BuilderRow extends Component {
         this.rootRef = useRef("root");
         this.collapseContentRef = useRef("collapse-content");
         let isMounted = false;
+
+        this.level = resolveBuilderLevel(this.env, {
+            level: this.props.level,
+            incrementLevel: this.props.incrementLevel,
+        });
 
         onMounted(() => {
             if (this.props.initialExpandAnim) {
@@ -105,7 +112,7 @@ export class BuilderRow extends Component {
     }
 
     getLevelClass() {
-        return this.props.level ? `hb-row-sublevel hb-row-sublevel-${this.props.level}` : "";
+        return this.level ? `hb-row-sublevel hb-row-sublevel-${this.level}` : "";
     }
 
     onRowContentClick() {
