@@ -70,6 +70,14 @@
         <field name="provider_id" ref="payment.payment_provider_aps"/>
     </record>
 
+    <!-- Generic payment method representing an unknown payment method -->
+    <record id="payment_method_unknown" model="payment.method">
+        <field name="name">Payment method</field>
+        <field name="code">unknown</field>
+        <field name="image" type="bytes" file="payment/static/img/unknown.png"/>
+        <field name="provider_id" ref="payment.payment_provider_aps"/>
+    </record>
+
     <record id="payment_method_visa" model="payment.method">
         <field name="name">VISA</field>
         <field name="code">visa</field>
