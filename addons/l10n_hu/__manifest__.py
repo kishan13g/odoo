@@ -17,7 +17,6 @@ Accounting chart and localization for Hungary
     'data': [
         'data/account_tax_report_data.xml',
         'data/res.bank.csv',
-        'data/tax_reports_menu.xml',
     ],
     'demo': [
         'demo/demo_company.xml',
