@@ -20,8 +20,7 @@ export class BuilderRow extends Component {
         label: { type: String, optional: true },
         tooltip: { type: String, optional: true },
         slots: { type: Object, optional: true },
-        level: { type: Number, optional: true },
-        incrementLevel: { type: Boolean, optional: true },
+        level: { type: [Number, String], optional: true },
         expand: { type: Boolean, optional: true },
         initialExpandAnim: { type: Boolean, optional: true },
         extraLabelClass: { type: String, optional: true },
@@ -51,10 +50,7 @@ export class BuilderRow extends Component {
         this.collapseContentRef = useRef("collapse-content");
         let isMounted = false;
 
-        this.level = resolveBuilderLevel(this.env, {
-            level: this.props.level,
-            incrementLevel: this.props.incrementLevel,
-        });
+        this.level = resolveBuilderLevel(this.env, this.props.level);
 
         onMounted(() => {
             if (this.props.initialExpandAnim) {

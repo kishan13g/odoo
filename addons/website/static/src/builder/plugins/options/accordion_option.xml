@@ -19,10 +19,10 @@
                 <BuilderSelectItem  title.translate="Highlight Active" classAction="'s_accordion_highlight'">Highlight Active</BuilderSelectItem>
             </BuilderSelect>
         </BuilderRow>
-        <BuilderRow label.translate="Hide Borders" incrementLevel="true" t-if="this.isActiveItem('accordion_style_boxed_opt')">
+        <BuilderRow label.translate="Hide Borders" level="'auto'" t-if="this.isActiveItem('accordion_style_boxed_opt')">
             <BuilderCheckbox classAction="'accordion-flush'"/>
         </BuilderRow>
-        <BuilderRow label.translate="Round Corners" incrementLevel="true">
+        <BuilderRow label.translate="Round Corners" level="'auto'">
             <BuilderNumberInput applyTo="':scope > .accordion-item'" styleAction="'--accordion-border-radius'" unit="'px'" min="0" composable="true"/>
         </BuilderRow>
 
@@ -34,7 +34,7 @@
                 <BuilderSelectItem title.translate="Custom" classAction="'o_custom_icons'" actionValue="'custom'" actionParam="{ selectIcons: true }" id="'accordion_icons_custom_opt'">Custom</BuilderSelectItem>
             </BuilderSelect>
         </BuilderRow>
-        <BuilderContext incrementLevel="true">
+        <BuilderContext level="'auto'">
             <BuilderRow label.translate="Active" t-if="this.isActiveItem('accordion_icons_custom_opt')">
                 <BuilderButton action="'defineCustomIcon'" actionParam="{ isActiveIcon: true }" type="'success'" preview="false">
                     <i class="fa fa-fw fa-refresh me-1"/> Replace Icon

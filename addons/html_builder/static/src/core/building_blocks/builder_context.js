@@ -16,8 +16,7 @@ export class BuilderContext extends Component {
     static props = {
         ...basicContainerBuilderComponentProps,
         slots: { type: Object },
-        level: { type: Number, optional: true },
-        incrementLevel: { type: Boolean, optional: true },
+        level: { type: [Number, String], optional: true },
     };
     static components = {
         BuilderComponent,
@@ -27,10 +26,7 @@ export class BuilderContext extends Component {
         useBuilderComponent();
 
         useSubEnv({
-            builderLevel: resolveBuilderLevel(this.env, {
-                level: this.props.level,
-                incrementLevel: this.props.incrementLevel,
-            }),
+            builderLevel: resolveBuilderLevel(this.env, this.props.level),
         });
     }
 }
