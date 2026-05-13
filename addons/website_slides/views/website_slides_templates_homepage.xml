@@ -130,45 +130,53 @@
                     <h5 class="offcanvas-title">Filters</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"/>
                 </div>
-                <div class="offcanvas-body p-0">
-                    <div class="accordion accordion-flush">
-                        <!-- Tag Groups Filters -->
-                        <div class="accordion-item" t-foreach="tag_groups" t-as="tag_group">
-                            <t t-set="group_frontend_tags" t-value="tag_group.tag_ids.filtered('color')"/>
-                            <t t-if="group_frontend_tags">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed"
-                                        type="button"
-                                        data-bs-toggle="collapse"
-                                        t-attf-aria-controls="o_wslides_offcanvas_cat_#{tag_group.id}"
-                                        t-att-data-bs-target="'.o_wslides_offcanvas_cat_%s' % tag_group.id"
-                                        aria-expanded="false"
-                                    >
-                                        <t t-out="tag_group.name"/>
-                                    </button>
-                                </h2>
-                                <div t-attf-id="o_wslides_offcanvas_cat_#{tag_group.id}" t-attf-class="o_wslides_offcanvas_cat_#{tag_group.id} accordion-collapse collapse">
-                                    <div class="accordion-body pt-0">
-                                        <ul class="list-group list-group-flush">
-                                            <li t-foreach="group_frontend_tags" t-as="tag" class="list-group-item border-0 px-0">
-                                                <div t-att-data-post="slide_query_url(tag=slugify_tags(search_tags.ids, toggle_tag_id=tag.id), my=search_my, search=search_term, slide_category=search_slide_category, prevent_redirect=True)"
-                                                    class="post_link text-reset cursor-pointer" t-att-title="tag.name">
+                <form class="js_attributes" action="/slides" method="get">
+                    <input type="hidden" name="my" value="1" />
+                    <input type="hidden" name="search" t-att-value="search_term" />
+                    <input type="hidden" name="slide_category" t-att-value="search_slide_category" />
+                    <input type="hidden" name="prevent_redirect" value="True" />
+                    <div class="offcanvas-body p-0">
+                        <div class="accordion accordion-flush">
+                            <!-- Tag Groups Filters -->
+                            <div class="accordion-item" t-foreach="tag_groups" t-as="tag_group">
+                                <t t-set="group_frontend_tags" t-value="tag_group.tag_ids.filtered('color')"/>
+                                <t t-if="group_frontend_tags">
+                                    <h2 class="accordion-header">
+                                        <button class="accordion-button collapsed"
+                                            type="button"
+                                            data-bs-toggle="collapse"
+                                            t-attf-aria-controls="o_wslides_offcanvas_cat_#{tag_group.id}"
+                                            t-att-data-bs-target="'.o_wslides_offcanvas_cat_%s' % tag_group.id"
+                                            aria-expanded="false"
+                                        >
+                                            <t t-out="tag_group.name"/>
+                                        </button>
+                                    </h2>
+                                    <div t-attf-id="o_wslides_offcanvas_cat_#{tag_group.id}" t-attf-class="o_wslides_offcanvas_cat_#{tag_group.id} accordion-collapse collapse">
+                                        <div class="accordion-body pt-0">
+                                            <ul class="list-group list-group-flush">
+                                                <li t-foreach="group_frontend_tags" t-as="tag" class="list-group-item border-0 px-0">
                                                     <div class="form-check">
-                                                        <input class="form-check-input pe-none" type="checkbox" t-attf-name="#{tag.color}" t-att-checked="tag in search_tags"/>
-                                                        <label class="form-check-label" t-attf-for="#{tag.color}" t-out="tag.name"/>
+                                                        <input class="form-check-input pe-none"
+                                                            type="checkbox"
+                                                            t-attf-id="o_wslides_offcanvas_tag_#{tag.id}"
+                                                            name="tags"
+                                                            t-att-value="tag.id"
+                                                            t-att-data-slug="request.env['ir.http']._slug(tag)"
+                                                            t-att-checked="tag.id in search_tags.ids"/>
+                                                        <label class="form-check-label"
+                                                            t-attf-for="o_wslides_offcanvas_tag_#{tag.id}" t-out="tag.name"/>
                                                     </div>
-                                                </div>
-                                            </li>
-                                        </ul>
+                                                </li>
+                                            </ul>
+                                        </div>
                                     </div>
-                                </div>
-                            </t>
+                                </t>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div class="offcanvas-body flex-grow-0 border-top overflow-hidden">
-                    <a href="/slides" class="btn btn-light">Clear Filters</a>
-                </div>
+                    <t t-call="website.offcanvas_filter_footer" />
+                </form>
             </div>
         </div>
     </t>
