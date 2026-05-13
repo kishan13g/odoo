@@ -74,6 +74,7 @@ export class BuilderList extends Component {
         fullWidthDropdown: { type: Boolean, optional: true },
         alternativeChoiceItemTemplate: { type: String, optional: true },
         emptyListMessage: { type: String, optional: true },
+        refreshRecordsAction: { type: String, optional: true },
     };
     static defaultProps = {
         addItemTitle: _t("Add"),
@@ -112,6 +113,13 @@ export class BuilderList extends Component {
             limit: this.props.limit,
         });
         this.onTableScroll = useThrottleForAnimation(this._onTableScroll);
+
+        if (this.props.refreshRecordsAction) {
+            this.refreshRecords = () =>
+                this.env.editor.shared.builderActions.applyAction(this.props.refreshRecordsAction, {
+                    editingElement: this.env.getEditingElement(),
+                });
+        }
 
         onWillUpdateProps((props) => {
             this.allRecords = this.formatRawValue(props.records);
