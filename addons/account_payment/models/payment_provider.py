@@ -99,7 +99,7 @@ class PaymentProvider(models.Model):
         ).id
         return outstanding_account_id
 
-    @api.depends('code', 'is_test', 'company_id')
+    @api.depends('code', 'test_mode', 'company_id')
     def _compute_journal_id(self):
         for provider in self:
             pay_method_line = self.env['account.payment.method.line'].search([

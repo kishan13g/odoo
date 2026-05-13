@@ -329,7 +329,7 @@ class TestFlows(PaymentHttpCommon):
         self.authenticate(self.portal_user.login, self.portal_user.login)
 
         token = self._create_token()
-        provider_b = self.provider.copy({"is_published": True, "is_test": True})
+        provider_b = self.provider.copy({"is_published": True, "test_mode": True})
         token_b = self._create_token(provider_id=provider_b.id)
 
         # User must see both tokens and compatible payment methods.

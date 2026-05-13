@@ -44,7 +44,7 @@
                             <field name="provider_ids" readonly="1">
                                 <list decoration-muted="module_state != 'installed'" editable="bottom">
                                     <field name="name"/>
-                                    <field name="is_test"/>
+                                    <field name="test_mode"/>
                                 </list>
                             </field>
                         </page>

@@ -54,7 +54,7 @@ class PaymentProvider(models.Model):
     # === BUSINESS METHODS === #
 
     def _aps_get_api_url(self):
-        if not self.is_test:
+        if not self.test_mode:
             api_url = "https://checkout.payfort.com/FortAPI/paymentPage"
         else:  # 'test'
             api_url = "https://sbcheckout.payfort.com/FortAPI/paymentPage"

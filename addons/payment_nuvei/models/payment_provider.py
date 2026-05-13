@@ -57,7 +57,7 @@ class PaymentProvider(models.Model):
     # === BUSINESS METHODS === #
 
     def _nuvei_get_api_url(self):
-        if not self.is_test:
+        if not self.test_mode:
             api_url = "https://secure.safecharge.com/ppp/purchase.do"
         else:  # 'test'
             api_url = "https://ppp-test.safecharge.com/ppp/purchase.do"

@@ -47,7 +47,7 @@ class ResConfigSettings(models.TransientModel):
         """
         return Domain.AND([
             [
-                ("is_test", "=", False)
+                ("test_mode", "=", False)
                 if enabled_only
                 else ("module_state", "in", ("installed", "uninstallable"))
             ],

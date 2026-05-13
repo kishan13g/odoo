@@ -46,7 +46,7 @@ class WebsiteSaleLoyaltyTestUi(TestSaleCommon, HttpCase):
 
         transfer_provider = self.env.ref("payment.payment_provider_transfer")
         transfer_provider.sudo().write({
-            "is_test": False,
+            "test_mode": False,
             "is_published": True,
             "company_id": self.env.company.id,
         })

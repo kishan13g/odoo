@@ -25,9 +25,9 @@ class PaymentProvider(models.Model):
 
     # === CONSTRAINT METHODS ===#
 
-    @api.constrains("is_test", "code")
+    @api.constrains("test_mode", "code")
     def _check_provider_state(self):
-        if self.filtered(lambda p: p.code == "demo" and not p.is_test):
+        if self.filtered(lambda p: p.code == "demo" and not p.test_mode):
             raise UserError(_("Demo providers should never be enabled."))
 
     # === CRUD METHODS ===#

@@ -15,7 +15,7 @@
                             name="action_start_onboarding"
                             class="btn-primary"
                             colspan="2"
-                            invisible="is_test == False"
+                            invisible="test_mode == False"
                         />
                     </div>
                 </header>

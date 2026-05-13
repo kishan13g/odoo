@@ -1,3 +1,3 @@
 -- disable generic payment provider
 UPDATE payment_provider
-   SET is_test = True;
+   SET test_mode = True;

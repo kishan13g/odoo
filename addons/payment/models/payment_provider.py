@@ -36,7 +36,12 @@ class PaymentProvider(models.Model):
         required=True,
     )
 
-    is_test = fields.Boolean(string="Test", default=True)
+    test_mode = fields.Boolean(
+        string="Test",
+        help="In test mode, a fake payment is processed through a test payment interface.\n"
+        "This mode is advised when setting up the provider.",
+        default=True,
+    )
     is_published = fields.Boolean(
         string="Published",
         help="Whether the provider is visible on the website or not. Tokens remain functional but"
@@ -307,16 +312,24 @@ class PaymentProvider(models.Model):
 
     # === ONCHANGE METHODS === #
 
-    @api.onchange("is_test")
+    @api.onchange("test_mode")
     def _onchange_state_switch_is_published(self):
         """Automatically publish or unpublish the provider depending on its state.
 
         :return: None
         """
-        self.is_published = not self.is_test
+        self.is_published = not self.test_mode
 
-    @api.onchange("is_test")
+    @api.onchange("test_mode")
     def _onchange_test_warn_before_disabling_tokens(self):
+        """Display a warning about the consequences of changing the provider state.
+
+        Let the user know that tokens related to a provider get archived if its state is changed,
+        and vice versa.
+
+        :return: A client action with the warning message, if any.
+        :rtype: dict
+        """
         related_tokens = self.env["payment.token"].search([("provider_id", "=", self._origin.id)])
         if related_tokens:
             return {
@@ -377,7 +390,7 @@ class PaymentProvider(models.Model):
         return vals_list
 
     def write(self, vals):
-        if "is_test" in vals:
+        if "test_mode" in vals:
             self._archive_linked_tokens()
 
         result = super().write(vals)

@@ -231,7 +231,7 @@ class TestAccountPayment(AccountPaymentCommon):
         """ Deleting an account.payment.method.line that is related to a provider in 'test' or 'enabled' state
         should raise an error.
         """
-        self.assertEqual(self.dummy_provider.is_test, True)
+        self.assertTrue(self.dummy_provider.test_mode)
         self.dummy_provider.module_state = "installed"
         with self.assertRaises(UserError):
             self.dummy_provider.journal_id.inbound_payment_method_line_ids.unlink()

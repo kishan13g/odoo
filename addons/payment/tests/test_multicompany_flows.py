@@ -35,7 +35,7 @@ class TestMultiCompanyFlows(PaymentHttpCommon):
         })
 
         cls.provider = cls.dummy_provider.copy({"company_id": cls.company_b.id})
-        cls.provider.is_test = True
+        cls.provider.test_mode = True
 
     def test_pay_logged_in_another_company(self):
         """User pays for an amount in another company."""

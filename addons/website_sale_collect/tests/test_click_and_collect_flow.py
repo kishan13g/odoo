@@ -14,7 +14,7 @@ class TestClickAndCollectFlow(HttpCase, ClickAndCollectCommon):
     def setUpClass(cls):
         super().setUpClass()
         cls.storable_product.name = "Test CAC Product"
-        cls.provider.write({"is_test": False, "is_published": True})
+        cls.provider.write({"test_mode": False, "is_published": True})
         cls.in_store_dm.warehouse_ids[0].partner_id = cls.env["res.partner"].create({
             **cls.dummy_partner_address_values,
             "name": "Shop 1",
@@ -59,10 +59,7 @@ class TestClickAndCollectFlow(HttpCase, ClickAndCollectCommon):
     def test_get_product_available_qty_without_cart_request(self):
         self.website.warehouse_id = self.warehouse
 
-        with patch(
-            'odoo.addons.website_sale_collect.models.website.request',
-            new=object(),
-        ):
+        with patch("odoo.addons.website_sale_collect.models.website.request", new=object()):
             qty = self.website._get_product_available_qty(self.storable_product)
 
         self.assertEqual(qty, 10)

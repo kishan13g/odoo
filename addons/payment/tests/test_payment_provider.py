@@ -17,9 +17,9 @@ from odoo.addons.payment.tests.common import PaymentCommon
 class TestPaymentProvider(PaymentCommon):
     def test_changing_provider_state_archives_tokens(self):
         """Test that all active tokens of a provider are archived when its state is changed."""
-        self.provider.is_test = True
+        self.provider.test_mode = True
         token = self._create_token()
-        self.provider.is_test = False
+        self.provider.test_mode = False
         self.assertFalse(token.active)
 
     def test_uninstalling_provider_deactivates_default_payment_methods(self):

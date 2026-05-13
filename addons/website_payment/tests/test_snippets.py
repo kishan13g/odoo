@@ -13,7 +13,7 @@ class TestSnippets(HttpCaseWithUserPortal):
             self.skipTest("payment_demo module is not installed")
 
         demo_provider = self.env['payment.provider'].search([('code', '=', "demo")])
-        demo_provider.write({'is_test': True})
+        demo_provider.write({'test_mode': True})
 
         belgium = self.env.ref('base.be')
 

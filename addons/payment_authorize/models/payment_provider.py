@@ -186,7 +186,7 @@ class PaymentProvider(models.Model):
         if self.code != "authorize":
             return super()._build_request_url(endpoint, **kwargs)
 
-        if not self.is_test:
+        if not self.test_mode:
             return f"https://api.authorize.net{endpoint}"
         return f"https://apitest.authorize.net{endpoint}"
 

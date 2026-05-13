@@ -126,7 +126,7 @@ class PaymentProvider(models.Model):
         """
         self.ensure_one()
 
-        if not self.is_test:
+        if not self.test_mode:
             api_url = "https://api-m.paypal.com"
         else:  # test
             api_url = "https://api-m.sandbox.paypal.com"

@@ -39,7 +39,7 @@ class PaymentTransaction(models.Model):
             return {}
 
         api_url = response_content[
-            "init_point" if not self.provider_id.is_test else "sandbox_init_point"
+            "init_point" if not self.provider_id.test_mode else "sandbox_init_point"
         ]
         return {
             "api_url": api_url,
