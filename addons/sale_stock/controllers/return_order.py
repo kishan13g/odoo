@@ -2,6 +2,7 @@
 
 import json
 from collections import defaultdict
+from markupsafe import Markup
 
 from odoo.exceptions import AccessError, MissingError
 from odoo.http import request, route
@@ -93,10 +94,24 @@ class CustomerPortal(sale_portal.CustomerPortal):
 
         picking_details = json.loads(picking_details)
         qty_by_delivery = defaultdict(dict)
-        for picking_id, products in picking_details.items():
+        return_message = self.env._("A return label has been downloaded for the following products:<br/>")
+
+        for picking_id, products_data in picking_details.items():
             picking_id = int(picking_id)
-            for product_id, qty in products:
+            picking = request.env["stock.picking"].browse(picking_id)
+            return_message += "<br/>%s" % (self.env._("%s:") % picking.display_name)
+            for product_id, qty in products_data:
                 qty_by_delivery[picking_id][product_id] = qty
+                product = request.env["product.product"].browse(product_id)
+                return_message += "<br/>- %s" % (
+                    self.env._("%s x %s") % (
+                        qty, product.with_context(display_default_code=False).display_name
+                    )
+                )
+            return_message += "<br/>"
+
+        return_reason = request.env["return.reason"].browse(int(return_reason))
+        return_message += "<br/>%s" % (self.env._("Return reason: %s") % return_reason.name)
 
         return_data = {
             "wh_address_id": sale_order.warehouse_id.partner_id,
@@ -115,4 +130,5 @@ class CustomerPortal(sale_portal.CustomerPortal):
             ("Content-Type", "application/pdf"),
             ("Content-Length", len(pdf)),
         ]
+        sale_order.message_post(body=Markup(return_message))
         return request.make_response(pdf, headers=pdfhttpheaders)
