@@ -633,3 +633,54 @@ class TestLotValuation(TestStockValuationCommon):
         self._make_in_move(self.product, 1, 10, lot_ids=[self.lot1])
         self.assertEqual(self.lot1.standard_price, 10)
         self.assertEqual(self.product.standard_price, 12)
+<<<<<<< f806ca8144cd07a278baeca42d1e0cac539aeba5
+||||||| 058e640e6687ed3f709dc846f0fa7a1f45226849
+
+    def test_lot_valuation_at_date_fully_consumed_lot(self):
+        """
+        Stock report at date should show correct value for lot valuated
+        AVCO products even if the lot has been fully consumed.
+        """
+        now = fields.Datetime.now()
+        date_1 = now + timedelta(days=1)
+        date_2 = now + timedelta(days=2)
+
+        self._make_in_move(self.product, 10, 5, lot_ids=[self.lot1])
+        self.assertEqual(self.product.total_value, 50)
+        self.assertEqual(self.product.avg_cost, 5)
+
+        with freeze_time(date_2):
+            self._make_out_move(self.product, 10, lot_ids=[self.lot1])
+            self.assertEqual(self.product.with_context(to_date=date_1).total_value, 50)
+=======
+
+    def test_lot_valuation_at_date_fully_consumed_lot(self):
+        """
+        Stock report at date should show correct value for lot valuated
+        AVCO products even if the lot has been fully consumed.
+        """
+        now = fields.Datetime.now()
+        date_1 = now + timedelta(days=1)
+        date_2 = now + timedelta(days=2)
+
+        self._make_in_move(self.product, 10, 5, lot_ids=[self.lot1])
+        self.assertEqual(self.product.total_value, 50)
+        self.assertEqual(self.product.avg_cost, 5)
+
+        with freeze_time(date_2):
+            self._make_out_move(self.product, 10, lot_ids=[self.lot1])
+            self.assertEqual(self.product.with_context(to_date=date_1).total_value, 50)
+
+    def test_change_cost_product_std_price_lot_valued(self):
+        """ Check that updating the standard price of a lot valued product with standard
+        price cost method works
+        """
+        self.product.categ_id = self.category_standard
+        self._make_in_move(self.product, 1, 10, lot_ids=[self.lot1])
+        self.assertEqual(self.product.standard_price, 10)
+        self.assertEqual(self.lot1.standard_price, 10)
+
+        self.product.standard_price = 12
+        self.assertEqual(self.product.standard_price, 12)
+        self.assertEqual(self.lot1.standard_price, 12)
+>>>>>>> 2341cefa11f0a9224bac5b10010b6aa8998b2bac
