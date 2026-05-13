@@ -5,13 +5,15 @@ import { browser } from "@web/core/browser/browser";
 import { cookie } from "@web/core/browser/cookie";
 import { utils as uiUtils, SIZES } from "@web/core/ui/ui_service";
 import { getTabableElements } from "@web/core/utils/ui";
-import { uuid } from "@web/core/utils/strings";
+import { generateHTMLId } from "@web/core/utils/strings";
 
 export class Popup extends Interaction {
     static selector = ".s_popup:not(#website_cookies_bar):not(.s_age_verification_popup)";
     dynamicContent = {
         ".js_close_popup": {
             "t-on-click": this.onCloseClick,
+            "t-on-keydown": this.onCloseKeydown,
+            "t-att-tabindex": () => 0,
         },
         ".btn-primary": {
             "t-on-click": this.onBtnPrimaryClick,
@@ -150,13 +152,29 @@ export class Popup extends Interaction {
     }
 
     /**
+     * Returns all focusable elements in the popup container. If a close button
+     * is present, it is positioned at the end of the list.
+     *
+     * @returns {Array} list of tabable elements.
+     */
+    getOrderedTabableElements() {
+        const tabableEls = getTabableElements(this.el);
+        const closeButtonIndex = tabableEls.findIndex((el) => el.matches(".js_close_popup"));
+        if (0 <= closeButtonIndex && closeButtonIndex < tabableEls.length - 1) {
+            const closeButton = tabableEls.splice(closeButtonIndex, 1)[0];
+            tabableEls.push(closeButton);
+        }
+        return tabableEls;
+    }
+
+    /**
      * Traps the focus within the modal.
      *
      * @returns {Function} refocuses the element that was focused before the
      * modal opened.
      */
     trapFocus() {
-        let tabableEls = getTabableElements(this.el);
+        let tabableEls = this.getOrderedTabableElements();
         let previouslyFocusedEl;
         if (this.showModalBtnEl) {
             previouslyFocusedEl = this.showModalBtnEl;
@@ -181,19 +199,25 @@ export class Popup extends Interaction {
                 return;
             }
             // Update tabableEls: they might have changed in the meantime.
-            tabableEls = getTabableElements(this.el);
-            if (!tabableEls.length) {
+            tabableEls = this.getOrderedTabableElements();
+            let focusedElIdx = tabableEls.findIndex((el) => el === ev.target);
+            if (!tabableEls.length || focusedElIdx == -1) {
                 ev.preventDefault();
                 return;
             }
-            if (!ev.shiftKey && ev.target === tabableEls[tabableEls.length - 1]) {
-                ev.preventDefault();
-                tabableEls[0].focus();
+            if (!ev.shiftKey) {
+                focusedElIdx += 1;
+                if (focusedElIdx == tabableEls.length) {
+                    focusedElIdx = 0;
+                }
+            } else {
+                focusedElIdx -= 1;
+                if (focusedElIdx == -1) {
+                    focusedElIdx = tabableEls.length - 1;
+                }
             }
-            if (ev.shiftKey && ev.target === tabableEls[0]) {
-                ev.preventDefault();
-                tabableEls[tabableEls.length - 1].focus();
-            }
+            ev.preventDefault();
+            tabableEls[focusedElIdx].focus();
         };
         const removeOnKeydown = this.addListener(this.el, "keydown", onKeydown);
         this.addListener(
@@ -209,6 +233,13 @@ export class Popup extends Interaction {
 
     onCloseClick() {
         this.hidePopup();
+    }
+
+    onCloseKeydown(ev) {
+        if (ev.key == "Enter") {
+            ev.stopPropagation();
+            this.hidePopup();
+        }
     }
 
     /**
@@ -260,18 +291,15 @@ export class Popup extends Interaction {
      */
     getAriaLabelledById() {
         const headingTags = ["h1", "h2", "h3", "h4", "h5", "h6"];
-        let id;
         for (const tag of headingTags) {
             const el = this.el.querySelector(tag);
             if (el) {
                 if (!el.id) {
-                    el.id = uuid();
+                    el.id = generateHTMLId();
                 }
-                id = el.id;
-                break;
+                return el.id;
             }
         }
-        return id;
     }
 }
 
