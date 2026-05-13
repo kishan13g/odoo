@@ -757,7 +757,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
                 except Exception:  # noqa: BLE001
                     thumbnail = None
             else:
-                raise ValidationError(_("Invalid video URL provided."))
+                raise ValidationError(self.env._("Invalid video URL provided."))
             media_create_data = [
                 Command.create({
                     "name": video_data.get("name", "Odoo Video"),
@@ -770,7 +770,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
         product_template.write({"product_template_image_ids": media_create_data})
 
     @route(["/shop/product/resequence-image"], type="jsonrpc", auth="user", website=True)
-    def resequence_product_image(self, image_res_model, image_res_id, move, product_variant_id):
+    def resequence_product_image(self, image_res_model, image_res_id, move):
         """
         Move the product image in the given direction and update all images' sequence.
 
@@ -778,8 +778,6 @@ class WebsiteSale(payment_portal.PaymentPortal):
                                     'product.product', or 'product.image'.
         :param str image_res_id: The record ID of the image to move.
         :param str move: The direction of the move. It can be 'first', 'left', 'right', or 'last'.
-        :param str product_variant_id: The ID of the product variant in whose context the image
-                                       resequencing is performed
         :raises NotFound: If the user does not have the required permissions, if the model of the
                           image is not allowed, or if the move direction is not allowed.
         :raise ValidationError: If the product is not found.
@@ -803,14 +801,13 @@ class WebsiteSale(payment_portal.PaymentPortal):
             product_template = image_to_resequence
             product = product_template.product_variant_id
         else:
-            product = (
-                image_to_resequence.product_variant_ids.filtered(
-                    lambda p: p.id == int(product_variant_id)
-                )
-                if image_to_resequence.attribute_value_ids
-                else False
-            )
             product_template = image_to_resequence.product_tmpl_id
+            product = product_template.product_variant_ids.filtered(
+                lambda p: (
+                    p.product_template_attribute_value_ids
+                    in image_to_resequence.attribute_value_ids
+                )
+            )
 
         if not product and not product_template:
             raise ValidationError(self.env._("Product not found"))
