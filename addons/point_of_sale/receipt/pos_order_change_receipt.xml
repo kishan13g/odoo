@@ -20,7 +20,7 @@
                             </div>
                             <span class="my-4 text-large">
                                 <span class="text-bold">
-                                    Order <t t-esc="order['pos_reference']"/>
+                                    Order <t t-esc="extra_data['order_name']"/>
                                 </span>
                                 <span t-if="order.get('tracking_number')" class="text-bold my-3">
                                     # <t t-esc="order['tracking_number']"/>

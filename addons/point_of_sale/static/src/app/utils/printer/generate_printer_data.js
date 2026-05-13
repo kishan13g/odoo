@@ -367,6 +367,7 @@ export class GeneratePrinterData {
                     preset: order.preset_id ? order.preset_id.raw : false,
                     extra_data: {
                         ...this.commonExtraData,
+                        order_name: order.floating_order_name || order.pos_reference,
                         reprint: Boolean(reprint),
                         time: DateTime.now().toFormat("HH:mm"),
                         internal_note: getStrNotes(change.internal_note) || false,
