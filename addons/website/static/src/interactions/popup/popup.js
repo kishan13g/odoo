@@ -5,6 +5,7 @@ import { browser } from "@web/core/browser/browser";
 import { cookie } from "@web/core/browser/cookie";
 import { utils as uiUtils, SIZES } from "@web/core/ui/ui_service";
 import { getTabableElements } from "@web/core/utils/ui";
+import { uuid } from "@web/core/utils/strings";
 
 export class Popup extends Interaction {
     static selector = ".s_popup:not(#website_cookies_bar):not(.s_age_verification_popup)";
@@ -14,6 +15,9 @@ export class Popup extends Interaction {
         },
         ".btn-primary": {
             "t-on-click": this.onBtnPrimaryClick,
+        },
+        "[aria-modal='true']": {
+            "t-att-aria-labelledby": () => this.getAriaLabelledById() || false,
         },
         _root: {
             "t-on-hide.bs.modal": this.onHideModal,
@@ -244,6 +248,30 @@ export class Popup extends Interaction {
         if (ev.target === ev.currentTarget) {
             this.hidePopup();
         }
+    }
+
+    /**
+     * Returns the ID of the heading element used to label the popup.
+     *
+     * Selects the highest-level heading (`h1`-`h6`) inside the popup.
+     * If the heading has no ID, a unique one is generated and assigned.
+     *
+     * @returns {String | undefined} The ID, or `undefined` if no heading exists.
+     */
+    getAriaLabelledById() {
+        const headingTags = ["h1", "h2", "h3", "h4", "h5", "h6"];
+        let id;
+        for (const tag of headingTags) {
+            const el = this.el.querySelector(tag);
+            if (el) {
+                if (!el.id) {
+                    el.id = uuid();
+                }
+                id = el.id;
+                break;
+            }
+        }
+        return id;
     }
 }
 
