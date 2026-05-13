@@ -681,25 +681,6 @@ export class DomPlugin extends Plugin {
         this.dependencies.selection.setSelection({ anchorNode, anchorOffset });
     }
 
-    /**
-     * Determines if a block element can be safely retagged.
-     *
-     * Certain blocks (like 'o_savable') should not be retagged because doing so
-     * will recreate the block, potentially causing issues. This function checks
-     * if retagging a block is safe.
-     *
-     * @param {HTMLElement} block
-     * @returns {boolean}
-     */
-    isRetaggingSafe(block) {
-        return !(
-            (isParagraphRelatedElement(block) ||
-                isListItemElement(block) ||
-                isPhrasingContent(block)) &&
-            this.dependencies.delete.isUnremovable(block)
-        );
-    }
-
     getBlocksToSet() {
         const isCollapsed = this.dependencies.selection.getEditableSelection().isCollapsed;
         const targetedNodes = this.dependencies.selection.getTargetedNodes();
@@ -710,7 +691,6 @@ export class DomPlugin extends Plugin {
                 // If the selection ends in a block, the block is not visibly
                 // selected so exclude it.
                 (isCollapsed || block !== lastTargetedNode) &&
-                this.isRetaggingSafe(block) &&
                 !descendants(block).some((descendant) => targetedBlocks.includes(descendant)) &&
                 block.isContentEditable
         );
