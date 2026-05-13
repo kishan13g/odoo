@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+import werkzeug.exceptions
+
 from odoo import tools, _
 from odoo.exceptions import UserError
 from odoo.http import route, request
@@ -63,8 +65,12 @@ class MassMailController(main.MassMailController):
             name, value = tools.parse_contact_from_email(value)
             if not name:
                 name = address_name
+            fname_normalized = 'email_normalized'
         elif subscription_type == 'mobile':
             name = value
+            fname_normalized = 'phone_sanitized'
+        else:
+            raise werkzeug.exceptions.BadRequest(_('Invalid subscription type'))
 
         mailing_list = MailingList.browse(int(list_id)).exists()
         subscription = ContactSubscription.search(
@@ -75,8 +81,16 @@ class MassMailController(main.MassMailController):
             if not contact_id:
                 contact_id = Contacts.create({'name': name, fname: value})
             if mailing_list:
-                ContactSubscription.create({'contact_id': contact_id.id, 'list_id': mailing_list.id})
+                subscription = ContactSubscription.create({'contact_id': contact_id.id, 'list_id': mailing_list.id})
         elif subscription.opt_out:
             subscription.opt_out = False
+
+        contact = subscription.contact_id
+        if (
+            not request.env.user.is_public
+            and not contact.partner_id
+            and contact[fname_normalized] == request.env.user.partner_id[fname_normalized]
+        ):
+            subscription.contact_id.partner_id = request.env.user.partner_id
         # add email to session
         request.session[f'mass_mailing_{fname}'] = value

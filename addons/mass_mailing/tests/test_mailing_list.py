@@ -7,8 +7,9 @@ from freezegun import freeze_time
 from unittest.mock import patch
 
 from odoo import exceptions
-from odoo.addons.mass_mailing.tests.common import MassMailCommon
-from odoo.tests import Form, tagged, users
+from odoo.addons.mass_mailing.models.mailing_contact import MAX_FROM_PARTNERS
+from odoo.addons.mass_mailing.tests.common import ContactFromPartnerCommon, MassMailCommon
+from odoo.tests import Form, RecordCapturer, tagged, users, warmup
 
 
 @tagged('mailing_list')
@@ -309,3 +310,108 @@ class TestSubscriptionManagement(MassMailCommon):
             [('contact_id', '=', contact.id)]
         )
         self.assertEqual(subs.list_id, ml_1 + ml_2)
+
+
+@tagged('mailing_list')
+@tagged('at_install', '-post_install')
+class TestMailingContactFromPartners(MassMailCommon, ContactFromPartnerCommon):
+    """Tests for mailing.contact._from_partners and related pairing/creation logic."""
+
+    @users('user_marketing')
+    @warmup
+    def test_from_partners_create_or_link_simple(self):
+        partner_1, partner_2, partner_3 = self.env['res.partner'].create([
+            {'name': 'Alice', 'email': 'alice@test.example.com'},
+            {'name': 'Bob', 'email': 'bob@test.example.com'},
+            {'name': 'Grace', 'email': 'grace@test.example.com'},
+        ])
+        contact_1, contact_2 = self.env['mailing.contact'].create([
+            {'name': 'Alice', 'email': 'alice@test.example.com', 'partner_id': partner_1.id},
+            {'name': 'Bob', 'email': 'bob@test.example.com'},
+        ])
+
+        self._assert_no_new_contact(partner_1, contact_1, query_count=2)
+        self._assert_no_new_contact(partner_2, contact_2, query_count=8)
+        contact = self._assert_new_contacts(partner_3, query_count=8)
+        self.assertEqual(contact.email, partner_3.email)
+
+    @users('user_marketing')
+    @warmup
+    def test_from_partners_mixed(self):
+        """Pre-linked + email-matchable + brand-new -> all 3 handled, returned in partner order."""
+        partner_1, partner_2, partner_3 = self.env['res.partner'].create([
+            {'name': 'Henry', 'email': 'henry@test.example.com'},
+            {'name': 'Iris', 'email': 'iris@test.example.com'},
+            {'name': 'Jack', 'email': 'jack@test.example.com'},
+        ])
+        contact_1, contact_2 = self.env['mailing.contact'].create([
+            {'name': 'Henry', 'email': 'henry@test.example.com', 'partner_id': partner_1.id},
+            {'name': 'Iris', 'email': 'iris@test.example.com'}
+        ])
+
+        with RecordCapturer(self.env['mailing.contact']) as capture, self.assertQueryCount(9):
+            result = self.env['mailing.contact']._from_partners(partner_1 | partner_3 | partner_2)
+
+        new_contact = capture.records
+        self.assertEqual(new_contact.partner_id, partner_3)
+        self.assertSequenceEqual(result.ids, (contact_1 | new_contact | contact_2).ids)
+
+    @users('user_marketing')
+    @warmup
+    def test_from_partners_mixed_many(self):
+        """Check the performance of calling _from_partners on max number of partners with matchable contacts."""
+        vals = [
+            {'name': f'Name {idx}', 'email': f'email_{idx}@test.example.com'}
+            for idx in range(MAX_FROM_PARTNERS * 2)
+        ]
+        partners = self.env['res.partner'].create(vals)
+        contacts = self.env['mailing.contact'].create(vals[:MAX_FROM_PARTNERS])
+
+        partners.invalidate_recordset()
+        contacts.invalidate_recordset()
+        with self.assertRaises(exceptions.UserError), self.assertQueryCount(1):
+            self.env['mailing.contact']._from_partners(partners[:MAX_FROM_PARTNERS + 1])
+
+        self._assert_no_new_contact(partners[:MAX_FROM_PARTNERS], contacts, query_count=10)
+
+        partners.invalidate_recordset()
+        contacts.invalidate_recordset()
+        with RecordCapturer(self.env['mailing.contact']) as capture, self.assertQueryCount(11):
+            result = self.env['mailing.contact']._from_partners(partners)  # only half to create now => no error
+
+        self.assertEqual(len(result), len(partners))
+        self.assertEqual(result.partner_id, partners)
+        new_records = result - contacts
+        self.assertEqual(capture.records, new_records)
+        self.assertEqual(len(new_records), MAX_FROM_PARTNERS)
+
+    @users('user_marketing')
+    @warmup
+    def test_from_partners_no_link_unmatchable(self):
+        """Check that shared values prevent matching partners with existing contacts."""
+        (
+            partner_charlie_1, partner_frank, partner_charlie_2, partner_charlie_3,
+            partner_eve_1, _partner_eve_2, partner_dave
+        ) = self.env['res.partner'].create([
+            {'name': 'Charlie 1', 'email': 'charlie_b@test.example.com'},
+            {'name': 'Frank'},
+            {'name': 'Charlie 2', 'email': 'charlie_c@test.example.com'},
+            {'name': 'Charlie 3', 'email': 'charlie_c@test.example.com'},
+            {'name': 'Eve 1', 'email': 'eve@test.example.com'},
+            {'name': 'Eve 2', 'email': 'eve@test.example.com'},
+            {'name': 'Dave', 'email': 'dave@test.example.com'},
+        ])
+        (
+            contact_charlie, contact_frank, contact_eve, contact_dave_1, contact_dave_2
+        ) = self.env['mailing.contact'].create([
+            {'name': 'Charlie 1', 'email': 'charlie_a@test.example.com'},
+            {'name': 'Frank'},
+            {'name': 'Eve', 'email': 'eve@test.example.com'},
+            {'name': 'Dave', 'email': 'dave@test.example.com'},
+            {'name': 'Dave Duplicate', 'email': 'dave@test.example.com'},
+         ])
+        self._assert_new_contacts(partner_charlie_1, contact_charlie, query_count=8)  # Query necessary to know
+        self._assert_new_contacts(partner_frank, contact_frank, query_count=6)  # Fewer count as no email to match on
+        self._assert_new_contacts(partner_charlie_2 | partner_charlie_3, query_count=6)  # Same when no unique email
+        self._assert_new_contacts(partner_eve_1, contact_eve, query_count=7)  # Needs a query to know not unique
+        self._assert_new_contacts(partner_dave, contact_dave_1 | contact_dave_2, query_count=9)

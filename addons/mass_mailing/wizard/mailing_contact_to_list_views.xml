@@ -19,7 +19,7 @@
     </record>
 
     <record id="mailing_contact_to_list_action" model="ir.actions.act_window">
-        <field name="name">Add Contacts to a Mailing List</field>
+        <field name="name">Add Mailing Contacts to a Mailing List</field>
         <field name="res_model">mailing.contact.to.list</field>
         <field name="view_mode">form</field>
         <field name="context">{"dialog_size": "medium"}</field>
