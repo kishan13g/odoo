@@ -9,8 +9,10 @@ export function createFileViewer(owner) {
     /**
      * @param {import("@web/core/file_viewer/file_viewer").FileViewer.props.files[]} file
      * @param {import("@web/core/file_viewer/file_viewer").FileViewer.props.files} files
+     * @param {{onUnlink?: boolean}} [options={}]
+     * @param {{inComposer?: boolean}} [options={}]
      */
-    function open(file, files = [file]) {
+    function open(file, files = [file], { onUnlink, inComposer } = {}) {
         closeFn?.();
         if (!file.isViewable) {
             return;
@@ -23,6 +25,8 @@ export function createFileViewer(owner) {
                 {
                     files: viewableFiles,
                     startIndex: index,
+                    onUnlink,
+                    inComposer,
                     close: () => closeFn?.(),
                 },
                 { rootId: owner?.root?.el?.getRootNode()?.host?.id }

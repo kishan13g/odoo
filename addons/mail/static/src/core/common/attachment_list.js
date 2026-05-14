@@ -101,7 +101,11 @@ export class AttachmentList extends Component {
     }
 
     onClickAttachment(attachment) {
-        this.fileViewer.open(attachment, this.props.attachments);
+        const options = { inComposer: this.env.inComposer };
+        if (this.showDelete(attachment)) {
+            options.onUnlink = this.props.unlinkAttachment;
+        }
+        this.fileViewer.open(attachment, this.props.attachments, options);
     }
 
     /**
