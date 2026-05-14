@@ -121,6 +121,17 @@ registerWebsitePreviewTour('edit_megamenu', {
         content: "The menu item should have been renamed.",
         trigger: ':iframe .o_mega_menu h4:contains("New Menu Item")',
     },
+    ...clickOnEditAndWaitEditMode(),
+    {
+        content: "Select the first column of the mega menu",
+        trigger: ':iframe .s_mega_menu_odoo_menu .row > div:first-child',
+        run: "click",
+    },
+    ...changeOptionInPopover("Mega Menu", "Template", "[title='Thumbnails']"),
+    {
+        content: "Check Thumbnails template's footer is editable",
+        trigger: ":iframe .o_mega_menu .s_mega_menu_thumbnails_footer[contenteditable='true']",
+    },
 ]);
 registerWebsitePreviewTour("megamenu_active_nav_link", {
     url: "/",
