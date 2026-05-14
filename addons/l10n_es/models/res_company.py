@@ -17,7 +17,6 @@ class ResCompany(models.Model):
             ('abbreviated', 'Abreviado')
         ],
         string="Tipo de Plan Contable",
-        default='smes',
         help="Seleccione si desea aplicar el Plan Contable para PYMES o el Plan Completo."
     )
 
@@ -25,5 +24,5 @@ class ResCompany(models.Model):
         res = super().write(vals)
         if 'spanish_general_chart_type' in vals:
             for company in self:
-                self.env['account.chart.template'].with_company(company)._l10n_es_reload_and_clean_accounts(company)
+                self.env['account.chart.template'].with_company(company)._l10n_es_manage_dynamic_accounts(company)
         return res

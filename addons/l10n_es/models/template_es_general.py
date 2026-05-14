@@ -81,7 +81,3 @@ class AccountChartTemplate(models.AbstractModel):
             to_activate_accounts.write({'active': True})
         if to_archive_accounts:
             to_archive_accounts.write({'active': False})
-
-    def _l10n_es_reload_and_clean_accounts(self, company):
-        self.try_loading('es_general', company=company)
-        self._l10n_es_manage_dynamic_accounts(company)

@@ -16,7 +16,7 @@
                 </block>
             </xpath>
             <xpath expr="//block[@name='fiscal_localization_setting_container']" position="inside">
-                <setting title="Spanish General Chart Type" name="spanish_general_chart_type">
+                <setting title="Spanish General Chart Type" name="spanish_general_chart_type" invisible="chart_template != 'es_general'">
                     <field name="spanish_general_chart_type" widget="radio"/>
                 </setting>
             </xpath>
