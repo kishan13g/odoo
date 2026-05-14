@@ -56,7 +56,7 @@ class HrExportMixin(models.AbstractModel):
 
     def _compute_period_dates(self):
         for export in self:
-            export.period_start = fields.Date.today().replace(day=1)
+            export.period_start = fields.Date.context_today(self).replace(day=1)
             export.period_stop = export.period_start + relativedelta(months=1, days=-1)
 
     def _compute_creation_date(self):

@@ -253,7 +253,7 @@ class SaleOrder(models.Model):
                     continue
                 if reward.reward_type == "discount" and total_is_zero:
                     continue
-                if coupon.expiration_date and coupon.expiration_date < fields.Date.today():
+                if coupon.expiration_date and coupon.expiration_date < fields.Date.context_today(self):
                     continue
                 if points >= reward.required_points:
                     if coupon in res:

@@ -33,7 +33,7 @@ class SurveyUser_Input(models.Model):
         line_type = self.env.ref('hr_skills_survey.resume_type_certification', raise_if_not_found=False)
 
         lines_to_create = []
-        today = fields.Date.today()
+        today = fields.Date.context_today(self)
         for employee in employees:
             for user_input in user_inputs_by_partner[employee.user_id.partner_id]:
                 survey = user_input.survey_id
