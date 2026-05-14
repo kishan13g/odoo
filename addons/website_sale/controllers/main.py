@@ -15,7 +15,6 @@ from odoo.fields import Command, Domain
 from odoo.http import request, route
 from odoo.http.stream import content_disposition
 from odoo.tools import SQL, BinaryBytes, clean_context, float_round, lazy, str2bool
-from odoo.tools.json import scriptsafe as json_scriptsafe
 from odoo.tools.translate import LazyTranslate
 
 from odoo.addons.html_editor.tools import get_video_thumbnail
@@ -609,13 +608,9 @@ class WebsiteSale(payment_portal.PaymentPortal):
             values.update({"all_tags": all_tags, "tags": tags})
         if category:
             values["main_object"] = category
-            values["markup_data_json"] = json_scriptsafe.dumps(
-                [
-                    website._prepare_ecommerce_store_markup_data(),
-                    self._prepare_breadcrumb_markup_data(website.get_base_url(), category),
-                ],
-                indent=2,
-            )
+        values["structured_data"] = products.with_context(
+            shop_category_id=category.id if category else False,
+        ).render_jsonld()
         values.update(self._get_additional_shop_values(values, **post))
         return request.render("website_sale.products", values)
 
@@ -893,15 +888,9 @@ class WebsiteSale(payment_portal.PaymentPortal):
         category = product.public_categ_ids.filtered(
             lambda categ: categ.can_access_from_current_website()
         )[:1]
-        markup_data = [
-            website._prepare_ecommerce_store_markup_data(),
-            product._to_markup_data(website),
-        ]
-        if category:
-            # Add breadcrumb's SEO data.
-            markup_data.append(
-                self._prepare_breadcrumb_markup_data(website.get_base_url(), category)
-            )
+        structured_data = product.with_context(
+            shop_category_id=category.id if category else False,
+        ).render_jsonld(is_detail_page=True)
         keep = QueryURL(SHOP_PATH, **request.session.get("attribute_value_params", {}))
 
         attribute_value_params = self._get_attribute_value_params(kwargs)
@@ -965,34 +954,10 @@ class WebsiteSale(payment_portal.PaymentPortal):
                 combination_info["product_id"]
             ),
             "view_track": view_track,
-            "markup_data_json": json_scriptsafe.dumps(markup_data, indent=2),
+            "structured_data": structured_data,
             "shop_path": SHOP_PATH,
             "user_email": request.env.user.email
             or request.session.get("stock_notification_email", ""),
-        }
-
-    def _prepare_breadcrumb_markup_data(self, base_url, category):
-        """Generate JSON-LD breadcrumb markup data for the given category.
-
-        See https://schema.org/BreadcrumbList.
-
-        :param str base_url: The base URL of the current website.
-        :param product.public.category category: The current product category.
-        :return: The JSON-LD markup data.
-        :rtype: dict
-        """
-        return {
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            "itemListElement": [
-                {
-                    "@type": "ListItem",
-                    "position": i,
-                    "name": cat.name,
-                    "item": f"{base_url}{cat.website_url}",
-                }
-                for i, cat in enumerate(category.parents_and_self, start=1)
-            ],
         }
 
     @route(

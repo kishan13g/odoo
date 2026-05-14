@@ -1,5 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from datetime import UTC
 import re
 import urllib.parse
 
@@ -223,6 +224,119 @@ class WebsiteLocatedMixin(models.AbstractModel):
 
     def _get_extra_tracking_values(self, **kwargs):
         return {}
+
+
+class WebsiteStructuredDataMixin(models.AbstractModel):
+    """Mixin to generate Schema.org JSON-LD structured data for website pages."""
+    _name = 'website.structured_data.mixin'
+    _description = 'Website Structured Data Mixin'
+
+    def _prepare_jsonld_vals(self):
+        """Build the Schema.org property dictionary for this record.
+        Subclasses must override this to return a dict containing at least
+        the ``@type`` key.
+
+        :return: Dictionary of Schema.org properties.
+        :rtype: dict
+        """
+        return {}
+
+    def to_jsonld_dict(self, is_nested=False):
+        """Serialize the record to a JSON-LD payload.
+
+        :param bool is_nested: If False, returns a JSON string with ``@context``.
+            If True, returns a plain dict for embedding in a parent schema.
+        :return: JSON-LD string or dictionary.
+        :rtype: str | dict
+        """
+        self.ensure_one()
+        data = self._prepare_jsonld_vals()
+        if is_nested:
+            return data
+        data['@context'] = 'https://schema.org'
+        return json_safe.dumps(data, ensure_ascii=False)
+
+    def _get_jsonld_dict(self, is_detail_page=False):
+        """Collect Schema.org dictionaries for the page.
+        Base implementation returns the website's Organization schema.
+        Override to append page-specific schemas.
+
+        :param bool is_detail_page: True if on a record detail page.
+        :return: List of Schema.org dictionaries.
+        :rtype: list[dict]
+        """
+        website = self.env['website'].get_current_website()
+        return [website.to_jsonld_dict(is_nested=True)]
+
+    def render_jsonld(self, is_detail_page=False):
+        """Render the complete JSON-LD payload for the current page.
+        Collects schemas, appends a BreadcrumbList if applicable, and returns
+        a JSON string (single object or array).
+
+        :param bool is_detail_page: True if on a record detail page.
+        :return: JSON-LD string, or False if no schemas exist.
+        :rtype: str | bool
+        """
+        schemas = [s for s in self._get_jsonld_dict(is_detail_page=is_detail_page) if s]
+        if not schemas:
+            return False
+        breadcrumb_items = self._get_breadcrumb_items(is_detail_page=is_detail_page)
+        if len(breadcrumb_items) > 1:
+            schemas.append(self._build_breadcrumb_jsonld(breadcrumb_items))
+        schemas = [
+            {'@context': 'https://schema.org', **schema}
+            for schema in schemas
+        ]
+        payload = schemas[0] if len(schemas) == 1 else schemas
+        return json_safe.dumps(payload, ensure_ascii=False)
+
+    def _get_breadcrumb_items(self, is_detail_page=False):
+        """Return ordered ``(name, relative_url)`` pairs for the breadcrumb trail.
+        Override to append model-specific items to the base "Home" item.
+
+        :param bool is_detail_page: True if on a record detail page.
+        :return: List of breadcrumb tuples.
+        :rtype: list[tuple[str, str]]
+        """
+        return [(self.env._('Home'), '/')]
+
+    def _build_breadcrumb_jsonld(self, items):
+        """Build a Schema.org ``BreadcrumbList`` dict from ``(name, url)`` pairs.
+        Resolves relative URLs to absolute and appends the website name to items.
+
+        :param list[tuple[str, str]] items: Ordered breadcrumb entries.
+        :return: BreadcrumbList schema dictionary.
+        :rtype: dict
+        """
+        website = self.env['website'].get_current_website()
+        base_url = website.get_base_url()
+        return {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": i,
+                    "name": f"{name} | {website.name}",
+                    "item": url_join(base_url, url),
+                }
+                for i, (name, url) in enumerate(items, start=1)
+            ],
+        }
+
+    @staticmethod
+    def _to_iso_datetime(dt):
+        """Convert a datetime value to an ISO 8601 string with UTC timezone.
+
+        :param datetime | str | None dt: Datetime value or string.
+        :return: ISO 8601 formatted string, or None if input is falsy.
+        :rtype: str | None
+        """
+        as_datetime = fields.Datetime.to_datetime(dt)
+        if not as_datetime:
+            return None
+        if not as_datetime.tzinfo:
+            as_datetime = as_datetime.replace(tzinfo=UTC)
+        return as_datetime.isoformat()
 
 
 class WebsitePublishedMixin(models.AbstractModel):
