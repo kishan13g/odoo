@@ -260,16 +260,28 @@ export class Form extends Interaction {
         // Data-fill-with attribute is given during registry and is used by
         // to know which user data should be used to prfill fields.
         let dataForValues = getParsedDataFor(this.el.id, document);
+        const urlParams = new URLSearchParams(window.location.search);
         // On the "edit_translations" mode, a <span/> with a translated term
         // will replace the attribute value, leading to some inconsistencies
         // (setting again the <span> on the attributes after the editor's
         // cleanup, setting wrong values on the attributes after translating
         // default values...)
-        if (dataForValues || Object.keys(this.preFillValues).length) {
+        if (
+            dataForValues ||
+            Object.keys(this.preFillValues).length ||
+            [...urlParams.keys()].length > 0
+        ) {
             dataForValues = dataForValues || {};
-            const fieldNames = [...this.el.querySelectorAll("[name]")]
-                .filter((el) => !["submit", "button", "image", "reset", "file"].includes(el.type))
-                .map((el) => el.name);
+            const fieldNames = [
+                ...new Set(
+                    [...this.el.querySelectorAll("[name]")]
+                        .filter(
+                            (el) =>
+                                !["submit", "button", "image", "reset", "file"].includes(el.type)
+                        )
+                        .map((el) => el.name)
+                ),
+            ];
             // All types of inputs do not have a value property (eg:hidden),
             // for these inputs any function that is supposed to put a value
             // property actually puts a HTML value attribute. Because of
@@ -278,7 +290,8 @@ export class Form extends Interaction {
             // the values to submit() for these fields but this could break
             // customizations that use the current behavior as a feature.
             for (const name of fieldNames) {
-                const fieldEl = this.el.querySelector(`[name="${CSS.escape(name)}"]`);
+                const groupEls = this.el.querySelectorAll(`[name="${CSS.escape(name)}"]`);
+                const fieldEl = groupEls[0];
 
                 // In general, we want the data-for and prefill values to
                 // take priority over set default values. The 'email_to'
@@ -305,10 +318,19 @@ export class Form extends Interaction {
                     newValue = dataForValues[name];
                 } else if (this.preFillValues[fieldEl.dataset.fillWith]) {
                     newValue = this.preFillValues[fieldEl.dataset.fillWith];
+                } else if (urlParams.has(name)) {
+                    newValue = urlParams.get(name);
                 }
                 if (newValue) {
-                    this.initialValues.set(fieldEl, fieldEl.getAttribute("value"));
-                    fieldEl.value = newValue;
+                    if (fieldEl.type === "checkbox" || fieldEl.type === "radio") {
+                        const target = [...groupEls].find((el) => el.value === newValue);
+                        if (target) {
+                            target.checked = true;
+                        }
+                    } else {
+                        this.initialValues.set(fieldEl, fieldEl.getAttribute("value"));
+                        fieldEl.value = newValue;
+                    }
                 }
             }
         }
