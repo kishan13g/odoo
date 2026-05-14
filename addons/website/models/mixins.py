@@ -241,21 +241,6 @@ class WebsiteStructuredDataMixin(models.AbstractModel):
         """
         return {}
 
-    def to_jsonld_dict(self, is_nested=False):
-        """Serialize the record to a JSON-LD payload.
-
-        :param bool is_nested: If False, returns a JSON string with ``@context``.
-            If True, returns a plain dict for embedding in a parent schema.
-        :return: JSON-LD string or dictionary.
-        :rtype: str | dict
-        """
-        self.ensure_one()
-        data = self._prepare_jsonld_vals()
-        if is_nested:
-            return data
-        data['@context'] = 'https://schema.org'
-        return json_safe.dumps(data, ensure_ascii=False)
-
     def _get_jsonld_dict(self, is_detail_page=False):
         """Collect Schema.org dictionaries for the page.
         Base implementation returns the website's Organization schema.
@@ -266,7 +251,7 @@ class WebsiteStructuredDataMixin(models.AbstractModel):
         :rtype: list[dict]
         """
         website = self.env['website'].get_current_website()
-        return [website.to_jsonld_dict(is_nested=True)]
+        return [website._prepare_jsonld_vals()]
 
     def render_jsonld(self, is_detail_page=False):
         """Render the complete JSON-LD payload for the current page.

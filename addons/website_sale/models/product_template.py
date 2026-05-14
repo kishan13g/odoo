@@ -1412,7 +1412,7 @@ class ProductTemplate(models.Model):
                 "name": self.name,
                 "image": f"{base_url}{website.image_url(self, 'image_1920')}",
                 "url": f"{base_url}{self.website_url}",
-                "hasVariant": [variant.to_jsonld_dict(is_nested=True) for variant in variants],
+                "hasVariant": [variant._prepare_jsonld_vals() for variant in variants],
             }
             if self.description_ecommerce:
                 vals["description"] = text_from_html(self.description_ecommerce)
@@ -1435,7 +1435,7 @@ class ProductTemplate(models.Model):
         schemas = super()._get_jsonld_dict(is_detail_page)
         if is_detail_page:
             self.ensure_one()
-            schemas.append(self.to_jsonld_dict(is_nested=True))
+            schemas.append(self._prepare_jsonld_vals())
         return schemas
 
     def _get_breadcrumb_items(self, is_detail_page=False):
