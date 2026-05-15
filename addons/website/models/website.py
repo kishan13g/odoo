@@ -210,6 +210,20 @@ class Website(models.CachedModel):
 
     robots_txt = fields.Html('Robots.txt', translate=False, groups='website.group_website_designer', sanitize=False)
 
+    def _get_llms_txt_default(self):
+        # insert this default llms.txt in the file
+        return '''
+# Title
+
+> Optional description goes here
+
+Optional details go here
+
+Write the document in markdown language
+        '''
+
+    llms_txt = fields.Text('LLMs.txt', translate=False, groups='website.group_website_designer', default=_get_llms_txt_default)
+
     def _default_favicon(self):
         with file_open('web/static/img/favicon.ico', 'rb') as f:
             return BinaryBytes(f.read())
