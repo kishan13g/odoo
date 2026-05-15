@@ -10,7 +10,7 @@ from odoo import api, fields, models
 from odoo.fields import Domain
 from odoo.http import request
 from odoo.tools import float_round, is_html_empty, lazy
-from odoo.tools.sql import SQL, column_exists, create_column
+from odoo.tools.sql import SQL
 from odoo.tools.translate import adapt_translated_field_value, html_translate
 
 from odoo.addons.website.models import ir_http
@@ -163,6 +163,7 @@ class ProductTemplate(models.Model):
     variants_default_code = fields.Char(
         compute="_compute_variants_default_code",
         store=True,
+        default_init='_auto_init_variants_default_code',
         index="trigram",
         help="Technical field to enhance performance when looking up default code of product"
         "variants (LIKE/ILIKE)",
@@ -195,30 +196,27 @@ class ProductTemplate(models.Model):
         )
     )
 
-    def _auto_init(self):
-        """Override _auto_init to prevent MemoryError on ecommerce installation in dbs with lots of
+    def _auto_init_variants_default_code(self):
+        """Prevent MemoryError on ecommerce installation in dbs with lots of
         products."""
-        if not column_exists(self.env.cr, "product_template", "variants_default_code"):
-            create_column(self.env.cr, "product_template", "variants_default_code", "varchar")
-            self.env.cr.execute(
-                SQL(
-                    """
-                    UPDATE product_template
-                    SET variants_default_code = variants.default_codes
-                    FROM (
-                        SELECT pt.id AS template_id,
-                               STRING_AGG(pv.default_code, %s) AS default_codes
-                        FROM product_template pt
-                        JOIN product_product pv ON pv.product_tmpl_id = pt.id
-                        WHERE pv.default_code IS NOT NULL
-                        GROUP BY pt.id
-                    ) AS variants
-                    WHERE product_template.id = variants.template_id
-                """,
-                    RARE_DELIMITER,
-                )
+        self.env.execute_query(
+            SQL(
+                """
+                UPDATE product_template
+                SET variants_default_code = variants.default_codes
+                FROM (
+                    SELECT pt.id AS template_id,
+                            STRING_AGG(pv.default_code, %s) AS default_codes
+                    FROM product_template pt
+                    JOIN product_product pv ON pv.product_tmpl_id = pt.id
+                    WHERE pv.default_code IS NOT NULL
+                    GROUP BY pt.id
+                ) AS variants
+                WHERE product_template.id = variants.template_id
+            """,
+                RARE_DELIMITER,
             )
-        return super()._auto_init()
+        )
 
     # === COMPUTE METHODS ===#
 
