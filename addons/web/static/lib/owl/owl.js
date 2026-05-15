@@ -3340,11 +3340,8 @@ ${issueStrings}`);
       }
     }
     destroy() {
-      let shouldRemove = this.status === STATUS.MOUNTED;
       this._destroy();
-      if (shouldRemove) {
-        this.bdom.remove();
-      }
+      this.bdom?.remove();
     }
     _destroy() {
       const component = this.component;
