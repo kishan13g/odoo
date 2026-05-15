@@ -152,6 +152,7 @@ export class SavePlugin extends Plugin {
                 continue;
             }
             let targetId = mutation.nodeId;
+            // TODO: Wouldn't doing this only for "remove" be enough?
             if (
                 [EDITOR_MUTATION_TYPES.ADD, EDITOR_MUTATION_TYPES.REMOVE].includes(mutation.type) &&
                 mutation.parentNodeId

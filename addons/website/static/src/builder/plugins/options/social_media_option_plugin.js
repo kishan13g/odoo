@@ -125,6 +125,8 @@ export class SocialMediaOptionPlugin extends Plugin {
     ];
     /** @type {import("plugins").WebsiteResources} */
     resources = {
+        // Added to commits by the `SocialMediaLinks` `BaseOptionComponent`:
+        history_commit_data_properties: ["areSocialMediaLinksPrefilled"],
         so_content_addition_selectors: [".s_share", ".s_social_media"],
         builder_actions: {
             ResetSocialMediaIconSizeAction,

@@ -10,10 +10,6 @@ export class SocialMediaLinks extends BaseOptionComponent {
     static template = "website.SocialMediaLinks";
     static dependencies = ["socialMediaOptionPlugin", "history", "operation"];
 
-    resources = {
-        history_commit_data_properties: ["areSocialMediaLinksPrefilled"],
-    }
-
     setup() {
         super.setup();
 

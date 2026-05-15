@@ -1,5 +1,7 @@
 import { setupHTMLBuilder } from "@html_builder/../tests/helpers";
 import { undo } from "@html_editor/../tests/_helpers/user_actions";
+import { setSelection } from "@html_editor/../tests/_helpers/selection";
+import { execCommand } from "@html_editor/../tests/_helpers/userCommands";
 import { describe, expect, test } from "@odoo/hoot";
 import { queryOne } from "@odoo/hoot-dom";
 import { contains, onRpc } from "@web/../tests/web_test_helpers";
@@ -189,5 +191,26 @@ describe("replicate changes", () => {
         expect(span2).toHaveClass("o_dirty");
         expect(span3).not.toHaveClass("o_dirty");
         expect([span2, span3]).toHaveText(span1.textContent); // all the same text
+    });
+
+    test("should replicate a delete of a full text node", async () => {
+        const { getEditor } = await setupHTMLBuilder("", {
+            headerContent: `
+        <div class="test-1">
+            <span data-oe-model="ir.ui.view" data-oe-id="600" data-oe-field="arch_db" data-oe-translation-state="translated" data-oe-translation-source-sha="4242">Contactez-nous</span>
+        </div>
+        <div class="test-2">
+            <span data-oe-model="ir.ui.view" data-oe-id="600" data-oe-field="arch_db" data-oe-translation-state="translated" data-oe-translation-source-sha="4242">Contactez-nous</span>
+        </div>
+    `,
+        });
+        const span = queryOne(":iframe .test-2 span");
+        setSelection({ anchorNode: span, anchorOffset: span.childNodes.length });
+        const editor = getEditor();
+        editor.shared.dom.insert("x");
+        editor.shared.history.commit();
+        expect(":iframe span:contains(Contactez-nousx)").toHaveCount(2);
+        execCommand(editor, "deleteBackward");
+        expect(":iframe span:contains(Contactez-nousx)").toHaveCount(0);
     });
 });
