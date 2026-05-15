@@ -733,6 +733,14 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
                     'schemeID': '0190' if len(nl_id) == 20 else '0106',
                 },
             })
+        elif commercial_partner.country_code == 'NO' and vals['party_node'].get('supplierCompanyID'):
+            nodes.append({
+                'cbc:RegistrationName': {'_text': commercial_partner.name},
+                'cbc:CompanyID': {
+                    '_text': vals['party_node']['supplierCompanyID'],
+                    'schemeID': None,
+                },
+            })
         elif commercial_partner.country_code == 'LU' and commercial_partner.company_registry:
             nodes.append({
                 'cbc:RegistrationName': {'_text': commercial_partner.name},
@@ -799,6 +807,16 @@ class AccountEdiXmlUbl_Bis3(models.AbstractModel):
                     'cbc:ID': {'_text': "TAX"},
                 },
             })
+
+            # The VAT number may not have 'NO' or 'MVA' parts and still be valid but those are mandatory for the ubl generation
+            vat = commercial_partner.vat or ""
+            if vat and not vat.startswith('NO'):
+                vat = 'NO' + vat
+            if vat and not vat.endswith('MVA'):
+                vat += 'MVA'
+            vals['party_node']['supplierCompanyID'] = vat
+            if nodes and nodes[0]['cac:TaxScheme']['cbc:ID']['_text'] == 'VAT':
+                nodes[0]['cbc:CompanyID']['_text'] = vat
 
         if commercial_partner.country_code == 'SE':
             nodes.append({
