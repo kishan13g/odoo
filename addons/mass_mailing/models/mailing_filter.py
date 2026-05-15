@@ -2,10 +2,8 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from ast import literal_eval
-from datetime import timedelta
 
 from odoo import api, fields, models, _
-from odoo.fields import Datetime
 from odoo.exceptions import AccessError, ValidationError
 
 
