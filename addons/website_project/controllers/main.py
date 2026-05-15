@@ -2,7 +2,7 @@
 
 from odoo.http import request
 
-from odoo import _
+from odoo import _, SUPERUSER_ID
 from odoo.addons.base.models.ir_qweb_fields import nl2br, nl2br_enclose
 from odoo.addons.website.controllers import form
 from odoo.tools import html2plaintext
@@ -59,11 +59,14 @@ class WebsiteForm(form.WebsiteForm):
                 ]
                 data['custom'] += "\n" + "\n".join(["%s : %s" % c for c in custom])
             else:
-                data['record']['email_cc'] = values['email_from']
+                partner_vals = {
+                    'email': values['email_from'],
+                    'name': values.get('partner_name', values['email_from']),
+                }
                 if values.get('partner_phone'):
-                    data['record']['partner_phone'] = values['partner_phone']
-                if values.get('partner_name'):
-                    data['record']['partner_name'] = values['partner_name']
+                    partner_vals['phone'] = values['partner_phone']
                 if values.get('partner_company_name'):
-                    data['record']['partner_company_name'] = values['partner_company_name']
+                    partner_vals['company_name'] = values['partner_company_name']
+                new_partner = request.env['res.partner'].with_user(SUPERUSER_ID).create(partner_vals)
+                data['record']['partner_id'] = new_partner.id
         return data
