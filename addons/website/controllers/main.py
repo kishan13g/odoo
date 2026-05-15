@@ -558,8 +558,8 @@ class Website(Home):
             f'--o-configurator-headings-font-family: '
             f'{get_font_family_css_value(selected_headings_font)};'
         )
+        base_tag = f'<base href="{markup_escape(preview_url)}">'
         preview_overrides = (
-            f'<base href="{markup_escape(preview_url)}">'
             f'<link rel="stylesheet" href="{markup_escape(google_fonts_url)}">'
             '<style id="o_configurator_theme_preview_overrides">'
             f':root{{{root_variables}}}'
@@ -573,13 +573,18 @@ class Website(Home):
         )
         head_match = re.search(r'<head\b[^>]*>', final_html, flags=re.IGNORECASE)
         if head_match:
-            final_html = (
-                final_html[:head_match.end()]
-                + preview_overrides
-                + final_html[head_match.end():]
-            )
+            final_html = final_html[:head_match.end()] + base_tag + final_html[head_match.end():]
+            head_end_match = re.search(r'</head>', final_html, flags=re.IGNORECASE)
+            if head_end_match:
+                final_html = (
+                    final_html[:head_end_match.start()]
+                    + preview_overrides
+                    + final_html[head_end_match.start():]
+                )
+            else:
+                final_html += preview_overrides
         else:
-            final_html = preview_overrides + final_html
+            final_html = base_tag + preview_overrides + final_html
 
         return request.make_response(final_html, [('Content-Type', 'text/html; charset=utf-8')])
 
