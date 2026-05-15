@@ -742,10 +742,15 @@ class Website(models.CachedModel):
         for theme in themes_suggested[:result_nbr_max]:
             manifest = get_manifest(theme['name']) or {}
             image_urls = theme.pop('image_urls', {})
-            if manifest.get('url'):
-                theme['preview_url'] = manifest['url']
-            else:
-                theme['svg'] = process_svg(theme['name'], palette, image_urls)
+            preview_path = f"{theme['name']}/static/description/preview.html"
+            try:
+                with file_open(preview_path):
+                    theme['preview_url'] = f'/{preview_path}'
+            except FileNotFoundError:
+                if manifest.get('url'):
+                    theme['preview_url'] = manifest['url']
+                else:
+                    theme['svg'] = process_svg(theme['name'], palette, image_urls)
         return themes_suggested[:result_nbr_max]
 
     def _ai_recommend_themes(self, theme_catalog, industry_name, website_type, positioning, count):

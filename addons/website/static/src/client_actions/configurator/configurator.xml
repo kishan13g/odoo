@@ -241,7 +241,7 @@
                                     <h6 class="theme_preview_tip text-center text-muted">Click to select</h6>
                                     <t t-if="theme.preview_url">
                                         <div class="theme_svg_container rounded overflow-hidden" dir="ltr">
-                                            <iframe class="o_configurator_theme_preview_iframe" t-att-src="theme.preview_url" t-on-load="this.onPreviewIframeLoad" title="Theme preview" loading="lazy" scrolling="no" tabindex="-1"/>
+                                            <iframe class="o_configurator_theme_preview_iframe" t-att-src="this.getThemePreviewUrl(theme)" t-on-load="this.onPreviewIframeLoad" title="Theme preview" loading="lazy" scrolling="no" tabindex="-1"/>
                                         </div>
                                     </t>
                                     <t t-else="">
@@ -270,7 +270,7 @@
                                             <h6 class="theme_preview_tip text-center text-muted">Click to select</h6>
                                             <t t-if="extraTheme.preview_url">
                                                 <div class="theme_svg_container rounded overflow-hidden" dir="ltr">
-                                                    <iframe class="o_configurator_theme_preview_iframe" t-att-src="extraTheme.preview_url" t-on-load="this.onPreviewIframeLoad" title="Theme preview" loading="lazy" scrolling="no" tabindex="-1"/>
+                                                    <iframe class="o_configurator_theme_preview_iframe" t-att-src="this.getThemePreviewUrl(extraTheme)" t-on-load="this.onPreviewIframeLoad" title="Theme preview" loading="lazy" scrolling="no" tabindex="-1"/>
                                                 </div>
                                             </t>
                                             <t t-else="">

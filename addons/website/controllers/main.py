@@ -405,6 +405,184 @@ class Website(Home):
             action_url += '&step=' + str(step)
         return request.redirect(action_url)
 
+    @http.route('/website/configurator/preview', type='http', auth="user", website=True, multilang=False)
+    def website_configurator_preview(
+        self,
+        preview_url,
+        theme_name=None,
+        industry_id=-1,
+        selected_font='Inter',
+        selected_headings_font='Inter Tight',
+        color1='',
+        color2='',
+        color3='',
+        color4='',
+        color5='',
+        **kwargs,
+    ):
+        if not request.env.user.has_group('website.group_website_designer'):
+            raise werkzeug.exceptions.NotFound()
+        if not preview_url:
+            raise NotFound()
+
+        industry_id = int(industry_id)
+
+        if preview_url.startswith('/'):
+            try:
+                with tools.file_open(preview_url.lstrip('/'), 'rb') as file:
+                    final_html = file.read().decode('utf-8')
+            except FileNotFoundError as exc:
+                raise NotFound() from exc
+        else:
+            parsed_url = urllib.parse.urlsplit(preview_url)
+            if parsed_url.scheme not in ('http', 'https'):
+                raise NotFound()
+            try:
+                response = requests.get(preview_url, timeout=10)
+                response.raise_for_status()
+            except requests.RequestException as exc:
+                raise NotFound() from exc
+            final_html = response.text
+
+        fallback_images_map = {
+            f'website.{image_name}': f'website.{fallback_image_name}'
+            for image_name, fallback_image_name in [
+                ('s_intro_pill_default_image', 'library_image_10'),
+                ('s_intro_pill_default_image_2', 'library_image_14'),
+                ('s_banner_default_image_2', 's_image_text_default_image'),
+                ('s_banner_default_image_3', 's_product_list_default_image_1'),
+                ('s_striped_top_default_image', 's_picture_default_image'),
+                ('s_text_cover_default_image', 's_cover_default_image'),
+                ('s_showcase_default_image', 's_image_text_default_image'),
+                ('s_image_hexagonal_default_image', 's_cover_default_image'),
+                ('s_image_hexagonal_default_image_1', 's_company_team_image_1'),
+                ('s_accordion_image_default_image', 's_image_text_default_image'),
+                ('s_pricelist_boxed_default_background', 's_product_catalog_default_image'),
+                ('s_image_title_default_image', 's_cover_default_image'),
+                ('s_key_images_default_image_1', 's_media_list_default_image_1'),
+                ('s_key_images_default_image_2', 's_image_text_default_image'),
+                ('s_key_images_default_image_3', 's_media_list_default_image_2'),
+                ('s_key_images_default_image_4', 's_text_image_default_image'),
+                ('s_kickoff_default_image', 's_cover_default_image'),
+                ('s_quadrant_default_image_1', 'library_image_03'),
+                ('s_quadrant_default_image_2', 'library_image_10'),
+                ('s_quadrant_default_image_3', 'library_image_13'),
+                ('s_quadrant_default_image_4', 'library_image_05'),
+                ('s_sidegrid_default_image_1', 'library_image_03'),
+                ('s_sidegrid_default_image_2', 'library_image_10'),
+                ('s_sidegrid_default_image_3', 'library_image_13'),
+                ('s_sidegrid_default_image_4', 'library_image_05'),
+                ('s_cta_box_default_image', 'library_image_02'),
+                ('s_image_punchy_default_image', 's_cover_default_image'),
+                ('s_image_frame_default_image', 's_carousel_default_image_2'),
+                ('s_carousel_intro_default_image_1', 's_cover_default_image'),
+                ('s_carousel_intro_default_image_2', 's_image_text_default_image'),
+                ('s_carousel_intro_default_image_3', 's_text_image_default_image'),
+                ('s_website_form_overlay_default_image', 's_cover_default_image'),
+                ('s_website_form_cover_default_image', 's_cover_default_image'),
+                ('s_split_intro_default_image', 's_cover_default_image'),
+                ('s_framed_intro_default_image', 's_cover_default_image'),
+                ('s_splash_intro_default_image', 's_cover_default_image'),
+                ('s_wavy_grid_default_image_1', 's_cover_default_image'),
+                ('s_wavy_grid_default_image_2', 's_image_text_default_image'),
+                ('s_wavy_grid_default_image_3', 's_text_image_default_image'),
+                ('s_wavy_grid_default_image_4', 's_carousel_default_image_1'),
+                ('s_timeline_images_default_image_1', 's_media_list_default_image_1'),
+                ('s_timeline_images_default_image_2', 's_media_list_default_image_2'),
+                ('s_carousel_cards_default_image_1', 's_carousel_default_image_1'),
+                ('s_carousel_cards_default_image_2', 's_carousel_default_image_2'),
+                ('s_carousel_cards_default_image_3', 's_carousel_default_image_3'),
+                ('s_banner_connected_default_image', 's_cover_default_image'),
+            ]
+        }
+        images_map = {}
+        if theme_name:
+            try:
+                custom_resources = request.env['website']._website_api_rpc(
+                    '/api/website/2/configurator/custom_resources/%s' % (industry_id if industry_id > 0 else ''),
+                    {'theme': theme_name}
+                )
+            except Exception:
+                custom_resources = {'images': {}}
+            images_map = custom_resources.get('images', {})
+
+        def get_mapped_image_url(image_name):
+            image_name = urllib.parse.unquote(image_name).split('?', 1)[0]
+            if image_name not in images_map:
+                image_name = fallback_images_map.get(image_name)
+            image_url = images_map.get(image_name)
+            return image_url.replace('/small/', '/') if image_url else image_url
+
+        for image_url in set(re.findall(r'/web/image/[^"\'\s,)]+', final_html)):
+            mapped_image_url = get_mapped_image_url(image_url.replace('/web/image/', '', 1))
+            if mapped_image_url:
+                final_html = final_html.replace(image_url, mapped_image_url)
+
+        shape_urls = set(re.findall(r'/(html_editor|web_editor)/image_shape/([^/"\']+)/([^"\'\s)]+)', final_html))
+        for editor, image_name, shape_path in shape_urls:
+            mapped_image_url = get_mapped_image_url(image_name)
+            if not mapped_image_url:
+                continue
+            shape_src = f'/{editor}/image_shape/{image_name}/{shape_path}'
+            shape_file_path, _, shape_query = shape_path.partition('?')
+            module, _, shape_filename = shape_file_path.partition('/')
+            if not shape_filename:
+                continue
+            shaped_url = f'/{editor}/image_shape_url/{module}/{shape_filename}'
+            image_query = werkzeug.urls.url_encode({'image_url': mapped_image_url})
+            shaped_url = f'{shaped_url}?{shape_query}&{image_query}' if shape_query else f'{shaped_url}?{image_query}'
+            final_html = final_html.replace(shape_src, shaped_url)
+
+        def get_font_generic_family(font_name):
+            if font_name in {'Playfair Display', 'Noto Serif', 'Arvo'}:
+                return 'serif'
+            if font_name in {'Dancing Script', 'Caveat', 'Pacifico', 'Lobster'}:
+                return 'cursive'
+            return 'sans-serif'
+
+        def get_font_family_css_value(font_name):
+            return f"'{font_name}', 'Odoo Unicode Support Noto', {get_font_generic_family(font_name)}"
+
+        google_fonts_url = 'https://fonts.googleapis.com/css2?%s&display=swap' % '&'.join(
+            f'family={urllib.parse.quote_plus(font_name)}'
+            for font_name in {selected_font, selected_headings_font}
+        )
+        root_variables = ''.join(
+            f'--o-color-{index}: {color};'
+            for index, color in enumerate([color1, color2, color3, color4, color5], start=1)
+            if color
+        )
+        root_variables += f'--font-sans-serif: {get_font_family_css_value(selected_font)};'
+        root_variables += '--body-font-family: var(--font-sans-serif);'
+        root_variables += (
+            f'--o-configurator-headings-font-family: '
+            f'{get_font_family_css_value(selected_headings_font)};'
+        )
+        preview_overrides = (
+            f'<base href="{markup_escape(preview_url)}">'
+            f'<link rel="stylesheet" href="{markup_escape(google_fonts_url)}">'
+            '<style id="o_configurator_theme_preview_overrides">'
+            f':root{{{root_variables}}}'
+            'body, input, button, select, optgroup, textarea {'
+            'font-family: var(--body-font-family) !important;'
+            '}'
+            'h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {'
+            'font-family: var(--o-configurator-headings-font-family) !important;'
+            '}'
+            '</style>'
+        )
+        head_match = re.search(r'<head\b[^>]*>', final_html, flags=re.IGNORECASE)
+        if head_match:
+            final_html = (
+                final_html[:head_match.end()]
+                + preview_overrides
+                + final_html[head_match.end():]
+            )
+        else:
+            final_html = preview_overrides + final_html
+
+        return request.make_response(final_html, [('Content-Type', 'text/html; charset=utf-8')])
+
     @http.route('/website/get_suggested_links', type='jsonrpc', auth="user", website=True, readonly=True)
     def get_suggested_link(self, needle, limit=10):
         current_website = request.website

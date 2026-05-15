@@ -984,10 +984,6 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
         );
 
         useExternalListener(window, "resize", () => this.scalePreviewIframes());
-        useLayoutEffect(
-            () => this.scalePreviewIframes(),
-            () => [this.state.themes, this.state.extraThemes]
-        );
     }
 
     /**
@@ -1070,6 +1066,54 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
         }
     }
 
+    getThemePreviewUrl(theme) {
+        const previewUrl = new URL("/website/configurator/preview", browser.location.origin);
+        const palette = this.state.selectedPalette || {};
+        previewUrl.searchParams.set("preview_url", theme.preview_url);
+        previewUrl.searchParams.set("theme_name", theme.name);
+        previewUrl.searchParams.set("industry_id", this.state.selectedIndustry?.id || -1);
+        previewUrl.searchParams.set("selected_font", this.state.selectedFont || "Inter");
+        previewUrl.searchParams.set(
+            "selected_headings_font",
+            this.state.selectedHeadingsFont || "Inter Tight"
+        );
+        for (const colorName of ["color1", "color2", "color3", "color4", "color5"]) {
+            previewUrl.searchParams.set(colorName, palette[colorName] || "");
+        }
+        return previewUrl.toString();
+    }
+
+    getPreviewIframeContentSize(iframe) {
+        try {
+            const iframeWindow = iframe.contentWindow;
+            const iframeDocument = iframe.contentDocument;
+            const scrollingElement = iframeDocument?.scrollingElement;
+            const documentElement = iframeDocument?.documentElement;
+            const body = iframeDocument?.body;
+            if (!iframeWindow || !scrollingElement || !documentElement) {
+                return null;
+            }
+            return {
+                width: Math.max(
+                    DESKTOP_PREVIEW_WIDTH,
+                    iframeWindow.innerWidth,
+                    scrollingElement.scrollWidth,
+                    documentElement.scrollWidth,
+                    body?.scrollWidth || 0
+                ),
+                height: Math.max(
+                    scrollingElement.scrollHeight,
+                    documentElement.scrollHeight,
+                    body?.scrollHeight || 0,
+                    documentElement.offsetHeight,
+                    body?.offsetHeight || 0
+                ),
+            };
+        } catch {
+            return null;
+        }
+    }
+
     scalePreviewIframe(iframe) {
         if (!iframe) {
             return;
@@ -1083,11 +1127,17 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
             return;
         }
 
-        const scale = Math.min(1, availableWidth / DESKTOP_PREVIEW_WIDTH);
-        const iframeHeight = Math.floor((availableHeight * 2) / scale);
-        const scrollDistance = Math.max(0, iframeHeight - availableHeight / scale);
-
         iframe.style.setProperty("width", `${DESKTOP_PREVIEW_WIDTH}px`, "important");
+        const contentSize = this.getPreviewIframeContentSize(iframe);
+        const iframeWidth = contentSize?.width || DESKTOP_PREVIEW_WIDTH;
+        const scale = Math.min(1, availableWidth / iframeWidth);
+        const fallbackContentHeight = (availableHeight * 2) / scale;
+        const iframeHeight = Math.ceil(contentSize?.height || fallbackContentHeight);
+        // `top` is animated in container pixels, so the distance must use the
+        // scaled iframe height, not the raw document height.
+        const scrollDistance = Math.max(0, iframeHeight * scale - availableHeight);
+
+        iframe.style.setProperty("width", `${iframeWidth}px`, "important");
         iframe.style.setProperty("height", `${iframeHeight}px`, "important");
         iframe.style.setProperty(
             "--o-configurator-iframe-scroll-distance",
@@ -1099,7 +1149,12 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
     }
 
     onPreviewIframeLoad(ev) {
-        this.scalePreviewIframe(ev.currentTarget);
+        const iframe = ev.currentTarget;
+        this.scalePreviewIframe(iframe);
+        const fontsReady = iframe.contentDocument?.fonts?.ready;
+        if (fontsReady) {
+            fontsReady.then(() => this.scalePreviewIframe(iframe)).catch(() => {});
+        }
     }
 
     async chooseTheme(themeName) {
