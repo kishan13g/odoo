@@ -26,6 +26,7 @@ class MailThread(models.AbstractModel):
             if msg_references:
                 self.env['mailing.trace'].set_opened(domain=[('message_id', 'in', msg_references)])
                 self.env['mailing.trace'].set_replied(domain=[('message_id', 'in', msg_references)])
+                self.env['mailing.contact'].set_replied([('message_id', 'in', msg_references)])
         return super(MailThread, self)._message_route_process(message, message_dict, routes)
 
     def message_mail_with_source(self, source_ref, **kwargs):

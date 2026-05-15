@@ -92,13 +92,6 @@ class MailingFilter(models.Model):
 
     @api.model
     def get_dynamic_list_templates_info(self):
-        today = Datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-
-        def date_from(interval=1):
-            return (today - timedelta(days=interval)).strftime("%Y-%m-%d %H:%M:%S")
-
-        def date_to(interval=1):
-            return (today + timedelta(days=interval)).strftime("%Y-%m-%d %H:%M:%S")
         return {
             'start_from_scratch': {
                 'title': _('Define your own rules'),
@@ -112,74 +105,14 @@ class MailingFilter(models.Model):
                 'description': _('Mailing Contacts added during the last 30 days'),
                 'icon': '/mass_mailing/static/img/wifi.svg',
                 'function': 'get_mailing_list_template_values',
-                'domain': repr([("create_date", ">=", date_from(30)), ("create_date", "<", date_to(1))])
+                'domain': repr(["&", ("create_date", ">=", "today -30d"), ("create_date", "<", "today")])
             },
             'super_fans': {
                 'title': _('Super Fans'),
-                'description': _('Mailing Contacts with a 100%% open rate over the last 30 days '),
+                'description': _('Mailing Contacts that have opened a mailing in the last 30 days'),
                 'icon': '/mass_mailing/static/img/rocket.svg',
                 'function': 'get_mailing_list_template_values',
-                'domain': repr(["&", ("opened_ratio", "=", 100),
-                    ("trace_ids", "any", ["&", "&",
-                    ("trace_type", "=", "mail"), ("open_datetime", ">=", date_from(30)), ("open_datetime", "<", date_to(1))])
-                ])
-            },
-            'recent_visitors': {
-                'title': _('Recent Visitors'),
-                'description': _('Mailing Contacts that have clicked in a mailing in the last 7 days'),
-                'icon': '/mass_mailing/static/img/magnifying_glass.svg',
-                'function': 'get_mailing_list_template_values',
-                'domain': repr([("trace_ids", "any", ["&", "&",
-                    ("trace_type", "=", "mail"),
-                    ("links_click_datetime", ">=", date_from(7)),
-                    ("links_click_datetime", "<", date_to(1))])
-                ])
-            },
-            'engaged_mailing_contacts': {
-                'title': _('Engaged Mailing Contacts'),
-                'description': _('Mailing Contacts who have replied, clicked or opened a mailing the last 30 days'),
-                'icon': '/mass_mailing/static/img/sales.svg',
-                'function': 'get_mailing_list_template_values',
-                'domain': repr(["|", "|",
-                    ("trace_ids", "any", ["&", "&",
-                        ("trace_type", "=", "mail"),
-                        ("links_click_datetime", ">=", date_from(30)),
-                        ("links_click_datetime", "<", date_to(1))
-                    ]),
-                    ("trace_ids", "any", ["&", "&",
-                        ("trace_type", "=", "mail"),
-                        ("open_datetime", ">=", date_from(30)),
-                        ("open_datetime", "<", date_to(1))
-                    ]),
-                    ("trace_ids", "any", ["&", "&",
-                        ("trace_type", "=", "mail"),
-                        ("reply_datetime", ">=", date_from(30)),
-                        ("reply_datetime", "<", date_to(1))
-                    ]),
-                ])
-            },
-            'disengaged_mailing_contacts': {
-                'title': _('Disengaged Mailing Contacts'),
-                'description': _('Mailing Contacts who have NOT replied, clicked or opened a mailing the last 30 days'),
-                'icon': '/mass_mailing/static/img/sales_down.svg',
-                'function': 'get_mailing_list_template_values',
-                'domain': repr(["!", "|", "|",
-                    ("trace_ids", "any", ["&", "&",
-                        ("trace_type", "=", "mail"),
-                        ("links_click_datetime", ">=", date_from(30)),
-                        ("links_click_datetime", "<", date_to(1))
-                    ]),
-                    ("trace_ids", "any", ["&", "&",
-                        ("trace_type", "=", "mail"),
-                        ("open_datetime", ">=", date_from(30)),
-                        ("open_datetime", "<", date_to(1))
-                    ]),
-                    ("trace_ids", "any", ["&", "&",
-                        ("trace_type", "=", "mail"),
-                        ("reply_datetime", ">=", date_from(30)),
-                        ("reply_datetime", "<", date_to(1))
-                    ]),
-                ])
+                'domain': repr(["&", ("last_opened_datetime", ">=", "today -30d"), ("last_opened_datetime", "<", "today")])
             },
         }
 
@@ -193,7 +126,7 @@ class MailingFilter(models.Model):
             default_name=title,
             default_mailing_model_id=mailing_contact_model_id)
         if domain:
-            ctx['default_mailing_domain'] = literal_eval(domain)
+            ctx['default_mailing_domain'] = domain
         action = self.env["ir.actions.actions"]._for_xml_id("mass_mailing.mailing_filter_action")
         action['views'] = [(False, 'form')]
         action['target'] = 'new'

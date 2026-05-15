@@ -400,6 +400,7 @@ class MassMailController(http.Controller):
         if not consteq(token, expected_token):
             raise Unauthorized()
 
+        request.env['mailing.contact'].set_opened([('mail_mail_id_int', '=', mail_id)])
         request.env['mailing.trace'].sudo().set_opened(domain=[('mail_mail_id_int', 'in', [mail_id])])
         response = Response()
         response.mimetype = 'image/gif'
@@ -409,12 +410,14 @@ class MassMailController(http.Controller):
 
     @http.route('/r/<string:code>/m/<int:mailing_trace_id>', type='http', auth="public")
     def full_url_redirect(self, code, mailing_trace_id, **post):
-        request.env['link.tracker.click'].sudo().add_click(
+        click = request.env['link.tracker.click'].sudo().add_click(
             code,
             ip=request.httprequest.remote_addr,
             country_code=request.geoip.country_code,
             mailing_trace_id=mailing_trace_id
         )
+        if click:
+            self.env['mailing.contact'].set_clicked([('id', '=', click.mailing_trace_id)])
         redirect_url = request.env['link.tracker'].get_url_from_code(code)
         if not redirect_url:
             raise NotFound()

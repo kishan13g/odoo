@@ -98,7 +98,6 @@
         <field name="arch" type="xml">
             <form string="Mailing Contacts">
                 <field name="id" invisible="1"/>
-                <field name="trace_ids" invisible="1"/>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button name="action_view_mailings"

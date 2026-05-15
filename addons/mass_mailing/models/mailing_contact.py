@@ -8,7 +8,6 @@ from collections import defaultdict
 from odoo import _, api, fields, models, tools
 from odoo.exceptions import UserError
 from odoo.fields import Domain
-from odoo.tools import OrderedSet
 from odoo.tools.float_utils import float_round
 
 PY_OPERATORS = {
@@ -66,71 +65,13 @@ class MailingContact(models.Model):
              'This field should not be used in a view without a unique and active mailing list context.')
     mailing_count = fields.Integer(string="Number of Mailing", compute="_compute_mailing_count")
     received_ratio = fields.Float(compute="_compute_statistics", string='Received Ratio')
-    opened_ratio = fields.Float(compute="_compute_statistics", string='Opened Ratio', search='_search_opened_ratio')
+    opened_ratio = fields.Float(compute="_compute_statistics", string='Opened Ratio')
     replied_ratio = fields.Float(compute="_compute_statistics", string='Replied Ratio')
     clicks_ratio = fields.Float(compute="_compute_clicks_ratio", string="Clicks Ratio")
-    trace_ids = fields.Many2many('mailing.trace', compute='_compute_trace_ids', search='_search_trace_ids', string='Traces')
-
-    def _search_opened_ratio(self, operator, value):
-        if operator in ('=', '!=', '<=', '<', '>', '>=') and not isinstance(value, (int, float)):
-            return NotImplemented
-        if operator in ('in', 'not in') and not isinstance(value, OrderedSet):
-            return NotImplemented
-        if operator not in ('in', 'not in', '=', '!=', '<=', '<', '>', '>='):
-            return NotImplemented
-        op = PY_OPERATORS[operator]
-
-        result = self.env["mailing.trace"].sudo()._read_group(
-            [],
-            ['email', 'trace_status'],
-            ['__count', 'links_click_datetime:count', 'sent_datetime:count'])
-
-        result_per_contact = defaultdict(lambda: defaultdict(int))
-        for email, trace_status, count, links_click_datetime, sent_datetime in result:
-            result_per_contact[email][trace_status] = count
-            result_per_contact[email]['links_click_datetime'] += links_click_datetime
-            result_per_contact[email]['sent_datetime'] += sent_datetime
-
-        emails = []
-        self.env.cr.execute("SELECT DISTINCT(email) FROM mailing_contact")
-        all_emails = [r[0] for r in self.env.cr.fetchall()]
-        for email in all_emails:
-            line = result_per_contact[email]
-            expected = sum(v for k, v in line.items() if k not in ('links_click_datetime', 'sent_datetime'))
-            opened = line['open'] + line['reply']
-            failed = line['error'] + line['bounce']
-            total_no_error = (expected - line['cancel'] - failed) or 1
-            opened_ratio = float_round(100.0 * opened / total_no_error, precision_digits=2)
-            if op(opened_ratio, value):
-                emails.append(email)
-
-        return [('email', 'in', emails)]
-
-    def _search_trace_ids(self, operator, value):
-        # Checking on sub domains on the traces
-        if isinstance(value, Domain):
-            traces = self.env['mailing.trace'].search(value)
-            op = 'not in' if operator == 'not any' else 'in'
-            return [('email', op, traces.mapped('email'))]
-
-        # Checking on the trace_ids (is set, is not set)
-        if value == OrderedSet([False]):
-            if operator in ('!=', 'not in'):
-                self.env.cr.execute("SELECT DISTINCT(email) FROM mailing_trace WHERE trace_type = 'mail'")
-                emails_with_traces = [r[0] for r in self.env.cr.fetchall()]
-                return [('email', 'in', emails_with_traces)]
-            elif operator in ('=', 'in'):
-                self.env.cr.execute("SELECT DISTINCT(email) FROM mailing_trace WHERE trace_type = 'mail'")
-                emails_with_traces = [r[0] for r in self.env.cr.fetchall()]
-                return [('email', 'not in', emails_with_traces)]
-
-        if isinstance(value, (int, list)):
-            ids = value if isinstance(value, list) else [value]
-            self.env.cr.execute("SELECT DISTINCT(email) FROM mailing_trace WHERE WHERE trace_type = 'mail' AND id IN %s", [ids])
-            emails = [r[0] for r in self.env.cr.fetchall()]
-            return [('email', 'in', emails)]
-
-        return NotImplemented
+    # Traces dates
+    last_opened_datetime = fields.Datetime('Last Opened On')
+    last_clicked_datetime = fields.Datetime('Last Clicked On')
+    last_replied_datetime = fields.Datetime('Last Replied On')
 
     @api.model
     def fields_get(self, allfields=None, attributes=None):
@@ -175,10 +116,6 @@ class MailingContact(models.Model):
             for record in self:
                 record.opt_out = False
 
-    def _compute_trace_ids(self):
-        for contact in self:
-            contact.trace_ids = self.env['mailing.trace'].search([('model', '=', 'mailing.contact'), ('email', '=', contact.email)])
-
     def _compute_mailing_count(self):
         grouped_contacts_mailing_count = dict(self.env['mailing.trace']._read_group(
             domain=[
@@ -204,21 +141,19 @@ class MailingContact(models.Model):
             contact.clicks_ratio = float_round(100 * grouped_clicks.get(contact.id, 0) / grouped_mailings.get(contact.id, 1), precision_digits=2)
 
     def _compute_statistics(self):
-        """ Compute statistics of the mailing contact """
+        """ Compute the mailing statistics for the mailing contact """
         result = self.env["mailing.trace"].sudo()._read_group(
-            [('email', 'in', self.mapped('email'))],
+            [('res_id', 'in', self.ids)],
             ['email', 'trace_status'],
-            ['__count', 'links_click_datetime:count', 'sent_datetime:count'])
+            ['__count'])
 
         result_per_contact = defaultdict(lambda: defaultdict(int))
-        for email, trace_status, count, links_click_datetime, sent_datetime in result:
+        for email, trace_status, count in result:
             result_per_contact[email][trace_status] = count
-            result_per_contact[email]['links_click_datetime'] += links_click_datetime
-            result_per_contact[email]['sent_datetime'] += sent_datetime
 
         for contact in self:
             line = result_per_contact[contact.email]
-            expected = sum(v for k, v in line.items() if k not in ('links_click_datetime', 'sent_datetime'))
+            expected = sum(line.values())
             delivered = line['sent'] + line['open'] + line['reply']
             opened = line['open'] + line['reply']
             failed = line['error'] + line['bounce']
@@ -348,6 +283,34 @@ class MailingContact(models.Model):
     def action_view_clicked(self):
         self.ensure_one()
         return self.env['link.tracker.click']._action_view_mailing_statistics(Domain('email', '=', self.email))
+
+    # ------------------------------------------------------------
+    # TRACKING
+    # ------------------------------------------------------------
+
+    def set_replied(self, trace_domain):
+        """Update both the last_replied_datetime and the last_opened_datetime, as
+        a click implies open."""
+        res_ids = self.env['mailing.trace'].search(trace_domain).mapped('res_id')
+        contacts = self.env['mailing.contact'].search([('id', 'in', res_ids)])
+        for contact in contacts:
+            contact.last_replied_datetime = fields.Datetime.now()
+            contact.last_opened_datetime = fields.Datetime.now()
+
+    def set_opened(self, trace_domain):
+        res_ids = self.env['mailing.trace'].search(trace_domain).mapped('res_id')
+        contacts = self.env['mailing.contact'].search([('id', 'in', res_ids)])
+        for contact in contacts:
+            contact.last_opened_datetime = fields.Datetime.now()
+
+    def set_clicked(self, trace_domain):
+        """Update both the last_clicked_datetime and the last_opened_datetime, as
+        a click implies open."""
+        res_ids = self.env['mailing.trace'].search(trace_domain).mapped('res_id')
+        contacts = self.env['mailing.contact'].search([('id', 'in', res_ids)])
+        for contact in contacts:
+            contact.last_clicked_datetime = fields.Datetime.now()
+            contact.last_opened_datetime = fields.Datetime.now()
 
     @api.model
     def get_import_templates(self):
