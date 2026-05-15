@@ -639,3 +639,45 @@ class TestAllocations(TestHrHolidaysCommon):
             'date_from': '2023-12-25'
         })
         self.assertEqual(1, self.work_entry_type.allocation_count)
+
+    @users('admin')
+    def test_action_generate_group_allocations(self):
+        self.env.user.write({
+            'company_ids': [(4, self.company.id)]
+        })
+        we_type_hr = self.env['hr.work.entry.type'].create({
+            'name': 'Group Paid Time Off',
+            'code': 'GPTO',
+            'requires_allocation': True,
+            'allocation_validation_type': 'hr',
+            'request_unit': 'day',
+            'unit_of_measure': 'day',
+        })
+
+        wizard_env = self.env['hr.leave.allocation.generate.multi.wizard'].with_company(self.company)
+        wizard_group = wizard_env.create({
+            'name': 'Company Wide Allocation',
+            'work_entry_type_id': we_type_hr.id,
+            'duration': 10,
+            'allocation_type': 'regular',
+        })
+        action_result = wizard_group.action_generate_allocations()
+
+        self.assertEqual(action_result.get('type'), 'ir.actions.act_window')
+        self.assertEqual(action_result.get('res_model'), 'hr.leave.allocation')
+
+        allocations = self.env['hr.leave.allocation'].search([
+            ('work_entry_type_id', '=', we_type_hr.id),
+            ('name', '=', 'Company Wide Allocation')
+        ])
+
+        self.assertTrue(
+            len(allocations) >= 2,
+            "Group allocation should generate records for all employees in the company."
+        )
+        self.assertIn(self.employee, allocations.mapped('employee_id'))
+        self.assertIn(self.employee_emp, allocations.mapped('employee_id'))
+        self.assertTrue(
+            all(state == 'validate' for state in allocations.mapped('state')),
+            "All group allocations should be automatically validated for an HR admin."
+        )
