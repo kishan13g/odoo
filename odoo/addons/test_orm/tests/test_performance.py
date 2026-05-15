@@ -198,6 +198,12 @@ class TestPerformance(TestOrmPartnerCommon, SavepointCaseWithUserDemo):
             for record in records.search_fetch([], ['partner_id']):
                 record.partner_id
 
+        # compute_sql fields are fetched, without separately querying the comodel.
+        with self.assertQueryCount(1):
+            self.env.invalidate_all()
+            for record in records.search_fetch([], ['partner_name']):
+                record.partner_name
+
         # the case where you don't fetch the right field
         with self.assertQueryCount(2):
             self.env.invalidate_all()
