@@ -1003,26 +1003,6 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
         );
     }
 
-    getThemePreviewUrl(theme) {
-        const previewUrl = new URL("/website/configurator/preview", theme.preview_url);
-        const palette = this.state.selectedPalette || {};
-        const cleanColor = (value, fallback = "") => (value || fallback).replace(/^#/, "");
-        previewUrl.searchParams.set("color1", cleanColor(palette.color1));
-        previewUrl.searchParams.set("color2", cleanColor(palette.color2));
-        previewUrl.searchParams.set("color3", cleanColor(palette.color3));
-        previewUrl.searchParams.set("color4", cleanColor(palette.color4));
-        previewUrl.searchParams.set("color5", cleanColor(palette.color5));
-        previewUrl.searchParams.set("body_font", this.state.selectedFont || "Inter");
-        previewUrl.searchParams.set(
-            "heading_font",
-            this.state.selectedHeadingsFont || "Inter Tight"
-        );
-        if (this.state.selectedIndustry?.id) {
-            previewUrl.searchParams.set("industry", this.state.selectedIndustry.id);
-        }
-        return previewUrl.toString();
-    }
-
     /**
      * Transforms text svgs into svg elements and adds a loading effect that
      * blocks the UI during the loading of the images inside those svg elements.

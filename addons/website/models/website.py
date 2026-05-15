@@ -802,6 +802,7 @@ class Website(models.CachedModel):
     @api.model
     def configurator_apply(self, **kwargs):
         website = self.get_current_website()
+        skip_ai = kwargs.get('skip_ai')
         theme_name = kwargs['theme_name']
         theme = self.env['ir.module.module'].search([('name', '=', theme_name)])
         redirect_url = theme.button_choose_theme()
@@ -967,10 +968,12 @@ class Website(models.CachedModel):
 
         # Load suggestion from iap for selected pages
         industry_id = kwargs['industry_id']
-        custom_resources = self._website_api_rpc(
-            '/api/website/2/configurator/custom_resources/%s' % (industry_id if industry_id > 0 else ''),
-            {'theme': theme_name}
-        )
+        custom_resources = {'images': {}}
+        if not skip_ai:
+            custom_resources = self._website_api_rpc(
+                '/api/website/2/configurator/custom_resources/%s' % (industry_id if industry_id > 0 else ''),
+                {'theme': theme_name}
+            )
 
         # Generate text for the pages
         requested_pages = set(pages_views.keys()).union({'homepage'})
@@ -1008,26 +1011,27 @@ class Website(models.CachedModel):
                 for placeholder in placeholders:
                     generated_content[placeholder] = ''
 
-        translated_ratio = html_text_processor._calculate_translation_ratio(generated_content, translated_content)
-        if translated_ratio > 0.8:
-            try:
-                database_id = self.env['ir.config_parameter'].sudo().get_str('database.uuid')
-                response = self._OLG_api_rpc('/api/olg/1/generate_placeholder', {
-                    'placeholders': list(generated_content.keys()),
-                    'lang': website.default_lang_id.name,
-                    'industry': industry,
-                    'database_id': database_id,
-                })
-                name_replace_parser = re.compile(r"XXXX", re.MULTILINE)
-                website_name = re.escape(website.name)
-                for key in generated_content:
-                    if response.get(key):
-                        generated_content[key] = (name_replace_parser.sub(website_name, response[key], 0))
-            except AccessError:
-                # If IAP is broken continue normally (without generating text)
-                pass
-        else:
-            logger.info("Skip AI text generation because translation coverage is too low (%s%%)", translated_ratio * 100)
+        if not skip_ai:
+            translated_ratio = html_text_processor._calculate_translation_ratio(generated_content, translated_content)
+            if translated_ratio > 0.8:
+                try:
+                    database_id = self.env['ir.config_parameter'].sudo().get_str('database.uuid')
+                    response = self._OLG_api_rpc('/api/olg/1/generate_placeholder', {
+                        'placeholders': list(generated_content.keys()),
+                        'lang': website.default_lang_id.name,
+                        'industry': industry,
+                        'database_id': database_id,
+                    })
+                    name_replace_parser = re.compile(r"XXXX", re.MULTILINE)
+                    website_name = re.escape(website.name)
+                    for key in generated_content:
+                        if response.get(key):
+                            generated_content[key] = (name_replace_parser.sub(website_name, response[key], 0))
+                except AccessError:
+                    # If IAP is broken continue normally (without generating text)
+                    pass
+            else:
+                logger.info("Skip AI text generation because translation coverage is too low (%s%%)", translated_ratio * 100)
 
         # Configure the pages
         for index, page_code in enumerate(requested_pages):
