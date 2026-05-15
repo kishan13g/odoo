@@ -167,9 +167,7 @@
             'mass_mailing/static/src/scss/mass_mailing.scss',
             'mass_mailing/static/src/scss/mass_mailing_mobile.scss',
             'mass_mailing/static/src/scss/mass_mailing_mobile_preview.scss',
-            'mass_mailing/static/src/js/mailing_m2o_filter.js',
             'mass_mailing/static/src/js/dynamic_list*/**/*.js',
-            'mass_mailing/static/src/xml/mailing_filter_widget.xml',
             'mass_mailing/static/src/js/tours/**/*',
         ],
         'web.assets_backend_lazy': [
@@ -186,7 +184,6 @@
         ],
         'web.assets_unit_tests': [
             ('include', 'mass_mailing.assets_builder'),
-            'mass_mailing/static/tests/mass_mailing_favourite_filter.test.js',
             'mass_mailing/static/tests/mass_mailing_html_field.test.js',
             'mass_mailing/static/tests/mass_mailing_link_plugin.test.js',
         ],
