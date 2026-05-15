@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import api, fields, models, _
+from odoo.addons.website.helpers.jsonld_builder import JsonLd
 from odoo.tools import mute_logger
 from odoo.tools.urls import urljoin as url_join
 from odoo.tools.translate import html_translate
@@ -13,6 +14,7 @@ class HrJob(models.Model):
         'website.seo.metadata',
         'website.published.multi.mixin',
         'website.searchable.mixin',
+        'website.structured_data.mixin',
     ]
 
     @mute_logger('odoo.addons.base.models.ir_qweb')
@@ -164,3 +166,79 @@ spirit. To be successful, you will have solid solving problem skills.''')
                     job_address.country_id.name,
                 ]))
         return results_data
+
+    def _get_jsonld(self, is_detail_page=False):
+        """Return the list of JsonLd schemas for job post."""
+        schemas = super()._get_jsonld(is_detail_page)
+        if is_detail_page:
+            schemas.append(self._build_job_post_jsonld())
+        return schemas
+
+    def _get_breadcrumb_items(self, is_detail_page=False):
+        """Return breadcrumb items for jobs listing and job detail pages."""
+        items = super()._get_breadcrumb_items(is_detail_page)
+        items.append((self.env._("Jobs"), "/jobs"))
+        if is_detail_page:
+            items.append((self.name, self.website_url))
+        return items
+
+    def _build_job_post_jsonld(self):
+        """Build the detailed ``JobPosting`` schema for a job detail page."""
+        base_url = self.get_base_url()
+        location_type = 'ON_SITE' if self.address_id else 'TELECOMMUTE'
+        contract_type = self.employee_type_id.sudo()
+        schema_data = {
+            "title": self.name,
+            "url": f"{base_url}{self.website_url}",
+            "description": self.website_description,
+            "datePosted": JsonLd.to_iso_datetime(self.create_date),
+            "jobLocationType": location_type,
+            "totalJobOpenings": self.no_of_recruitment,
+            "directApply": True,
+        }
+        if contract_type:
+            schema_data["employmentType"] = contract_type.name
+        if self.department_id and self.department_id.name:
+            schema_data["occupationalCategory"] = self.department_id.name
+
+        nested_schema_data = {
+            "hiringOrganization": JsonLd("Organization", {
+                "@id": f"{base_url}/#organization",
+            }),
+        }
+        if self.department_id and self.department_id.company_id:
+            department_company = self.department_id.company_id
+
+            nested_schema_data["identifier"] = JsonLd(
+                "PropertyValue",
+                {
+                    "name": department_company.name,
+                    "value": f"{department_company.id}-{self.id}",
+                },
+            )
+        country_code = self.company_id.country_id.code
+        if country_code:
+            nested_schema_data["applicantLocationRequirements"] = JsonLd(
+                "Country",
+                {"name": country_code},
+            )
+
+        # Public users cannot read partner addresses; sudo to safely access address fields.
+        address_id = self.address_id.sudo()
+        if address_id:
+            postal_address_schema_data = {}
+            if address_id.street:
+                postal_address_schema_data["streetAddress"] = address_id.street
+            if address_id.city:
+                postal_address_schema_data["addressLocality"] = address_id.city
+            if address_id.zip:
+                postal_address_schema_data["postalCode"] = address_id.zip
+            if address_id.state_id.code:
+                postal_address_schema_data["addressRegion"] = address_id.state_id.code
+            if address_id.country_id.code:
+                postal_address_schema_data["addressCountry"] = address_id.country_id.code
+            if postal_address_schema_data:
+                nested_schema_data["jobLocation"] = JsonLd("Place").add_nested({
+                    "address": JsonLd("PostalAddress", postal_address_schema_data),
+                })
+        return JsonLd("JobPosting", schema_data).add_nested(nested_schema_data)
