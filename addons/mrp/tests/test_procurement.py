@@ -1281,3 +1281,72 @@ class TestProcurement(TestMrpCommon):
         update_quantity_wizard.change_prod_qty()
 
         self.assertEqual(mo_child.product_qty, 1.0)
+
+    def test_component_reservartion_from_child_mos(self):
+        """
+        Check that component moves are reserved from the validation of child mo's
+        in case multiple mo's are linked to a common component move.
+        """
+        final_bom = self.bom_4
+        # Set the component to be in MTO + Manufacture with a batch size of 2
+        component = final_bom.bom_line_ids.product_id
+        mto_route = self.warehouse_1.mto_pull_id.route_id
+        mto_route.action_unarchive()
+        component.write({
+            'is_storable': True,
+            'route_ids': [Command.set(mto_route.ids)]
+        })
+        self.env['mrp.bom'].create({
+            'product_tmpl_id': component.product_tmpl_id.id,
+            'enable_batch_size': True,
+            'batch_size': 5.0,
+        })
+        main_mo = self.env['mrp.production'].create({
+            'product_id': final_bom.product_id.id,
+            'bom_id': final_bom.id,
+            'product_qty': 3.0,
+        })
+        main_mo.action_confirm()
+        self.assertRecordValues(main_mo.move_raw_ids, [{
+            'product_id': component.id, 'quantity': 0.0, 'product_uom_qty': 3.0, 'product_uom': self.uom_dunit.id,  # Requires 30 units
+        }])
+        child_mos = main_mo._get_children()
+        self.assertEqual(len(child_mos), 6)
+        self.assertTrue(all(mo.move_finished_ids.move_dest_ids == main_mo.move_raw_ids for mo in child_mos))
+        # Split the main MO
+        wizard = Form.from_action(self.env, main_mo.action_split())
+        wizard.max_batch_size = 1
+        wizard.save().action_split()
+        sibling_mos = main_mo.production_group_id.production_ids
+        self.assertEqual(len(sibling_mos), 3)
+        # Split the third child MO in 5
+        wizard = Form.from_action(self.env, child_mos[2].action_split())
+        wizard.max_batch_size = 1
+        wizard.save().action_split()
+        self.assertEqual(len(child_mos[2].production_group_id.production_ids), 5)
+        # Check that the reservation process is well behaved with respect to these splits
+        self.assertTrue(all(mo.move_finished_ids.move_dest_ids == sibling_mos.move_raw_ids for mo in child_mos))
+        child_mos[0].button_mark_done()
+        self.assertRecordValues(sibling_mos.move_raw_ids, [
+            {'quantity': 0.5}, {'quantity': 0.0}, {'quantity': 0.0}
+        ])
+        child_mos[1].button_mark_done()
+        self.assertRecordValues(sibling_mos.move_raw_ids, [
+            {'quantity': 1.0}, {'quantity': 0.0}, {'quantity': 0.0}
+        ])
+        child_mos[2].button_mark_done()
+        self.assertRecordValues(sibling_mos.move_raw_ids, [
+            {'quantity': 1.0}, {'quantity': 0.1}, {'quantity': 0.0}
+        ])
+        (child_mos[2].production_group_id.production_ids - child_mos[2]).button_mark_done()
+        self.assertRecordValues(sibling_mos.move_raw_ids, [
+            {'quantity': 1.0}, {'quantity': 0.5}, {'quantity': 0.0}
+        ])
+        child_mos[3].button_mark_done()
+        self.assertRecordValues(sibling_mos.move_raw_ids, [
+            {'quantity': 1.0}, {'quantity': 1.0}, {'quantity': 0.0}
+        ])
+        child_mos[4:].button_mark_done()
+        self.assertRecordValues(sibling_mos.move_raw_ids, [
+            {'quantity': 1.0}, {'quantity': 1.0}, {'quantity': 1.0}
+        ])
