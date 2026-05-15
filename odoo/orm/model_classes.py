@@ -186,9 +186,11 @@ def add_to_registry(registry: Registry, model_def: type[BaseModel]) -> type[Base
             '_inherit_children': OrderedSet(),      # names of children models
             '_inherits_children': set(),            # names of children models
             '_fields__': {},                        # populated in _setup()
+            '_fields_update_order__': {},           # populated in _post_model_setup__()
             '_table_objects': frozendict(),         # populated in _setup()
         })
         model_cls._fields = MappingProxyType(model_cls._fields__)
+        model_cls._fields_update_order = MappingProxyType(model_cls._fields_update_order__)
 
     # determine all the classes the model should inherit from
     bases = LastOrderedSet([model_def])
