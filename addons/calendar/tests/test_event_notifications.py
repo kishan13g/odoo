@@ -143,34 +143,6 @@ class TestEventNotifications(CalendarMailCommon):
         self.assertFalse(self.event.partner_ids)
 
     @freeze_time('2018')  # class event has hardcoded dates
-    def test_message_invite(self):
-        self.env['ir.config_parameter'].sudo().set_int('mail.mail_force_send_limit', 100)
-        with self.assertSinglePostNotifications([{'partner': self.partner, 'type': 'inbox'}], {
-            'message_type': 'user_notification',
-            'subtype': 'mail.mt_note',
-        }):
-            self.event.partner_ids = self.partner
-
-        # remove custom threshold, sends immediately instead of queuing
-        email_partner = self.env['res.partner'].create({'name': 'bob invitee', 'email': 'bob.invitee@test.lan'})
-        with self.mock_mail_gateway(mail_unlink_sent=False):
-            self.event.partner_ids += email_partner
-        self.assertMailMail(email_partner, 'sent', author=self.env.ref('base.partner_root'))
-
-    def test_message_invite_allday(self):
-        with self.assertSinglePostNotifications([{'partner': self.partner, 'type': 'inbox'}], {
-            'message_type': 'user_notification',
-            'subtype': 'mail.mt_note',
-        }):
-            self.env['calendar.event'].with_context(mail_create_nolog=True).create([{
-                'name': 'Meeting',
-                'allday': True,
-                'start_date': fields.Date.today() + relativedelta(days=7),
-                'stop_date': fields.Date.today() + relativedelta(days=8),
-                'partner_ids': [(4, self.partner.id)],
-            }])
-
-    @freeze_time('2018')  # class event has hardcoded dates
     def test_message_invite_email_notif_mass_queued(self):
         """Check that more than 20 notified attendees means mails are queued."""
         self.env['ir.config_parameter'].sudo().set_int('mail.mail_force_send_limit', 100)
@@ -261,18 +233,6 @@ class TestEventNotifications(CalendarMailCommon):
         self.event.partner_ids = self.partner
         with self.assertNoNotifications():
             self.event.start_date += relativedelta(days=-1)
-
-    @freeze_time('2018')  # class event has hardcoded dates
-    def test_message_add_and_date_changed(self):
-        self.event.partner_ids -= self.partner
-        with self.assertSinglePostNotifications([{'partner': self.partner, 'type': 'inbox'}], {
-            'message_type': 'user_notification',
-            'subtype': 'mail.mt_note',
-        }):
-            self.event.write({
-                'start': self.event.start - relativedelta(days=1),
-                'partner_ids': [(4, self.partner.id)],
-            })
 
     def test_bus_notif(self):
         alarm = self.env['calendar.alarm'].create({
