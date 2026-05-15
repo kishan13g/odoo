@@ -10,8 +10,8 @@
             <attribute name="invisible">0</attribute>
         </xpath>
         <xpath expr="//label[@for='serial_prefix_format']" position="before">
-            <field name="hs_code" string="HS Code"/>
-            <field name="country_of_origin"/>
+            <field name="variant_hs_code" invisible="product_variant_count != 1"/>
+            <field name="variant_country_of_origin" invisible="product_variant_count != 1"/>
         </xpath>
     </field>
 </record>
