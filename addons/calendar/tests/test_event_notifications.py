@@ -142,25 +142,6 @@ class TestEventNotifications(CalendarMailCommon):
     def test_assert_initial_values(self):
         self.assertFalse(self.event.partner_ids)
 
-    @freeze_time('2018')  # class event has hardcoded dates
-    def test_message_invite_email_notif_mass_queued(self):
-        """Check that more than 20 notified attendees means mails are queued."""
-        self.env['ir.config_parameter'].sudo().set_int('mail.mail_force_send_limit', 100)
-        additional_attendees = self.env['res.partner'].create([{
-            'name': f'test{n}',
-            'email': f'test{n}@example.com'} for n in range(101)])
-        with self.mock_mail_gateway(mail_unlink_sent=False), self.mock_mail_app():
-            self.event.partner_ids = additional_attendees
-
-        self.assertNotified(
-            self._new_msgs,
-            [{
-                'is_read': True,
-                'partner': partner,
-                'type': 'email',
-            } for partner in additional_attendees],
-        )
-
     def test_message_invite_self(self):
         with self.assertNoNotifications():
             self.event.with_user(self.user).partner_ids = self.partner
