@@ -151,14 +151,17 @@
                 <field name="pos_sequence" widget="handle" nolabel="1"/>
             </field>
             <field name="virtual_available" position="after">
-                <field name="pos_categ_ids"
+                <field 
+                    name="pos_categ_ids"
                     widget="many2many_tags"
                     groups="point_of_sale.group_pos_user"
                     optional="hide"
-                    string="POS Product Category"/>
-                <field name="available_in_pos"
+                />
+                <field
+                    name="available_in_pos"
                     groups="point_of_sale.group_pos_user"
-                    optional="hide"/>
+                    optional="hide"
+                />
             </field>
         </field>
     </record>
