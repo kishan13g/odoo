@@ -1,6 +1,6 @@
 import { onWillRender, reactive, useLayoutEffect, useRef } from "@web/owl2/utils";
 import { markRaw, onPatched } from "@odoo/owl";
-import { hasTouch } from "@web/core/browser/feature_detection";
+import { utils } from "@web/core/ui/ui_service";
 import { areDatesEqual, formatDate, formatDateTime, parseDate, parseDateTime } from "../l10n/dates";
 import { makePopover } from "../popover/popover_hook";
 import { registry } from "../registry";
@@ -187,8 +187,8 @@ export const datetimePickerService = {
                     return targetRef ? targetRef.el : params.target;
                 }
 
-                function isBottomSheet() {
-                    return env.isSmall && hasTouch();
+                function useBottomSheet() {
+                    return utils.useBottomSheet();
                 }
 
                 function isOpen() {
@@ -426,7 +426,7 @@ export const datetimePickerService = {
                     params.createPopover ||
                     function defaultCreatePopover(...args) {
                         let service = popoverService;
-                        if (ui.isSmall && hasTouch()) {
+                        if (utils.useBottomSheet()) {
                             service = bottomSheetService;
                         }
                         return makePopover(service.add, ...args);
@@ -479,7 +479,7 @@ export const datetimePickerService = {
                     shouldFocus = true;
                 });
                 const popover = createPopover(DateTimePickerPopover, {
-                    useBottomSheet: isBottomSheet(),
+                    useBottomSheet: useBottomSheet(),
                     async onClose() {
                         const abort = updateValueFromInputs();
                         if (abort) {
