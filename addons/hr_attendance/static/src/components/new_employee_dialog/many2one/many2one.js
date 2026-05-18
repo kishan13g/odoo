@@ -22,17 +22,24 @@ export class Many2One extends Component {
 
     async loadOptionsSource(input) {
         const employeeName = input;
-        const data = await rpc("/hr_attendance/get_employees_without_badge", {
-            token: this.props.token,
-            name: employeeName,
-        });
+        const data = await rpc('/hr_attendance/get_employees_without_badge', { token: this.props.token , name: employeeName });
+        let options = [];
         if (data?.status === "success") {
-            return data.employees.map((emp) => ({
+            options=data.employees.map(emp => ({
                 data: { id: emp.id },
                 label: emp.name,
                 onSelect: () => this.props.update({ id: emp.id, name: emp.name }),
             }));
         }
-        return [];
+        if (employeeName.length > 0) {
+            options.push({
+                label: `Create employee ${employeeName}`,
+                classList: "o_m2o_dropdown_option",
+                onSelect: () => {
+                    this.props.update({ name: employeeName, isNew: true });
+                },
+            });
+        }
+        return options;
     }
 }

@@ -107,7 +107,7 @@
 }
 
 .o_select_employee{
-    display: flex;
+    display: flex column;
     align-items: center;
     gap: 0.5rem;
     @include media-breakpoint-down(sm){
