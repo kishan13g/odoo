@@ -11,7 +11,7 @@ from odoo import SUPERUSER_ID, api, fields, models
 from odoo.exceptions import AccessError, MissingError
 from odoo.fields import Domain
 from odoo.http import request
-from odoo.tools import BinaryBytes, file_open, ormcache, split_every
+from odoo.tools import SQL, BinaryBytes, file_open, ormcache, split_every
 from odoo.tools.json import scriptsafe as json_scriptsafe
 
 from odoo.addons.website_sale import const
@@ -951,44 +951,59 @@ class Website(models.Model):
             else self.product_page_container
         )
 
-    def _get_website_abandoned_cart(self):
-        return self.search([
-                ("send_abandoned_cart_followup", "=", True),
-                ("cart_recovery_mail_template_id", "!=", False),
-            ])
-
-    def _get_abandoned_cart(self):
-        return self.env["sale.order"].search([
-                ("is_abandoned_cart", "=", True),
-                ("cart_recovery_email_sent", "=", False),
-                ("website_id", "=", self.id),
-                ("date_order", ">=", self.send_abandoned_cart_email_activation_time),
-            ])
-
-    def _send_filtred_abandoned_cart_followup(self, abandoned_carts):
-        """Send abandoned cart follow-up email for the given abandoned carts.
-        This method can be overridden to extend the way abandoned carts are sent
-        """
-        abandoned_carts._cart_recovery_email_send()
-        abandoned_carts.cart_recovery_email_sent = True
-
     @api.model
     def _send_abandoned_cart_followup(self):
-        for website in self._get_website_abandoned_cart():
-            all_abandoned_carts = website._get_abandoned_cart()
-            if not all_abandoned_carts:
-                continue
+        website_domain = Domain("send_abandoned_cart_followup", "=", True) & Domain.OR([
+            Domain(field, "!=", False)
+            for field in self._get_abandoned_cart_followup_template_fields()
+        ])
+        followup_sent_fields = self._get_abandoned_cart_followup_sent_fields()
 
-            if self.env.context.get("ir_cron_progress_id"):
-                self.env["ir.cron"]._commit_progress(remaining=len(all_abandoned_carts))
-            for carts_batch in split_every(10, all_abandoned_carts.ids, self.env["sale.order"].browse):
+        all_abandoned_carts = self.env["sale.order"].search(
+            Domain([("is_abandoned_cart", "=", True), ("website_id", "in", website_domain)])
+            & Domain.custom(
+                to_sql=lambda table: SQL(
+                    "%s >= %s",
+                    table.date_order,
+                    table._join("website_id").send_abandoned_cart_email_activation_time,
+                )
+            )
+            & Domain.OR([Domain(field, "=", False) for field in followup_sent_fields])
+        )
+        if not all_abandoned_carts:
+            return
+
+        if self.env.context.get("ir_cron_progress_id"):
+            self.env["ir.cron"]._commit_progress(remaining=len(all_abandoned_carts))
+
+        # `_filter_can_send_abandoned_cart_mail` has to be called by `website_id`
+        for cart_group in all_abandoned_carts.grouped("website_id").values():
+            for carts_batch in split_every(10, cart_group.ids, self.env["sale.order"].browse):
                 abandoned_carts = carts_batch._filter_can_send_abandoned_cart_mail()
-                # Mark abandoned carts that failed the filter as sent to avoid rechecking them more than
-                # once.
-                (carts_batch - abandoned_carts).cart_recovery_email_sent = True
-                self._send_filtred_abandoned_cart_followup(abandoned_carts)
+                self._send_filtered_abandoned_cart_followup(abandoned_carts)
+                # Mark even abandoned carts that failed the filter as sent to avoid rechecking them
+                # more than once.
+                carts_batch.write({field: True for field in followup_sent_fields})
                 if self.env.context.get("ir_cron_progress_id"):
                     self.env["ir.cron"]._commit_progress(len(carts_batch))
+
+    def _get_abandoned_cart_followup_template_fields(self):
+        return ["cart_recovery_mail_template_id"]
+
+    def _get_abandoned_cart_followup_sent_fields(self):
+        return ["cart_recovery_email_sent"]
+
+    def _send_filtered_abandoned_cart_followup(self, abandoned_carts):
+        """Send abandoned cart follow-up email for the given abandoned carts.
+
+        This method can be overridden to extend the way abandoned carts are sent
+        """
+        # Send via emails
+        abandoned_carts.filtered(
+            lambda cart: (
+                not cart.cart_recovery_email_sent and cart.website_id.cart_recovery_mail_template_id
+            )
+        )._cart_recovery_email_send()
 
     @api.model_create_multi
     def create(self, vals_list):
