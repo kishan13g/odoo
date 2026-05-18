@@ -244,15 +244,15 @@ class PaymentCommon(BaseCommon):
         with patch.object(IrCron, "_commit_progress"), patch.object(IrCron, "_rollback_progress"):
             self.env["payment.data"]._cron_process()  # Use env[] to call a model method
 
-    def _run_post_processing(self, transaction):
-        """Run the post-processing of the given transaction while bypassing the write guard.
+    def _run_post_processing(self, transactions):
+        """Run the post-processing of the given transactions while bypassing the write guard.
 
         Use this method instead of calling `_post_process()` directly in tests.
 
-        :param payment.transaction transaction: The transaction to post-process.
+        :param payment.transaction transactions: The transactions to post-process.
         :rtype: None
         """
-        transaction.with_context(payment_trusted_write=True)._post_process()
+        transactions.with_context(payment_trusted_write=True)._post_process()
 
     def _assert_does_not_raise(self, exception_class, func, *args, **kwargs):
         """Fail if an exception of the provided class is raised when calling the function.
