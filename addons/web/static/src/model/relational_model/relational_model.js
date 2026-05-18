@@ -689,6 +689,26 @@ export class RelationalModel extends Model {
                 }
             });
         }
+
+        const groupByField = config.groupBy?.[0];
+        const fieldName = groupByField?.split(":")[0];
+        const field = fieldName && config.fields[fieldName];
+        if (groupByField?.includes(".") && field?.selection) {
+            groups.sort((a, b) => {
+                if (!a.value !== !b.value) {
+                    return a.value ? -1 : 1;
+                }
+                const aName = a.displayName || "";
+                const bName = b.displayName || "";
+
+                return (
+                    Number(bName[0]?.toUpperCase() === bName[0]) -
+                        Number(aName[0]?.toUpperCase() === aName[0]) ||
+                    aName.localeCompare(bName, undefined, { numeric: true })
+                );
+            });
+        }
+
         config.currentGroups = { params, groups };
 
         return { groups, length };
