@@ -1208,7 +1208,7 @@ class ProductTemplate(models.Model):
         ]
 
     @api.model
-    def _search_get_detail(self, website, order, options):  # noqa: ARG002
+    def _search_get_detail(self, website, order, options):
         domains = [website.sale_product_domain()]
         category = options.get("category")
         tags = options.get("tags")
@@ -1303,6 +1303,7 @@ class ProductTemplate(models.Model):
     def _search_render_results_prices(self, mapping, combination_info):
         if combination_info.get("hide_price"):
             return None
+
         monetary_options = {"display_currency": mapping["search_item_metadata"]["display_currency"]}
         return self.env["ir.qweb.field.monetary"].value_to_html(
             combination_info["price"], monetary_options
