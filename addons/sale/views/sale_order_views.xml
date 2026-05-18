@@ -744,7 +744,7 @@
                                     placeholder="Type to find a product..."/>
                                 <field
                                     name="name"
-                                    string="Product"
+                                    string=""
                                     widget="sol_label_text"
                                     rows="1"
                                     width="350px"

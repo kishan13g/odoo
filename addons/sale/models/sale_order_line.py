@@ -595,7 +595,7 @@ class SaleOrderLine(models.Model):
             if line.display_type:
                 line.product_uom_qty = 0.0
 
-    @api.depends("product_id", "display_type")
+    @api.depends("product_id", "product_template_id", "display_type")
     def _compute_product_uom_id(self):
         # To VFE: Should we raise if user deleted the unit UOM?
         # if we don't then we can't keep it required

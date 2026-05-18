@@ -63,6 +63,7 @@ export class SaleOrderLineListRenderer extends ProductLabelSectionAndNoteListRen
         this.productColumns.push("product_template_id");
 
         useSubEnv({
+            ...this.env,
             shouldCollapse: this.shouldCollapse.bind(this),
         });
     }
@@ -94,6 +95,14 @@ export class SaleOrderLineListRenderer extends ProductLabelSectionAndNoteListRen
             classNames = classNames.replace('o_row_draggable', '');
         }
         return `${classNames} ${this.isCombo(record) ? 'fw-bold' : ''}`;
+    }
+
+    getCellClass(column, record) {
+        const classNames = super.getCellClass(column, record).split(" ");
+        if (column.name == "name" && record.isFieldInvalid("product_template_id")) {
+            classNames.push("o_invalid_cell o_required_modifier");
+        }
+        return classNames.join(" ");
     }
 
     isCellReadonly(column, record) {

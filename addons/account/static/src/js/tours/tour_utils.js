@@ -71,14 +71,13 @@ export function addSectionFromProductCatalog(fieldName = "product_id") {
             trigger: '.o-kanban-button-back',
             run: 'click',
         },
-        ...showProductColumn(fieldName),
         {
             content: "Ensure Section is first row",
             trigger: '.o_section_and_note_list_view tr:nth-child(1).o_is_line_section',
         },
         {
             content: "Ensure Product is second row",
-            trigger: 'tbody tr:nth-child(2) .o_field_product_label_section_and_note_cell:contains("Test Product")',
+            trigger: `tbody tr:nth-child(2) .o_field_widget[name=${fieldName}]:contains("Test Product")`,
         },
     ];
 }

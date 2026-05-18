@@ -44,7 +44,8 @@ registry.category("web_tour.tours").add("sale_tour", {
             trigger: ".ui-menu-item > a:contains('Agrolait')",
             run: "click",
         },
-        ...showProductColumn('product_template_id'),
+        // as we are creating product on the fly in next step, which is not supported in sol_label_text
+        ...showProductColumn("product_template_id"),
         {
             trigger: ".o_field_x2many_list_row_add > button",
             content: _t("Click here to add some products or services to your quotation."),

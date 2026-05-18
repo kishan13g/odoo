@@ -23,12 +23,8 @@ export class SaleLabelTextField extends AccountLabelTextField {
         this.productCols.push("product_template_id");
     }
 
-    get hasVariantColumn() {
-        return this.env.getActiveColumns().some((col) => col.name === "product_id");
-    }
-
     get m2XAutoCompleteModel() {
-        return this.hasVariantColumn ? "product.product" : "product.template";
+        return "product.template";
     }
 
     // this method is available in saleProductMixin but we need it here to be able to handle the
@@ -67,8 +63,7 @@ export class SaleLabelTextField extends AccountLabelTextField {
 
     async updateMany2XProduct(record) {
         const wasCombo = this.isCombo;
-        const fieldName = this.hasVariantColumn ? "product_id" : "product_template_id";
-        await this.props.record.update({ [fieldName]: { id: record.id } });
+        await this.props.record.update({ product_template_id: { id: record.id } });
         if (!this.props.record.data.product_template_id) {
             return;
         }
@@ -77,16 +72,11 @@ export class SaleLabelTextField extends AccountLabelTextField {
         if (wasCombo) {
             await this.props.record.update({ selected_combo_items: JSON.stringify([]) });
         }
-        if (fieldName === "product_id") {
-            this._onProductUpdate();
-        } else {
-            this._onProductTemplateUpdate();
-        }
+        this._onProductTemplateUpdate();
     }
 
     // Hooks for saleProductMixin
     _onProductTemplateUpdate() {}
-    _onProductUpdate() {}
     onEditConfiguration() {}
 }
 

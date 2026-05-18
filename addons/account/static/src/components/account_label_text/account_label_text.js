@@ -89,7 +89,7 @@ export class AccountLabelTextField extends ListTextField {
     }
 
     get canEditProduct() {
-        return this.env.getActiveColumns().some((col) => this.productCols.includes(col.name));
+        return true;
     }
 
     async onMany2XUpdate(records) {
