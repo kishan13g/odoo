@@ -1259,3 +1259,40 @@ class TestSalePrices(SaleCommon):
             order.amount_undiscounted * (100 - self.discount) / 100,
             msg="Pricelist discount should be applied to quotation",
         )
+
+    def test_combo_product_extra_price_currency(self):
+        """Ensure that the extra price for combo products is correctly converted according
+            to the sale order pricelist's currency."""
+        combo = self.env['product.combo'].create([{
+            'name': "Combo",
+            'combo_item_ids': [Command.create({'product_id': self.product.id, 'extra_price': 100})],
+        }])
+        combo_product = self._create_product(
+            name="Combo Product",
+            list_price=10.0,
+            type='combo',
+            combo_ids=[Command.set(combo.ids)],
+        )
+
+        order = self.empty_order
+        combo_line = self.env['sale.order.line'].create({
+            'order_id': order.id,
+            'product_id': combo_product.id,
+        })
+        self.env['sale.order.line'].create([{
+            'order_id': order.id,
+            'product_id': self.product.id,
+            'combo_item_id': combo.combo_item_ids.id,
+            'linked_line_id': combo_line.id,
+        }])
+
+        eur_curr = self._enable_currency('EUR')
+        eur_pricelist = self.env['product.pricelist'].create({
+            'name': 'EUR Pricelist',
+            'currency_id': eur_curr.id,
+        })
+
+        self.assertAlmostEqual(order.amount_total, (100 + 10), 2)
+        order.pricelist_id = eur_pricelist
+        order.action_update_prices()
+        self.assertAlmostEqual(order.amount_total, (100 + 10) * eur_curr.rate, 2)
