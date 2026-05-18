@@ -1,3 +1,5 @@
+import { showProductColumn } from "@account/js/tours/tour_utils";
+
 export function createNewSalesOrder() {
     return [
         {
@@ -40,9 +42,10 @@ export function selectPricelist(pricelistName) {
 
 export function addProduct(productName, rowNumber=1) {
     return [
+        ...showProductColumn("product_template_id"),
         {
             content: `Add product ${productName}`,
-            trigger: 'button:contains("Add Line")',
+            trigger: 'button:contains("Add a product")',
             run: 'click',
         },
         {
@@ -50,7 +53,7 @@ export function addProduct(productName, rowNumber=1) {
             trigger: `.o_data_row:nth-child(${rowNumber})`,
         },
         {
-            trigger: '.o_selected_row textarea.o_input',
+            trigger: '.o_selected_row input',
             run: `edit ${productName}`,
         },
         {
@@ -77,28 +80,25 @@ export function clickSomewhereElse() {
 
 export function checkSOLDescriptionContains(productName, text) {
     // TODO in the future: look directly into the textarea value
-    let trigger = '.o_field_sol_label_text';
+    let trigger = '.o_field_product_label_section_and_note_cell';
     if (productName) {
-        trigger += `:contains("${productName}")`;
+        trigger = `${trigger}:has(:contains("${productName}"), input:value("${productName}"))`;
     }
     if (text) {
-        // for checking multiline comments
-        for (const line of text.split("\n")) {
-            trigger += `:contains("${line}")`;
-        }
+        trigger = `${trigger} .o_input`;
     }
     return { trigger };
 }
 
 export function editLineMatching(productName, text) {
-    const base_step = checkSOLDescriptionContains(productName, text);
+    let base_step = checkSOLDescriptionContains(productName, text);
     base_step['run'] = 'click';
-    return base_step;
+    return [...showProductColumn("product_template_id"), base_step];
 }
 
 export function editConfiguration() {
     return {
-        trigger: '.o_field_sol_label_text button.fa-pencil',
+        trigger: '.o_selected_row button.fa-pencil',
         run: 'click',
     }
 }

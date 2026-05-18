@@ -7,7 +7,6 @@ import {
     triggerHotkey,
 } from "@mail/../tests/mail_test_helpers";
 import { expect, test } from "@odoo/hoot";
-import { press } from "@odoo/hoot-dom";
 import { contains, defineModels, fields, onRpc, models} from "@web/../tests/web_test_helpers";
 import { defineAccountModels } from "./account_test_helpers";
 
@@ -114,10 +113,9 @@ test("Update description on product line", async() => {
         </form>`,
     });
 
-    await contains(".o_field_account_label_text").click();
-    await press("ArrowRight");
-    await press("Enter");
-    await insertText(".o_field_account_label_text textarea.o_input", "testDescription");
+    await click(".o_many2one");
+    await contains("#labelVisibilityButtonId").click();
+    await insertText("textarea[placeholder='Enter a description']", "testDescription");
     await click(".o_form_button_save");
     await expect.waitForSteps(["save"]);
 

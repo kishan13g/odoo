@@ -34,6 +34,22 @@ registry.category("web_tour.tours").add('account_tax_group', {
         trigger: '.ui-menu-item a:contains("Account Tax Group Partner")',
         run: "click",
     },
+    // Show product column
+    {
+        content: "Open line fields list",
+        trigger: ".o_optional_columns_dropdown_toggle",
+        run: "click"
+    },
+    {
+        content: "Show product column",
+        trigger: '.o-dropdown-item input[name="product_id"]',
+        run: "click"
+    },
+    {
+        content: "Close line fields list",
+        trigger: ".o_optional_columns_dropdown_toggle",
+        run: "click"
+    },
     // Add First product
     {
         content: "Add items",
@@ -42,7 +58,7 @@ registry.category("web_tour.tours").add('account_tax_group', {
     },
     {
         content: "Select input",
-        trigger: 'div[name="invoice_line_ids"] .o_selected_row .o_field_account_label_text textarea.o_input',
+        trigger: 'div[name="invoice_line_ids"] .o_selected_row .o_list_many2one[name="product_id"] input',
         run: "edit Account Tax Group Product",
     },
     {
