@@ -140,14 +140,11 @@ export class SelectMenu extends Component {
         this.menuRef = useChildRef();
         this.choicesRef = useRef("choicesRef");
         this.props.menuRef?.(this.menuRef);
-        this.debouncedOnInput = useDebounced((ev) => {
+        this.debouncedOnInput = useDebounced(() => {
             if (!this.dropdownState.isOpen) {
                 this.dropdownState.open();
             }
-            const searchString = ev.target.value;
-            this.state.searchValue = searchString;
-            delete this.pendingValue;
-            this.onInput(searchString);
+            this.onInput(this.state.searchValue);
         }, DEBOUNCED_DELAY);
         this.dropdownState = useDropdownState();
 
@@ -209,14 +206,11 @@ export class SelectMenu extends Component {
     }
 
     handleInputDebounced(ev) {
-        this.pendingValue = ev.target.value;
-        this.debouncedOnInput(ev);
+        this.state.searchValue = ev.target.value;
+        this.debouncedOnInput();
     }
 
     get displayValue() {
-        if (this.pendingValue) {
-            return this.pendingValue;
-        }
         return this.state.searchValue === null
             ? this.selectedChoice?.label || ""
             : this.state.searchValue;
@@ -304,8 +298,12 @@ export class SelectMenu extends Component {
         if (this.displayInputInToggler) {
             this.state.isFocused = false;
         }
-        if (ev.target.value === "" && this.canDeselect && !this.props.multiSelect) {
-            this.onInputClear();
+        if (ev.target.value === "" && !this.props.multiSelect) {
+            if (this.canDeselect) {
+                this.onInputClear();
+            } else {
+                this.state.searchValue = null;
+            }
         }
     }
 
