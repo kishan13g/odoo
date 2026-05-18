@@ -24,6 +24,7 @@ class TestUi(HttpCaseWithUserDemo, TestWebsiteEventSaleCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+
         cls.env.ref('payment.payment_provider_transfer').write({
             'state': 'enabled',
             'is_published': True,

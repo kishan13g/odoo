@@ -67,7 +67,7 @@
     </template>
 
     <template id="custom_payment_transfer_details">
-        <div class="d-flex flex-column gap-3 pt-2 pb-3">
+        <div class="d-flex flex-column gap-3 pt-2">
             <t
                 t-set="bank_details"
                 t-value="tx.provider_id.sudo()._get_custom_provider_bank_details()"
