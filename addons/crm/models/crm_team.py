@@ -63,6 +63,7 @@ class CrmTeam(models.Model):
     def _compute_lead_unassigned_count(self):
         leads_data = self.env['crm.lead']._read_group([
             ('team_id', 'in', self.ids),
+            ('type', '=', 'opportunity'),
             ('user_id', '=', False),
         ], ['team_id'], ['__count'])
         counts = {team.id: count for team, count in leads_data}
