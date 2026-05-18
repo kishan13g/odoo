@@ -67,11 +67,11 @@ class TestWebsiteAssets(odoo.tests.HttpCase):
     def test_02_t_cache_invalidation(self):
         self.authenticate(None, None)
         page = self.url_open('/').text # add to cache
-        public_assets_links = re.findall(r'(/web/assets/\d+/\w{7}/web.assets_frontend\..+)"/>', page)
+        public_assets_links = re.findall(r'(/web/assets/\w{7}/web.assets_frontend\..+)"/>', page)
         self.assertTrue(public_assets_links)
         self.authenticate('admin', 'admin')
         page = self.url_open('/').text
-        admin_assets_links = re.findall(r'(/web/assets/\d+/\w{7}/web.assets_frontend\..+)"/>', page)
+        admin_assets_links = re.findall(r'(/web/assets/\w{7}/web.assets_frontend\..+)"/>', page)
         self.assertTrue(admin_assets_links)
 
         self.assertEqual(public_assets_links, admin_assets_links)
@@ -87,7 +87,7 @@ class TestWebsiteAssets(odoo.tests.HttpCase):
         self.assertNotEqual(write_dates, snippets.mapped('write_date'))
 
         page = self.url_open('/').text
-        new_admin_assets_links = re.findall(r'(/web/assets/\d+/\w{7}/web.assets_frontend\..+)"/>', page)
+        new_admin_assets_links = re.findall(r'(/web/assets/\w{7}/web.assets_frontend\..+)"/>', page)
         self.assertTrue(new_admin_assets_links)
 
         self.assertEqual(public_assets_links, admin_assets_links)
@@ -96,7 +96,7 @@ class TestWebsiteAssets(odoo.tests.HttpCase):
         self.authenticate(None, None)
         page = self.url_open('/').text
 
-        new_public_assets_links = re.findall(r'(/web/assets/\d+/\w{7}/web.assets_frontend\..+)"/>', page)
+        new_public_assets_links = re.findall(r'(/web/assets/\w{7}/web.assets_frontend\..+)"/>', page)
         self.assertEqual(new_admin_assets_links, new_public_assets_links, "caches should have been invalidated for public user too")
 
     def test_invalid_unlink(self):
