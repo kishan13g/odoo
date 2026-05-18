@@ -245,9 +245,9 @@ export class MoveNodePlugin extends Plugin {
         }
         return elems;
     }
-    getDroppableElements(draggableNode) {
+    getDroppableElements(draggableNodes) {
         return this.getMovableElements().filter(
-            (node) => !closestElement(node.parentElement, (n) => n === draggableNode)
+            (node) => !closestElement(node.parentElement, (n) => draggableNodes.includes(n))
         );
     }
     setMovableElement(movableElement) {
@@ -329,23 +329,62 @@ export class MoveNodePlugin extends Plugin {
             this.smoothScrollOnDrag && this.smoothScrollOnDrag.destroy();
             // TODO: This should be made more generic, one hook for the entire
             // editable with each element handled.
+            let movableElements;
             this.smoothScrollOnDrag = useNativeDraggable(simpleDraggableHook, {
                 ref: { el: this.widgetContainer },
                 elements: ".oe-sidewidget-move",
-                onDragStart: () => this.startDropzones(movableElement, containerRect),
-                onDragEnd: () => this._stopDropzones(movableElement),
+                onDragStart: () => this.startDropzones(movableElements, containerRect),
+                onDragEnd: () => this._stopDropzones(movableElements),
                 helper: () => {
-                    const container =
-                        movableElement.tagName === "LI"
-                            ? movableElement.parentElement.cloneNode(false)
-                            : document.createElement("div");
-                    if (container.tagName === "OL") {
-                        const originalIndex = childNodeIndex(movableElement) + 1;
-                        container.setAttribute("start", originalIndex);
+                    const targetedBlocks = [
+                        ...this.dependencies.selection.getTargetedBlocks(),
+                        ...this.editable.querySelectorAll(".o_selected_table"),
+                    ];
+                    if (!targetedBlocks.includes(movableElement)) {
+                        movableElements = [movableElement];
+                    } else {
+                        const validElements = this.getMovableElements();
+                        movableElements = targetedBlocks
+                            .filter((el) => validElements.includes(el))
+                            .filter(
+                                (el, _, arr) =>
+                                    !arr.some(
+                                        (candidate) => candidate !== el && candidate.contains(el)
+                                    )
+                            );
                     }
-                    container.append(movableElement.cloneNode(true));
+                    const container = document.createElement("div");
+                    let totalHeight = 0;
+                    // Group consecutive LI elements under their parent list
+                    const processedLists = new Set();
+                    for (const el of movableElements) {
+                        if (el.tagName === "LI") {
+                            const parentList = el.parentElement;
+                            if (processedLists.has(parentList)) {
+                                continue;
+                            }
+                            processedLists.add(parentList);
+                            const selectedItems = movableElements.filter(
+                                (e) => e.tagName === "LI" && e.parentElement === parentList
+                            );
+                            const listClone = parentList.cloneNode(false);
+                            if (parentList.tagName === "OL") {
+                                const firstSelectedIndex = childNodeIndex(selectedItems[0]) + 1;
+                                listClone.setAttribute("start", firstSelectedIndex);
+                            }
+                            for (const item of selectedItems) {
+                                listClone.append(item.cloneNode(true));
+                                totalHeight += item.getBoundingClientRect().height;
+                            }
+                            container.append(listClone);
+                        } else {
+                            container.append(el.cloneNode(true));
+                            totalHeight += el.getBoundingClientRect().height;
+                        }
+                    }
+
                     const style = getComputedStyle(movableElement);
-                    container.style.height = style.height;
+                    container.style.height = `${totalHeight}px`;
                     container.style.width = style.width;
                     container.style.paddingLeft = "25px";
                     container.style.opacity = "0.4";
@@ -361,9 +400,9 @@ export class MoveNodePlugin extends Plugin {
         this.moveWidget = undefined;
         this.currentMovableElement = undefined;
     }
-    startDropzones(movableElement, containerRect, directions = ["north", "south"]) {
+    startDropzones(movableElements, containerRect, directions = ["north", "south"]) {
         this.removeMoveWidget();
-        const elements = this.getDroppableElements(movableElement);
+        const elements = this.getDroppableElements(movableElements);
 
         this.dropzonesContainer.replaceChildren();
         this.editable.classList.add("oe-editor-dragging");
@@ -464,7 +503,7 @@ export class MoveNodePlugin extends Plugin {
             this.dropzoneHintContainer.append(dropzoneHintBox);
         }
     }
-    _stopDropzones(movableElement) {
+    _stopDropzones(movableElements) {
         this.editable.classList.remove("oe-editor-dragging");
         this.dropzonesContainer.replaceChildren();
         this.dropzoneHintContainer.replaceChildren();
@@ -472,34 +511,40 @@ export class MoveNodePlugin extends Plugin {
         if (this._currentDropHintElementPosition) {
             const [position, focusElelement] = this._currentDropHintElementPosition;
             this._currentDropHintElementPosition = undefined;
-            const previousParent = movableElement.parentElement;
+            const previousParents = new Set();
 
             const isFocusInsideList = ["UL", "OL"].includes(focusElelement?.parentElement?.tagName);
-            if (movableElement.tagName === "LI" && !isFocusInsideList) {
-                // If LI is moved outside a list, wrap it in UL/OL (previous parent)
-                const wrapperList = previousParent.cloneNode(false);
-                wrapperList.appendChild(movableElement);
-                movableElement = wrapperList;
-            } else if (movableElement.tagName !== "LI" && isFocusInsideList) {
-                // If non-LI element is moved into a list, wrap it in a LI
-                const wrapperLI = this.document.createElement("LI");
-                wrapperLI.appendChild(movableElement);
-                movableElement = wrapperLI;
-            }
-            if (position === "top") {
-                focusElelement.before(movableElement);
-            } else if (position === "bottom") {
-                focusElelement.after(movableElement);
-            }
-            if (previousParent.innerHTML.trim() === "") {
-                if (["UL", "OL"].includes(previousParent.tagName)) {
-                    previousParent.remove();
-                } else {
-                    const baseContainer = this.dependencies.baseContainer.createBaseContainer();
-                    previousParent.append(baseContainer);
+            for (const i in movableElements) {
+                if (movableElements[i].tagName === "LI" && !isFocusInsideList) {
+                    // If LI is moved outside a list, wrap it in UL/OL (previous parent)
+                    const previousParent = movableElements[i].parentElement;
+                    previousParents.add(previousParent);
+                    const wrapperList = previousParent.cloneNode(false);
+                    wrapperList.appendChild(movableElements[i]);
+                    movableElements[i] = wrapperList;
+                } else if (movableElements[i].tagName !== "LI" && isFocusInsideList) {
+                    // If non-LI element is moved into a list, wrap it in a LI
+                    const wrapperLI = this.document.createElement("LI");
+                    wrapperLI.appendChild(movableElements[i]);
+                    movableElements[i] = wrapperLI;
                 }
             }
-            const selectionPosition = endPos(movableElement);
+            if (position === "top") {
+                focusElelement.before(...movableElements);
+            } else if (position === "bottom") {
+                focusElelement.after(...movableElements);
+            }
+            for (const previousParent of previousParents) {
+                if (previousParent.innerHTML.trim() === "") {
+                    if (["UL", "OL"].includes(previousParent.tagName)) {
+                        previousParent.remove();
+                    } else {
+                        const baseContainer = this.dependencies.baseContainer.createBaseContainer();
+                        previousParent.append(baseContainer);
+                    }
+                }
+            }
+            const selectionPosition = endPos(movableElements.pop());
             this.dependencies.selection.setSelection({
                 anchorNode: selectionPosition[0],
                 anchorOffset: selectionPosition[1],
