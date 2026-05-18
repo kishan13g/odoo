@@ -340,10 +340,13 @@ class TestArManual(common.TestArCommon):
         self.assertAlmostEqual(l10n_ar_values['price_net'], 5196.5)
 
     def test_l10n_ar_vat_with_non_numeric_value(self):
+        partner = self.env['res.partner'].create({
+            'name': 'AR DNI partner',
+            'country_id': self.env.ref('base.ar').id,
+            'additional_identifiers': {'AR_DNI': '12345678'},
+        })
         with self.assertRaises(ValidationError) as e:
-            with Form(self.partner) as partner_form:
-                partner_form.l10n_latam_identification_type_id = self.env.ref("l10n_ar.it_dni")
-                partner_form.vat = "test"
+            partner.vat = "test"
         self.assertIn('Only numbers allowed for "DNI"', str(e.exception))
 
     def test_l10n_ar_get_invoice_totals_for_report_refund_with_same_code(self):

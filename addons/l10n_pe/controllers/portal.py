@@ -2,10 +2,10 @@
 
 from odoo.http import request, route
 
-from odoo.addons.l10n_latam_base.controllers.portal import L10nLatamBasePortalAccount
+from odoo.addons.portal.controllers.portal import CustomerPortal
 
 
-class L10nPEPortalAccount(L10nLatamBasePortalAccount):
+class L10nPEPortalAccount(CustomerPortal):
 
     def _is_peru_company(self):
         return request.env.company.country_code == 'PE'
@@ -25,12 +25,6 @@ class L10nPEPortalAccount(L10nLatamBasePortalAccount):
         if self._is_peru_company() and country_sudo.code == 'PE':
             mandatory_fields.add('l10n_pe_district')
         return mandatory_fields
-
-    def _l10n_get_default_identification_type_id(self):
-        return (
-            (self.env.company.country_code == 'PE' and request.env.ref('l10n_pe.it_DNI'))
-            or super()._l10n_get_default_identification_type_id()
-        )
 
     @route(
         '/portal/city_infos/<model("res.city"):city>',

@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-from odoo.exceptions import ValidationError
-from odoo import api, fields, models, _
+from odoo import api, fields, models
 
 
 class ResPartner(models.Model):
@@ -26,19 +25,23 @@ class ResPartner(models.Model):
     def _commercial_fields(self):
         return super()._commercial_fields() + ['l10n_cl_sii_taxpayer_type']
 
-    def _run_check_identification(self, validation='error'):
-        """ We format the RUN thing (actually, it could just use the parent method)"""
-        l10n_cl_partners = self.filtered(lambda p: p.vat and len(p.vat) > 2 and p.country_code == 'CL')
-        if l10n_cl_partners:
-            identification_types = [self.env.ref('l10n_cl.it_RUN').id]
-            for partner in l10n_cl_partners.filtered(lambda p: p.l10n_latam_identification_type_id.id in identification_types):
-                partner.vat = partner.format_vat_cl(partner.vat)
+    def _l10n_cl_get_identifier_types(self):
+        """ CL-applicable additional identifier keys (RUN, FOREIGN_ID, PASSPORT, …),
+        resolved dynamically from the centralized catalog so new identifiers added there
+        are picked up without touching the report. """
+        return self.get_available_additional_identifiers_metadata('CL').keys()
 
-                if validation == 'error':
-                    if not partner._check_vat_number('CL', partner.vat):
-                        raise ValidationError(_('The format of your RUN is not valid.  It should be like 76086428-5.'))
+    def _l10n_cl_get_id_number(self):
+        """ Return the document number to report for this partner (RUT, RUN, DNI, …). """
+        return self._get_additional_identifier_number(self._l10n_cl_get_identifier_types(), fallback_vat=False)
 
-        return super(ResPartner, self - l10n_cl_partners)._run_check_identification(validation=validation)
+    def _l10n_cl_get_id_label(self):
+        """ Return the label of the partner's primary identification (RUT, RUN, DNI, …)
+        for use on CL invoice/report documents. Empty when nothing is set. """
+        return self._get_additional_identifier_label(
+            self._l10n_cl_get_identifier_types(),
+            domestic_country='CL', domestic_label='RUT', foreign_fallback_key='FOREIGN_ID',
+        )
 
     def _format_dotted_vat_cl(self, vat):
         vat_l = vat.split('-')

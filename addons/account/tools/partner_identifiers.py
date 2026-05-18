@@ -3,25 +3,38 @@ from stdnum import (
     lei,
 )
 
+from stdnum.ar import cuit as ar_cuit
 from stdnum.at import uid as at_en
 from stdnum.au import acn as au_acn
 from stdnum.be import vat as be_vat
-from stdnum.br import cpf as br_cn
+from stdnum.br import cnpj as br_cnpj, cpf as br_cn
 from stdnum.ch import uid as ch_uid
+from stdnum.cl import rut as cl_rut
 from stdnum.dk import cvr as dk_cvr
+from stdnum.do import cedula as do_cedula, rnc as do_rnc
+from stdnum.ec import ci as ec_ci, ruc as ec_ruc
 from stdnum.ee import registrikood as ee_en
 from stdnum.eu import vat as eu_vat
 from stdnum.fi import ytunnus as fi_en
 from stdnum.fr import nir as fr_cn, siret as fr_siret, siren as fr_siren
+from stdnum.gt import nit as gt_nit
 from stdnum.jp import cn as jp_en
 from stdnum.lv import pvn as lv_en
 from stdnum.ma import ice as ma_ice
 from stdnum.no import orgnr as no_en
+from stdnum.pe import cui as pe_cui, ruc as pe_ruc
 from stdnum.se import orgnr as se_en
 from stdnum.sg import uen as sg_en
+from stdnum.uy import rut as uy_rut
 
 from odoo.tools.translate import LazyTranslate
-from odoo.addons.account.tools.partner_identifier_validation import nl_kvk_validate, nl_oin_validate
+from odoo.addons.account.tools.partner_identifier_validation import (
+    gt_cui_validate,
+    nl_kvk_validate,
+    nl_oin_validate,
+    uy_ci_validate,
+    uy_nie_validate,
+)
 from odoo.addons.account.tools.country_groups import FR_AND_DOM_TOM, SEPA_COUNTRIES
 
 
@@ -66,9 +79,254 @@ IDENTIFIERS_METADATA = {
         'category': 'TIN',
         'countries': ['AL'],
     },
+    'AR_AN': {
+        'sequence': 230,
+        'label': _lt('AN'),
+        'help': _lt('Birth certificate / Acta de nacimiento.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CBA': {
+        'sequence': 121,
+        'label': _lt('CBA'),
+        'help': _lt('CI Buenos Aires.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CCAT': {
+        'sequence': 122,
+        'label': _lt('CCat'),
+        'help': _lt('CI Catamarca.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CCHA': {
+        'sequence': 136,
+        'label': _lt('CICha'),
+        'help': _lt('CI Chaco.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CCHU': {
+        'sequence': 137,
+        'label': _lt('CIChu'),
+        'help': _lt('CI Chubut.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CCOR': {
+        'sequence': 123,
+        'label': _lt('CCor'),
+        'help': _lt('CI Córdoba.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CCORR': {
+        'sequence': 124,
+        'label': _lt('CCorr'),
+        'help': _lt('CI Corrientes.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CDI': {
+        'sequence': 210,
+        'label': _lt('CDI'),
+        'help': _lt('Identification Code.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CDM': {
+        'sequence': 250,
+        'label': _lt('CdM'),
+        'help': _lt('Migration Certificate / Certificado de migración.'),
+        'countries': ['AR'],
+    },
+    'AR_CIBAR': {
+        'sequence': 240,
+        'label': _lt('CIBAR'),
+        'help': _lt('CI Bs. As. RNP.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CIER': {
+        'sequence': 125,
+        'label': _lt('CIER'),
+        'help': _lt('CI Entre Ríos.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CIF': {
+        'sequence': 138,
+        'label': _lt('CIF'),
+        'help': _lt('CI Formosa.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CIJ': {
+        'sequence': 126,
+        'label': _lt('CIJ'),
+        'help': _lt('CI Jujuy.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CILP': {
+        'sequence': 141,
+        'label': _lt('CILP'),
+        'help': _lt('CI La Pampa.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CILR': {
+        'sequence': 128,
+        'label': _lt('CILR'),
+        'help': _lt('CI La Rioja.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CIMEN': {
+        'sequence': 127,
+        'label': _lt('CIMen'),
+        'help': _lt('CI Mendoza.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CIMIS': {
+        'sequence': 139,
+        'label': _lt('CIMis'),
+        'help': _lt('CI Misiones.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CIN': {
+        'sequence': 140,
+        'label': _lt('CIN'),
+        'help': _lt('CI Neuquén.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CIRN': {
+        'sequence': 142,
+        'label': _lt('CIRN'),
+        'help': _lt('CI Río Negro.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CIS': {
+        'sequence': 129,
+        'label': _lt('CIS'),
+        'help': _lt('CI Salta.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CISC': {
+        'sequence': 143,
+        'label': _lt('CISC'),
+        'help': _lt('CI Santa Cruz.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CISDE': {
+        'sequence': 134,
+        'label': _lt('CISdE'),
+        'help': _lt('CI Santiago del Estero.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CISF': {
+        'sequence': 133,
+        'label': _lt('CISF'),
+        'help': _lt('CI Santa Fe.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CISJ': {
+        'sequence': 130,
+        'label': _lt('CISJ'),
+        'help': _lt('CI San Juan.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CISL': {
+        'sequence': 131,
+        'label': _lt('CISL'),
+        'help': _lt('CI San Luis.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CIT': {
+        'sequence': 135,
+        'label': _lt('CIT'),
+        'help': _lt('CI Tucumán.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CITDF': {
+        'sequence': 144,
+        'label': _lt('CITdF'),
+        'help': _lt('CI Tierra del Fuego.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CPF': {
+        'sequence': 120,
+        'label': _lt('CPF'),
+        'help': _lt('CI Federal Police.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_CUIL': {
+        'sequence': 30,
+        'label': _lt('CUIL'),
+        'help': _lt('Unique Labor Identification Code (Código Único de Identificación Laboral).'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
     'AR_CUIT': {
+        'sequence': 10,
+        'label': _lt('CUIT'),
+        'help': _lt('Unique Tax Identification Code (Código Único de Identificación Tributaria).'),
         'placeholder': '20055361682',
         'category': 'TIN',
+        'validation_function': ar_cuit.validate,
+        'countries': ['AR'],
+    },
+    'AR_DNI': {
+        'sequence': 20,
+        'label': _lt('DNI'),
+        'help': _lt('National Identity Card (Documento Nacional de Identidad).'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_ET': {
+        'sequence': 220,
+        'label': _lt('ET'),
+        'help': _lt('Pending (en trámite).'),
+        'countries': ['AR'],
+    },
+    'AR_LC': {
+        'sequence': 200,
+        'label': _lt('LC'),
+        'help': _lt('Libreta cívica.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_LE': {
+        'sequence': 190,
+        'label': _lt('LE'),
+        'help': _lt('Libreta de enrolamiento.'),
+        'category': 'CN',
+        'countries': ['AR'],
+    },
+    'AR_SIGD': {
+        'sequence': 110,
+        'label': _lt('SIGD'),
+        'help': _lt('Unidentified / global daily sales (Sin identificar / venta global diaria).'),
+        'countries': ['AR'],
+    },
+    'AR_UPAPP': {
+        'sequence': 260,
+        'label': _lt('UpApP'),
+        'help': _lt('Used by Anses for Padrón.'),
         'countries': ['AR'],
     },
     'AT_EN': {
@@ -138,9 +396,11 @@ IDENTIFIERS_METADATA = {
         'countries': ['BG'],
     },
     'BR_TIN': {  # CNPJ
+        'label': _lt('CNPJ'),
         'placeholder': _lt('16.727.230/0001-97'),
         'help': _lt('Brazilian company identification number. 14 digits.'),
         'category': 'TIN',
+        'validation_function': br_cnpj.validate,
         'countries': ['BR'],
     },
     'BR_CN': {  # CPF
@@ -148,6 +408,7 @@ IDENTIFIERS_METADATA = {
         'label': _lt('CPF'),
         'placeholder': _lt('390.533.447-05'),
         'help': _lt('Brazilian individual identification number.'),
+        'category': 'CN',
         'validation_function': br_cn.validate,
         'countries': ['BR'],
     },
@@ -167,12 +428,28 @@ IDENTIFIERS_METADATA = {
         'category': 'VAT',
         'countries': ['CH'],
     },
+    'CL_RUN': {
+        'sequence': 12,
+        'label': _lt('RUN'),
+        'help': _lt('Registration.'),
+        'placeholder': '12345678-5',
+        'category': 'CN',
+        'validation_function': cl_rut.validate,
+        'countries': ['CL'],
+    },
     'CL_RUT': {
+        'sequence': 11,
+        'label': _lt('RUT'),
+        'help': _lt('RUT'),
         'placeholder': '76086428-5',
         'category': 'TIN',
+        'validation_function': cl_rut.validate,
         'countries': ['CL'],
     },
     'CO_NIT': {
+        'sequence': 1,
+        'label': _lt('NIT'),
+        'help': _lt('Número de Identificación Tributaria (Colombian company tax ID).'),
         'placeholder': '213123432-1',
         'category': 'TIN',
         'countries': ['CO'],
@@ -246,14 +523,40 @@ IDENTIFIERS_METADATA = {
         'category': 'VAT',
         'countries': ['DK'],
     },
-    'DO_RNC': {
-        'placeholder': _lt('1-01-85004-3 or 101850043'),
-        'category': 'TIN',
+    'DO_CEDULA': {
+        'sequence': 2,
+        'label': _lt('Cédula'),
+        'help': _lt('Dominican Republic national identification number.'),
+        'placeholder': '00113918205',
+        'category': 'CN',
+        'validation_function': do_cedula.validate,
         'countries': ['DO'],
     },
+    'DO_RNC': {
+        'sequence': 1,
+        'label': _lt('RNC'),
+        'help': _lt('Registro Nacional del Contribuyente.'),
+        'placeholder': _lt('1-01-85004-3 or 101850043'),
+        'category': 'TIN',
+        'validation_function': do_rnc.validate,
+        'countries': ['DO'],
+    },
+    'EC_DNI': {
+        'sequence': 20,
+        'label': _lt('Cédula'),
+        'help': _lt('Citizenship card or Identity Card.'),
+        'placeholder': '1714616123',
+        'category': 'CN',
+        'validation_function': ec_ci.validate,
+        'countries': ['EC'],
+    },
     'EC_RUC': {
+        'sequence': 10,
+        'label': _lt('RUC'),
+        'help': _lt('Single Taxpayer Registration.'),
         'placeholder': _lt('1792060346001 or 1792060346'),
         'category': 'TIN',
+        'validation_function': ec_ruc.validate,
         'countries': ['EC'],
     },
     'EE_EN': {
@@ -349,9 +652,22 @@ IDENTIFIERS_METADATA = {
         'category': 'VAT',
         'countries': ['GR'],
     },
+    'GT_CUI': {
+        'sequence': 31,
+        'label': _lt('CUI'),
+        'help': _lt('Guatemalan unique identification code.'),
+        'placeholder': '1234567890101',
+        'category': 'CN',
+        'validation_function': gt_cui_validate,
+        'countries': ['GT'],
+    },
     'GT_NIT': {
+        'sequence': 32,
+        'label': _lt('NIT'),
+        'help': _lt('Número de Identificación Tributaria'),
         'placeholder': '576937K',
         'category': 'TIN',
+        'validation_function': gt_nit.validate,
         'countries': ['GT'],
     },
     'HR_EN': {
@@ -607,16 +923,84 @@ IDENTIFIERS_METADATA = {
         'category': 'GST',
         'countries': ['NZ'],
     },
+    'PE_CPP': {
+        'sequence': 140,
+        'label': _lt('License Permit Temp. Perman.'),
+        'help': _lt('Carné Permiso Temp. Perman.'),
+        'countries': ['PE'],
+    },
     'PE_CUI': {  # CUI <-> RUT : to_ruc/to_dni
         'sequence': 10,
         'label': _lt('Company registry'),
         'help': _lt('Peruvian unique taxpayer registry number (RUC).'),
         'placeholder': '101174102',
+        'category': 'EN',
+        'countries': ['PE'],
+    },
+    'PE_DIC': {
+        'sequence': 105,
+        'label': _lt('Diplomatic Identity Card'),
+        'help': _lt('Cédula Diplomática de identidad.'),
+        'category': 'CN',
+        'countries': ['PE'],
+    },
+    'PE_DNI': {
+        'sequence': 82,
+        'label': _lt('DNI'),
+        'help': _lt('National Identity Document.'),
+        'placeholder': '40000004',
+        'category': 'CN',
+        'validation_function': pe_cui.validate,
+        'countries': ['PE'],
+    },
+    'PE_IDCR': {
+        'sequence': 110,
+        'label': _lt('Identity document of the country of residence'),
+        'countries': ['PE'],
+    },
+    'PE_IN': {
+        'sequence': 120,
+        'label': _lt('Identification Number'),
+        'help': _lt('IN - Doc Trib PP. JJ.'),
+        'countries': ['PE'],
+    },
+    'PE_NDTD': {
+        'sequence': 86,
+        'label': _lt('Non-Domiciled Tax Document'),
+        'help': _lt('Document without RUC from another country.'),
+        'countries': ['PE'],
+    },
+    'PE_PTP': {
+        'sequence': 130,
+        'label': _lt('PTP'),
+        'help': _lt('Temporary Residence Permit (Permiso de residencia temporal).'),
         'countries': ['PE'],
     },
     'PE_RUC': {
+        'sequence': 10,
+        'label': _lt('RUC'),
+        'help': _lt('Taxpayer Identification Number.'),
         'placeholder': _lt('10XXXXXXXXY or 20XXXXXXXXY or 15XXXXXXXXY or 16XXXXXXXXY or 17XXXXXXXXY'),
         'category': 'TIN',
+        'validation_function': pe_ruc.validate,
+        'countries': ['PE'],
+    },
+    'PE_SP': {
+        'sequence': 135,
+        'label': _lt('Safe Passage'),
+        'help': _lt('Salvoconducto.'),
+        'countries': ['PE'],
+    },
+    'PE_TAM': {
+        'sequence': 125,
+        'label': _lt('TAM'),
+        'help': _lt('Andean Immigration Card.'),
+        'countries': ['PE'],
+    },
+    'PE_TIN': {
+        'sequence': 115,
+        'label': _lt('Tax Identification Number'),
+        'help': _lt('TIN – Doc Trib PP.NN.'),
         'countries': ['PE'],
     },
     'PH_TIN': {
@@ -739,9 +1123,48 @@ IDENTIFIERS_METADATA = {
         'category': 'TIN',
         'countries': ['US'],
     },
+    'UY_CI': {
+        'sequence': 40,
+        'label': _lt('CI'),
+        'help': _lt('Cédula de Identidad (Uruguayan ID card).'),
+        'placeholder': '3:402.010-1',
+        'category': 'CN',
+        'validation_function': uy_ci_validate,
+        'countries': ['UY'],
+    },
+    'UY_DNI': {
+        'sequence': 70,
+        'label': _lt('DNI'),
+        'help': _lt('Documento Nacional de Identidad (AR, BR, CL or PY).'),
+        'countries': ['UY'],
+    },
+    'UY_NIE': {
+        'sequence': 10,
+        'label': _lt('NIE'),
+        'help': _lt('Foreigner Identity Number.'),
+        'placeholder': '93:402.010-1',
+        'validation_function': uy_nie_validate,
+        'countries': ['UY'],
+    },
+    'UY_NIFE': {
+        'sequence': 80,
+        'label': _lt('NIFE'),
+        'help': _lt('Foreign tax identification number.'),
+        'countries': ['UY'],
+    },
+    'UY_OTR': {
+        'sequence': 50,
+        'label': _lt('Otros'),
+        'help': _lt('Other identification document.'),
+        'countries': ['UY'],
+    },
     'UY_RUT': {
+        'sequence': 30,
+        'label': _lt('RUT'),
+        'help': _lt('Registro Único Tributario / Registro Único de Contribuyente.'),
         'placeholder': _lt("211003420017"),
         'category': 'TIN',
+        'validation_function': uy_rut.validate,
         'countries': ['UY'],
     },
     'VA_VAT': {
@@ -766,6 +1189,20 @@ IDENTIFIERS_METADATA = {
         'label': _lt('DUNS'),
         'help': _lt('Dun & Bradstreet unique 9-digit business identifier.'),
         'placeholder': '372441183',
+        'countries': False,
+    },
+    'PASSPORT': {
+        'sequence': 95,
+        'label': _lt('Passport'),
+        'help': _lt('Passport number.'),
+        'countries': False,
+    },
+    'FOREIGN_ID': {
+        'sequence': 96,
+        'label': _lt('Foreign ID'),
+        'country_labels': {'CL': _lt('DNI')},
+        'help': _lt('Foreign identification document for non-residents.'),
+        'category': 'FID',
         'countries': False,
     },
     'EAN_GLN': {
@@ -862,21 +1299,35 @@ def get_tin_placeholder_of_country(country_code):
 
 def get_additional_identifiers_metadata_of_country(country_code, include_international=True, seq_min=0, seq_max=100):
     """ Identifiers that should be offered for `country_code`, optionally narrowed by the
-    `sequence`.
+    `sequence`. Resolves `country_labels` overrides so the returned `label` is the
+    country-specific one when applicable (e.g. FOREIGN_ID → "DNI" in Chile).
     """
-    return {
-        key: metadata
-        for key, metadata in ADDITIONAL_IDENTIFIERS_METADATA.items()
-        if seq_min <= metadata.get('sequence', 100) <= seq_max and (
-            country_code in (metadata.get('countries') or [])
-            or (include_international and not metadata.get('countries'))
-        )
-    }
+    result = {}
+    for key, metadata in ADDITIONAL_IDENTIFIERS_METADATA.items():
+        if not seq_min <= metadata.get('sequence', 100) <= seq_max:
+            continue
+        if country_code not in (metadata.get('countries') or []) and not (
+            include_international and not metadata.get('countries')
+        ):
+            continue
+        if 'country_labels' in metadata:
+            override = metadata['country_labels'].get(country_code) if country_code else None
+            metadata = {k: v for k, v in metadata.items() if k != 'country_labels'}
+            if override:
+                metadata['label'] = override
+        result[key] = metadata
+    return result
 
 
-def get_identifier_label(identifier_type):
-    """ Label for the identifier. """
-    return get_identifier_metadata(identifier_type).get('label')
+def get_identifier_label(identifier_type, country_code=None):
+    """ Label for the identifier. When `country_code` is given and the metadata defines
+    a `country_labels` override for that country, the override wins (e.g. FOREIGN_ID is
+    labeled "DNI" in Chile but "Foreign ID" elsewhere).
+    """
+    metadata = get_identifier_metadata(identifier_type)
+    if country_code and (country_label := (metadata.get('country_labels') or {}).get(country_code)):
+        return country_label
+    return metadata.get('label')
 
 
 def get_deduced_identifiers(key, value):
