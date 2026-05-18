@@ -174,6 +174,7 @@ class ProductTemplate(models.Model):
     available_threshold = fields.Float(string="Show Threshold", default=5.0)
     show_availability = fields.Boolean(string="Show availability Qty", default=False)
     out_of_stock_message = fields.Html(string="Out-of-Stock Message", translate=html_translate)
+    image_1920 = fields.Image(compute="_compute_image_1920", store=True, readonly=False)
 
     # === INDEXES === #
 
@@ -270,18 +271,35 @@ class ProductTemplate(models.Model):
                 template.product_variant_ids.filtered("default_code").mapped("default_code")
             )
 
+    @api.depends("product_template_image_ids.image_type")
+    def _compute_image_1920(self):
+        for template in self:
+            template_images = template.product_template_image_ids
+            template_images_content = [image.image_1920.content for image in template_images]
+            if not template.image_1920 or template.image_1920.content in template_images_content:
+                template.image_1920 = template_images.filtered(
+                    lambda image: image.image_type == "primary"
+                ).image_1920
+
     # === CRUD METHODS ===#
 
     @api.model_create_multi
     def create(self, vals_list):
+
         records = super().create(vals_list)
         # Compute the suggest_x fields based on the m2m x now correctly saved
         for record, vals in zip(records, vals_list):
-            record.write({
+            update_vals = {
                 "suggest_optional_products": not vals.get("optional_product_ids"),
                 "suggest_accessory_products": not vals.get("accessory_product_ids"),
                 "suggest_alternative_products": not vals.get("alternative_product_ids"),
-            })
+            }
+            if record.product_template_image_ids and not vals.get("image_1920"):
+                update_vals["image_1920"] = record.product_template_image_ids.sorted("sequence")[
+                    0
+                ].image_1920
+            record.write(update_vals)
+
         return records
 
     def write(self, vals):
@@ -297,7 +315,23 @@ class ProductTemplate(models.Model):
                     else v
                 ),
             )
-        return super().write(vals)
+        images_before_update = {template: template.image_1920 for template in self}
+        res = super().write(vals)
+
+        for template in self:
+            if "image_1920" in vals and not vals["image_1920"]:
+                product_images = template.product_template_image_ids
+                if template.image_1920 in product_images.mapped("image_1920"):
+                    # If user remove one of extra image from main image remove extra image with
+                    # main image.
+                    product_images.filtered(
+                        lambda image: image.image_1920 == images_before_update[template]
+                    ).unlink()
+
+        if "product_template_image_ids" in vals:
+            self._update_images_type()
+
+        return res
 
     # === BUSINESS METHODS ===#
 
@@ -343,6 +377,22 @@ class ProductTemplate(models.Model):
             "suggest_alternative_products": True,
         })
         self._update_suggested_products()
+
+    def _update_images_type(self):
+        for template in self:
+            template_images = template.product_template_image_ids
+            template_images_with_no_attributes = template_images.filtered(
+                lambda image: not image.attribute_value_ids
+            ).sorted(key=lambda image: image.sequence)[:2]
+            (template_images - template_images_with_no_attributes).image_type = False
+
+            if not template_images_with_no_attributes:
+                template_images.image_type = False
+                continue
+
+            template_images_with_no_attributes[0].image_type = "primary"
+            if len(template_images_with_no_attributes) == 2:
+                template_images_with_no_attributes[1].image_type = "secondary"
 
     def _update_suggested_products(self):
         """Update the current product templates' optional, accessory, and alternative products.
@@ -945,9 +995,9 @@ class ProductTemplate(models.Model):
             has_stock_notification = product_sudo._has_stock_notification(
                 self.env.user.partner_id
             ) or (
-                    request
-                    and product_sudo.id
-                    in request.session.get("product_with_stock_notification_enabled", set())
+                request
+                and product_sudo.id
+                in request.session.get("product_with_stock_notification_enabled", set())
             )
             stock_notification_email = request and request.session.get(
                 "stock_notification_email", ""
@@ -1194,7 +1244,7 @@ class ProductTemplate(models.Model):
         Template Extra Images.
         """
         self.ensure_one()
-        return [self] + list(self.product_template_image_ids)
+        return list({self} | set(self.product_template_image_ids))
 
     def _get_attribute_value_domain(self, attribute_value_dict):  # noqa: PLR6301
         return [
@@ -1203,7 +1253,7 @@ class ProductTemplate(models.Model):
         ]
 
     @api.model
-    def _search_get_detail(self, website, order, options):
+    def _search_get_detail(self, website, _order, options):
         domains = [website.sale_product_domain()]
         category = options.get("category")
         tags = options.get("tags")
@@ -1300,10 +1350,9 @@ class ProductTemplate(models.Model):
             return None
 
         monetary_options = {"display_currency": mapping["search_item_metadata"]["display_currency"]}
-        price = self.env["ir.qweb.field.monetary"].value_to_html(
+        return self.env["ir.qweb.field.monetary"].value_to_html(
             combination_info["price"], monetary_options
         )
-        return price
 
     def _get_google_analytics_data(self, product, combination_info):
         self.ensure_one()
@@ -1504,6 +1553,20 @@ class ProductTemplate(models.Model):
         self.ensure_one()
 
         return bool(self.valid_product_template_attribute_line_ids)
+
+    def get_attribute_value_mapping(self):
+        return [
+            {
+                "id": line.attribute_id.id,
+                "values": [
+                    {"id": ptav.id, "name": ptav.name}
+                    for ptav in line.product_template_value_ids
+                    if ptav.ptav_active
+                ],
+            }
+            for line in self.attribute_line_ids
+            if line.attribute_id.create_variant != "no_variant"
+        ]
 
     def _has_multiple_uoms(self) -> bool:
         """Check if the product has multiple available uoms for the current website.
