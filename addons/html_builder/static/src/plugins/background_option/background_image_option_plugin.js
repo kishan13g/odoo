@@ -147,6 +147,9 @@ export class BackgroundImageOptionPlugin extends Plugin {
      * @param {Object} [context.params]
      */
     removeBackgroundImage({ editingElement, params }) {
+        this.getResource("get_target_element_providers")[0](editingElement)
+            .querySelector(":scope > .o_we_bg_filter")
+            ?.remove();
         this.applyReplaceBackgroundImage({
             editingElement,
             loadResult: "",
