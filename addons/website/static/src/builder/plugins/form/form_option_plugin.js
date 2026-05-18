@@ -179,6 +179,7 @@ export class FormOptionPlugin extends Plugin {
             ".s_website_form_field_description",
             ".s_website_form_recaptcha",
             ".row > div:not(.s_website_form_field, .s_website_form_submit, .s_website_form_field *, .s_website_form_submit *)",
+            "p",
         ].map((selector) => `.s_website_form form ${selector}`),
         clean_for_save_processors: (rootEl) => {
             this.removeSuccessMessagePreviews(rootEl);
@@ -195,11 +196,15 @@ export class FormOptionPlugin extends Plugin {
                 dropLockWithin: "form",
             },
         ],
-        so_content_addition_selectors: [".s_website_form"],
+        so_content_addition_selectors: [".s_website_form", ".s_website_form_field"],
         on_snippet_dropped_handlers: this.onSnippetDropped.bind(this),
         on_cloned_handlers: this.onCloned.bind(this),
         is_unremovable_selectors: ".s_website_form_send, .s_website_form_submit",
         immutable_link_selectors: [".s_website_form_send"],
+        is_movable_selectors: {
+            selector: ".s_website_form_rows > :is(blockquote, img, p, span, ul, .media_iframe_video)",
+            direction: "vertical",
+        },
     };
     setup() {
         this.modelsCache = new SyncCache(this._fetchModels.bind(this));
