@@ -1171,7 +1171,7 @@ class TestPoSSale(TestPointOfSaleHttpCommon):
             'name': 'Test',
             'code': 'none',
         })
-        transaction = self.env['payment.transaction'].create({
+        self.env['payment.transaction'].create({
             'provider_id': provider.id,
             'payment_method_id': self.env.ref('payment.payment_method_unknown').id,
             'amount': sale_order.amount_total,
