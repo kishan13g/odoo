@@ -44,7 +44,7 @@ class AssetsBundle(object):
 
     TRACKED_BUNDLES = ['web.assets_web']
 
-    def __init__(self, name, files, external_assets=(), env=None, css=True, js=True, binary=False, debug_assets=False, rtl=False, assets_params=None, autoprefix=False):
+    def __init__(self, name, files, external_assets=(), env=None, css=True, js=True, binary=False, debug_assets=False, rtl=False, autoprefix=False):
         """
         :param name: bundle name
         :param files: files to be added to the bundle
@@ -61,7 +61,6 @@ class AssetsBundle(object):
         self.css_errors = []
         self.files = files
         self.rtl = rtl
-        self.assets_params = assets_params or {}
         self.autoprefix = autoprefix
         self.has_css = css
         self.has_js = js
@@ -92,7 +91,7 @@ class AssetsBundle(object):
                     for bin in self.binaries:
                         definition_bundles[bin.definition_bundle].append(bin)
                     for definition_bundle, bins in definition_bundles.items():
-                        links = self.env['ir.qweb'].with_context(**self.assets_params)._get_asset_links(definition_bundle, binary=True)
+                        links = self.env['ir.qweb']._get_asset_links(definition_bundle, binary=True)
                         for link, bin in zip(links, bins):
                             css_urls.setdefault(bin.name, link)
 
@@ -177,7 +176,7 @@ class AssetsBundle(object):
         direction = '.rtl' if self.is_css(extension) and self.rtl else ''
         autoprefixed = '.autoprefixed' if self.is_css(extension) and self.autoprefix else ''
         bundle_name = f"{self.name}{direction}{autoprefixed}.{extension}"
-        return self.env['ir.asset']._get_asset_bundle_url(bundle_name, unique, self.assets_params, ignore_params)
+        return self.env['ir.asset']._get_asset_bundle_url(bundle_name, unique, ignore_params)
 
     def _unlink_attachments(self, attachments):
         """ Unlinks attachments without actually calling unlink, so that the ORM cache is not cleared.
@@ -216,10 +215,11 @@ class AssetsBundle(object):
             ('url', '!=', keep_url),
             ('public', '=', True),
         ]
+        if 'website_id' in ira._fields:
+            domain.append(('website_id', '=', self.env.context.get('website_id') or False))
 
         attachments = ira.sudo().search(domain)
         # avoid to invalidate cache if it's already empty (mainly useful for test)
-
         if attachments:
             _logger.info('Deleting attachments %s (matching %s) because it was replaced with %s', attachments.ids, to_clean_pattern, keep_url)
             self._unlink_attachments(attachments)
@@ -332,6 +332,8 @@ class AssetsBundle(object):
             'raw': content if self.has_binary else content.encode('utf8'),
             'url': url,
         }
+        if website_id := self.env.context.get('website_id'):
+            values['website_id'] = website_id
         attachment = ira.with_user(SUPERUSER_ID).create(values)
 
         _logger.info('Generating a new asset bundle attachment %s (id:%s)', attachment.url, attachment.id)
@@ -518,7 +520,6 @@ class AssetsBundle(object):
                 else:
                     return asset.generate_error(self.env._("Template name is missing."))
         return blocks
-
 
     def css(self):
         is_minified = not self.is_debug_assets

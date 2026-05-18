@@ -19,7 +19,7 @@ class TestQweb(TransactionCaseWithUserDemo):
     def test_qweb_cdn(self):
         self._load('test_website', 'tests/template_qweb_test.xml')
 
-        website = self.env.ref('website.default_website')
+        website = self.env.ref('base.default_website')
         website.write({
             "cdn_activated": True,
             "cdn_url": "http://test.cdn"
@@ -34,8 +34,8 @@ class TestQweb(TransactionCaseWithUserDemo):
 
         html = demo_env['ir.qweb']._render('test_website.test_template', {"user": demo}, website_id=website.id)
         asset_bundle_xmlid = 'test_website.test_bundle'
-        qweb = self.env['ir.qweb']
-        bundle = qweb._get_asset_bundle(asset_bundle_xmlid, css=True, js=True, assets_params={'website_id': website.id})
+        qweb = self.env['ir.qweb'].with_context(website_id=website.id)
+        bundle = qweb._get_asset_bundle(asset_bundle_xmlid, css=True, js=True)
 
         asset_version_js = bundle.get_version('js')
         asset_version_css = bundle.get_version('css')

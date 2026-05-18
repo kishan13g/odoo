@@ -19,10 +19,10 @@ class TestWebsiteAssets(odoo.tests.HttpCase):
         # the test useless
         domain_1 = f"http://127.0.0.1:{self.http_port()}"
         domain_2 = f"http://localhost:{self.http_port()}"
-        self.env.ref('website.default_website').domain = domain_1
+        self.env.ref('base.default_website').domain = domain_1
 
         self.authenticate('admin', 'admin')
-        self.env['website.assets'].with_context(website_id=self.ref('website.default_website')).make_scss_customization(
+        self.env['website.assets'].with_context(website_id=self.ref('base.default_website')).make_scss_customization(
             '/website/static/src/scss/options/colors/user_color_palette.scss',
             {"o-cc1-bg": "'400'"},
         )
@@ -67,11 +67,11 @@ class TestWebsiteAssets(odoo.tests.HttpCase):
     def test_02_t_cache_invalidation(self):
         self.authenticate(None, None)
         page = self.url_open('/').text # add to cache
-        public_assets_links = re.findall(r'(/web/assets/\d+/\w{7}/web.assets_frontend\..+)"/>', page)
+        public_assets_links = re.findall(r'(/web/assets/\w{7}/web.assets_frontend\..+)"/>', page)
         self.assertTrue(public_assets_links)
         self.authenticate('admin', 'admin')
         page = self.url_open('/').text
-        admin_assets_links = re.findall(r'(/web/assets/\d+/\w{7}/web.assets_frontend\..+)"/>', page)
+        admin_assets_links = re.findall(r'(/web/assets/\w{7}/web.assets_frontend\..+)"/>', page)
         self.assertTrue(admin_assets_links)
 
         self.assertEqual(public_assets_links, admin_assets_links)
@@ -87,7 +87,7 @@ class TestWebsiteAssets(odoo.tests.HttpCase):
         self.assertNotEqual(write_dates, snippets.mapped('write_date'))
 
         page = self.url_open('/').text
-        new_admin_assets_links = re.findall(r'(/web/assets/\d+/\w{7}/web.assets_frontend\..+)"/>', page)
+        new_admin_assets_links = re.findall(r'(/web/assets/\w{7}/web.assets_frontend\..+)"/>', page)
         self.assertTrue(new_admin_assets_links)
 
         self.assertEqual(public_assets_links, admin_assets_links)
@@ -96,7 +96,7 @@ class TestWebsiteAssets(odoo.tests.HttpCase):
         self.authenticate(None, None)
         page = self.url_open('/').text
 
-        new_public_assets_links = re.findall(r'(/web/assets/\d+/\w{7}/web.assets_frontend\..+)"/>', page)
+        new_public_assets_links = re.findall(r'(/web/assets/\w{7}/web.assets_frontend\..+)"/>', page)
         self.assertEqual(new_admin_assets_links, new_public_assets_links, "caches should have been invalidated for public user too")
 
     def test_invalid_unlink(self):
@@ -121,11 +121,11 @@ class TestWebsiteAssets(odoo.tests.HttpCase):
             'website_id': website_default.id,
         })
 
-        website_bundle = self.env['ir.qweb']._get_asset_bundle(asset_bundle_xmlid, assets_params={'website_id': website_default.id})
+        website_bundle = self.env['ir.qweb'].with_context(website_id=website_default.id)._get_asset_bundle(asset_bundle_xmlid)
         self.assertIn(custom_url, [f['url'] for f in website_bundle.files])
         base_website_css_version = website_bundle.get_version('css')
 
-        no_website_bundle = self.env['ir.qweb']._get_asset_bundle(asset_bundle_xmlid)
+        no_website_bundle = self.env['ir.qweb'].with_context(website_id=False)._get_asset_bundle(asset_bundle_xmlid)
         self.assertNotIn(custom_url, [f['url'] for f in no_website_bundle.files])
         self.assertNotEqual(no_website_bundle.get_version('css'), base_website_css_version)
 
@@ -150,22 +150,24 @@ class TestWebsiteAssets(odoo.tests.HttpCase):
 
     def test_binary_asset_website(self):
         # Make website 1's CSS distinct from base one
-        website_id = self.ref('website.default_website')
+        website_id = self.ref('base.default_website')
         self.env['website.assets'].with_context(website_id=website_id).make_scss_customization(
             '/website/static/src/scss/options/colors/user_color_palette.scss',
             {"o-cc1-bg": "'400'"},
         )
 
+        self.authenticate(None, None, session_extra={'force_website_id': website_id})
+
         # Verify that CSS contains link to binary asset
-        css = self.url_open(f'/web/assets/{website_id}/_______/web.assets_frontend.min.css').text
+        css = self.url_open('/web/assets/_______/web.assets_frontend.min.css').text
         self.assertNotIn('''/web/static/src/libs/fontawesome/fonts/fontawesome-webfont.woff''', css, "Fonts should have been replaced")
-        fontface = re.findall(rf'''@font-face{{font-family: 'FontAwesome'; src: url\("/web/assets/{website_id}/\w{{7}}/web.fontawesome.min.woff2"\) format\('woff2'\), url\("/web/assets/{website_id}/\w{{7}}/web.fontawesome.min.woff"\) format\('woff'\);''', css)
+        fontface = re.findall(r'''@font-face{font-family: 'FontAwesome'; src: url\("/web/assets/\w{7}/web.fontawesome.min.woff2"\) format\('woff2'\), url\("/web/assets/\w{7}/web.fontawesome.min.woff"\) format\('woff'\);''', css)
         self.assertTrue(fontface, "Font should have been replaced")
         # Verify that links actually return expected binary
-        font = self.url_open(f'/web/assets/{website_id}/_______/web.fontawesome.min.woff2')
+        font = self.url_open('/web/assets/_______/web.fontawesome.min.woff2')
         self.assertEqual('font/woff2', font.headers.get('Content-Type'), "Should be woff2")
         self.assertEqual(b'wOF2', font.content[:4])
-        font = self.url_open(f'/web/assets/{website_id}/_______/web.fontawesome.min.woff')
+        font = self.url_open('/web/assets/_______/web.fontawesome.min.woff')
         self.assertEqual('font/woff', font.headers.get('Content-Type'), "Should be woff")
         self.assertEqual(b'wOFF', font.content[:4])
 
@@ -175,24 +177,26 @@ class TestWebAssets(odoo.tests.HttpCase):
     def test_assets_url_validation(self):
         website_id = self.env['website'].search([], limit=1, order='id desc').id
 
+        self.authenticate(None, None, session_extra={'force_website_id': website_id})
+
         with odoo.tools.mute_logger('odoo.addons.web.controllers.binary'):
             self.assertEqual(
-                self.url_open(f'/web/assets/{website_id}/debug/hello/web.assets_frontend.css', allow_redirects=False).status_code,
+                self.url_open('/web/assets/debug/hello/web.assets_frontend.css', allow_redirects=False).status_code,
                 404,
                 "unexpected direction extra",
             )
             self.assertEqual(
-                self.url_open(f'/web/assets/{website_id}/debug/web.assets_f_ontend.js', allow_redirects=False).status_code,
+                self.url_open('/web/assets/debug/web.assets_f_ontend.js', allow_redirects=False).status_code,
                 404,
                 "bundle name contains `_` and should be escaped wildcard",
             )
             self.assertEqual(
-                self.url_open(f'/web/assets/{website_id}/debug/web.assets_frontend.rtl.js', allow_redirects=False).status_code,
+                self.url_open('/web/assets/debug/web.assets_frontend.rtl.js', allow_redirects=False).status_code,
                 404,
                 "js cannot have `rtl` has extra",
             )
             self.assertEqual(
-                self.url_open(f'/web/assets/{website_id}/debug/web.assets_frontend.rtl.js', allow_redirects=False).status_code,
+                self.url_open('/web/assets/debug/web.assets_frontend.rtl.js', allow_redirects=False).status_code,
                 404,
                 "js cannot have `rtl` has extra",
             )
@@ -202,17 +206,17 @@ class TestWebAssets(odoo.tests.HttpCase):
                 "website_id does not exist",
             )
             self.assertEqual(
-                self.url_open(f'/web/assets/{website_id}/debug/web.assets_frontend.aa.css', allow_redirects=False).status_code,
+                self.url_open('/web/assets/debug/web.assets_frontend.aa.css', allow_redirects=False).status_code,
                 404,
                 "invalid direction",
             )
             self.assertEqual(
-                self.url_open(f'/web/assets/{website_id}/any/web.assets_frontend.min.rtl.css', allow_redirects=False).status_code,
+                self.url_open('/web/assets/any/web.assets_frontend.min.rtl.css', allow_redirects=False).status_code,
                 404,
                 "min and direction inverted",
             )
             self.assertEqual(
-                self.url_open(f'/web/assets/{website_id}/any/web.assets_frontend.js', allow_redirects=False).status_code,
+                self.url_open('/web/assets/any/web.assets_frontend.js', allow_redirects=False).status_code,
                 404,
                 "missing min in non debug mode",
             )
@@ -230,36 +234,36 @@ class TestWebAssets(odoo.tests.HttpCase):
             200,
         )
         self.assertEqual(
-            self.url_open(f'/web/assets/{website_id}/debug/web.assets_frontend.css', allow_redirects=False).status_code,
+            self.url_open('/web/assets/debug/web.assets_frontend.css', allow_redirects=False).status_code,
             200,
         )
         self.assertEqual(
-            self.url_open(f'/web/assets/{website_id}/debug/web.assets_frontend.rtl.css', allow_redirects=False).status_code,
+            self.url_open('/web/assets/debug/web.assets_frontend.rtl.css', allow_redirects=False).status_code,
             200,
         )
         self.assertEqual(
-            self.url_open(f'/web/assets/{website_id}/debug/web.assets_frontend.js', allow_redirects=False).status_code,
+            self.url_open('/web/assets/debug/web.assets_frontend.js', allow_redirects=False).status_code,
             200,
         )
         self.assertEqual(
-            self.url_open(f'/web/assets/{website_id}/any/web.assets_frontend.rtl.min.css', allow_redirects=False).status_code,
+            self.url_open('/web/assets/any/web.assets_frontend.rtl.min.css', allow_redirects=False).status_code,
             200,
         )
 
         self.assertEqual(
-            self.url_open(f'/web/assets/{website_id}/any/web.assets_frontend.min.css', allow_redirects=False).status_code,
+            self.url_open('/web/assets/any/web.assets_frontend.min.css', allow_redirects=False).status_code,
             200,
         )
         self.assertEqual(
-            self.url_open(f'/web/assets/{website_id}/any/web.assets_frontend.min.js', allow_redirects=False).status_code,
+            self.url_open('/web/assets/any/web.assets_frontend.min.js', allow_redirects=False).status_code,
             200,
         )
 
         # redirect urls
         invalid_version = '1234567'
         self.assertEqual(
-            self.url_open(f'/web/assets/{website_id}/{invalid_version}/web.assets_frontend.min.css', allow_redirects=False).headers['location'].split('/assets/')[1],
-            self.env['ir.qweb']._get_asset_bundle('web.assets_frontend', assets_params={'website_id': website_id}).get_link('css').split('/assets/')[1],
+            self.url_open(f'/web/assets/{invalid_version}/web.assets_frontend.min.css', allow_redirects=False).headers['location'].split('/assets/')[1],
+            self.env['ir.qweb'].with_context(website_id=website_id)._get_asset_bundle('web.assets_frontend').get_link('css').split('/assets/')[1],
         )
 
     def test_ensure_correct_website_asset(self):
@@ -287,7 +291,7 @@ class TestWebAssets(odoo.tests.HttpCase):
         with self.assertLogs() as logs:
             self.assertEqual(self.url_open(base_url, allow_redirects=False).status_code, 200)
         self.assertEqual(
-            f'Found a similar attachment for /web/assets/{unique}/web.assets_frontend.min.js, copying from /web/assets/{website_id}/{unique}/web.assets_frontend.min.js',
+            f'Found a similar attachment for /web/assets/{unique}/web.assets_frontend.min.js, copying from /web/assets/{unique}/web.assets_frontend.min.js',
             logs.records[0].message,
             'The attachment was expected to be linked to an existing one')
         self.assertEqual(

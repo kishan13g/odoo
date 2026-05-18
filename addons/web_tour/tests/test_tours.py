@@ -92,7 +92,7 @@ class WebTourHttp(HttpCase):
         # Do not start any onboarding tour on startup
         admin.tour_enabled = False
 
-        tour_auto_bundle = IrAsset._get_asset_paths("web_tour.automatic", {})
+        tour_auto_bundle = IrAsset._get_asset_paths("web_tour.automatic")
         self.assertTrue(len(tour_auto_bundle) > 0)
 
         # web.assets_tests by default contain all the necessary code to start tours

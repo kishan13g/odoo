@@ -13,7 +13,6 @@ from odoo.tools import float_is_zero, float_round, is_html_empty, lazy
 from odoo.tools.sql import SQL, column_exists, create_column
 from odoo.tools.translate import adapt_translated_field_value, html_translate
 
-from odoo.addons.website.models import ir_http
 from odoo.addons.website.tools import text_from_html
 
 # A delimiter that users aren't likely to search for in product codes.
@@ -731,7 +730,7 @@ class ProductTemplate(models.Model):
         self.ensure_one()
 
         combination = combination or self.env["product.template.attribute.value"]
-        website = request.website.with_context(self.env.context)
+        website = request.env["website"].get_current_website()
         uom = self.env["uom.uom"].browse(uom_id) or self._get_main_uom()
 
         if not product_id and not combination and not only_template:
@@ -983,7 +982,7 @@ class ProductTemplate(models.Model):
 
         :param int | typing.Iterable[int | str] combination_ids: The IDs of the currently selected
             `product.template.attribute.value` records.
-        :param int website_id: The ID of the current website (request.website.id). Used
+        :param int website_id: The ID of the current website. Used
             to generate correct image URLs for the specific domain context.
 
         :return: A dictionary mapping attribute value IDs to their corresponding image
@@ -1369,7 +1368,7 @@ class ProductTemplate(models.Model):
             product_or_template, quantity, date, currency, pricelist, **kwargs
         )
 
-        if website := ir_http.get_request_website():
+        if website := self.env['website'].get_current_website(fallback=False):
             product_taxes = product_or_template.sudo().taxes_id._filter_taxes_by_company(
                 self.env.company
             )
@@ -1582,7 +1581,7 @@ class ProductTemplate(models.Model):
             product_or_template, date, currency, pricelist, **kwargs
         )
 
-        if (website := ir_http.get_request_website()) and product_or_template.is_product_variant:
+        if (website := self.env['website'].get_current_website(fallback=False)) and product_or_template.is_product_variant:
             max_quantity = product_or_template._get_max_quantity(website, request.cart, **kwargs)
             if max_quantity is not None:
                 if uom:

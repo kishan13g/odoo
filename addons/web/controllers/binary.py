@@ -82,16 +82,14 @@ class Binary(Controller):
 
     @route([
         '/web/assets/<string:unique>/<string:filename>'], type='http', auth="public", readonly=True)
-    def content_assets(self, filename=None, unique=ANY_UNIQUE, nocache=False, assets_params=None):
+    def content_assets(self, filename=None, unique=ANY_UNIQUE, nocache=False):
         env = request.env  # readonly
-        assets_params = assets_params or {}
-        assert isinstance(assets_params, dict)
         debug_assets = unique == 'debug'
         stream = None
         if unique in ('any', '%'):
             unique = ANY_UNIQUE
         if unique != 'debug':
-            url = env['ir.asset']._get_asset_bundle_url(filename, unique, assets_params)
+            url = env['ir.asset']._get_asset_bundle_url(filename, unique)
             assert not '%' in url
             domain = [
                 ('public', '=', True),
@@ -131,7 +129,6 @@ class Binary(Controller):
                         debug_assets=debug_assets,
                         rtl=rtl,
                         autoprefix=autoprefix,
-                        assets_params=assets_params,
                     )
                     # check if the version matches. If not, redirect to the last version
                     if not debug_assets and unique != ANY_UNIQUE \
