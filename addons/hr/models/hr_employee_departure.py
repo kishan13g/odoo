@@ -108,9 +108,12 @@ class HrEmployeeDeparture(models.Model):
     def create(self, vals_list):
         res = super().create(vals_list)
         for departure in res:
-            departure.employee_id._get_version(departure.dismissal_date).write({
-                'departure_id': departure.id,
-            })
+            version = departure.employee_id._get_version(departure.dismissal_date)
+            contract_versions = departure.employee_id._get_contract_versions(
+                date_start=version.contract_date_start,
+                date_end=version.contract_date_end,
+            )[departure.employee_id.id][version.contract_date_start]
+            contract_versions.write({'departure_id': departure.id})
         return res
 
     def _cron_apply_departure(self):
