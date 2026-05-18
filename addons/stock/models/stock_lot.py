@@ -72,10 +72,25 @@ class StockLot(models.Model):
     @api.model
     def generate_lot_names(self, first_lot, count):
         """Generate `lot_names` from a string."""
+        # Get the lot sequence in order to extract prefix and suffix
+        seq = self.env['ir.sequence'].search([
+            ('code', '=', 'stock.lot.serial'),
+            '|', ('company_id', '=', self.env.company.id), ('company_id', '=', False)
+        ], limit=1)
+        sequence_prefix = sequence_suffix = ''
+        if seq:
+            sequence_prefix, sequence_suffix = seq._get_prefix_suffix()
+        # Remove the prefix and suffix before the computation of the number to be incremented
+        if not first_lot.endswith(sequence_suffix):
+            sequence_suffix = ''
+        if not first_lot.startswith(sequence_prefix):
+            sequence_prefix = ''
+        first_lot = first_lot.removesuffix(sequence_suffix)
+        first_lot = first_lot.removeprefix(sequence_prefix)
         # We look if the first lot contains at least one digit.
         caught_initial_number = regex_findall(r"\d+", first_lot)
         if not caught_initial_number:
-            return self.generate_lot_names(first_lot + "0", count)
+            return self.generate_lot_names(sequence_prefix + first_lot + "0" + sequence_suffix, count)
         # We base the series on the last number found in the base lot.
         initial_number = caught_initial_number[-1]
         padding = len(initial_number)
@@ -87,8 +102,8 @@ class StockLot(models.Model):
         initial_number = int(initial_number)
 
         return [{
-            'lot_name': '%s%s%s' % (prefix, str(initial_number + i).zfill(padding), suffix),
-        } for i in range(0, count)]
+            'lot_name': f'{sequence_prefix}{prefix}{str(initial_number + i).zfill(padding)}{suffix}{sequence_suffix}'
+        } for i in range(count)]
 
     @api.model
     def _get_next_serial(self, company, product):
