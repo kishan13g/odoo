@@ -1555,6 +1555,7 @@ class Website(models.CachedModel):
             generation and can be overridden by modules setting up new HTML
             controllers for dynamic pages (e.g. blog).
             By default, returns template views marked as pages.
+
             :param str query_string: a (user-provided) string, fetches pages
                                      matching the string
 
@@ -2057,8 +2058,7 @@ class Website(models.CachedModel):
         return result
 
     def _search_with_fuzzy(self, search_type, search, offset, limit, order, options):
-        """
-        Performs a search with a search text or with a resembling word
+        """ Performs a search with a search text or with a resembling word
 
         :param search_type: indicates what to search within, 'all' matches all available types
         :param search: text against which to match results
@@ -2066,14 +2066,16 @@ class Website(models.CachedModel):
         :param limit: maximum number of results per model type involved in the result
         :param order: order on which to sort results within a model type
         :param options: search options from the submitted form containing:
+
             - allowFuzzy: boolean indicating whether the fuzzy matching must be done
             - other options used by `_search_get_details()`
 
         :return: tuple containing:
+
             - count: total number of results across all involved models
             - results: list of results per model (see _search_exact)
             - fuzzy_term: similar word against which results were obtained, indicates there were
-            no results for the initially requested search
+              no results for the initially requested search
         """
         fuzzy_term = False
         search_details = self._search_get_details(search_type, order, options)
@@ -2098,6 +2100,7 @@ class Website(models.CachedModel):
         :param order: order on which to sort results within a model type
 
         :return: tuple containing:
+
             - total number of results across all involved models
             - list of results per model made of:
                 - initial search_detail for the model
