@@ -82,13 +82,10 @@ class PaypalTest(PaypalCommon, PaymentHttpCommon):
         """Test that receiving a webhook notification triggers an origin check."""
         self._create_transaction("direct")
         url = self._build_url(PaypalController._webhook_url)
-        with (
-            patch(
-                "odoo.addons.payment_paypal.controllers.main.PaypalController"
-                "._verify_notification_origin"
-            ) as origin_check_mock,
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
-        ):
+        with patch(
+            "odoo.addons.payment_paypal.controllers.main.PaypalController"
+            "._verify_notification_origin"
+        ) as origin_check_mock:
             self._make_json_request(url, data=self.payment_data)
             self.assertEqual(origin_check_mock.call_count, 1)
 

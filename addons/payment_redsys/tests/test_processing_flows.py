@@ -60,7 +60,6 @@ class TestProcessingFlows(RedsysCommon, PaymentHttpCommon):
                 "odoo.addons.payment_redsys.models.payment_provider.PaymentProvider"
                 "._redsys_calculate_signature"
             ),
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_http_get_request(url, params=self.payment_data)
             self.assertEqual(signature_check_mock.call_args[0][0], self.payment_data_signature)
@@ -75,7 +74,6 @@ class TestProcessingFlows(RedsysCommon, PaymentHttpCommon):
                 "odoo.addons.payment_redsys.models.payment_provider.PaymentProvider"
                 "._redsys_calculate_signature"
             ),
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_http_post_request(url, data=self.payment_data)
             self.assertEqual(signature_check_mock.call_args[0][0], self.payment_data_signature)

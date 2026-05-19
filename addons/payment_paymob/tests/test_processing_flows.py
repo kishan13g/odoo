@@ -55,7 +55,6 @@ class TestProcessingFlows(PaymobCommon, PaymentHttpCommon):
             patch(
                 "odoo.addons.payment_paymob.controllers.main.PaymobController._compute_signature"
             ),
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_http_get_request(url, params=self.redirection_data)
             self.assertEqual(signature_check_mock.call_args[0][0], self.hmac_signature)
@@ -69,7 +68,6 @@ class TestProcessingFlows(PaymobCommon, PaymentHttpCommon):
             patch(
                 "odoo.addons.payment_paymob.controllers.main.PaymobController._compute_signature"
             ),
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_json_request(url, data={"obj": self.webhook_data})
             self.assertEqual(signature_check_mock.call_args[0][0], self.hmac_signature)

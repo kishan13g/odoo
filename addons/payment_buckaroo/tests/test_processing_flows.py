@@ -56,7 +56,6 @@ class TestProcessingFlows(BuckarooCommon, PaymentHttpCommon):
                 "odoo.addons.payment_buckaroo.models.payment_provider.PaymentProvider"
                 "._buckaroo_generate_digital_sign"
             ),
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_http_post_request(url, data=self.async_payment_data)
             self.assertEqual(
@@ -73,7 +72,6 @@ class TestProcessingFlows(BuckarooCommon, PaymentHttpCommon):
                 "odoo.addons.payment_buckaroo.models.payment_provider.PaymentProvider"
                 "._buckaroo_generate_digital_sign"
             ),
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_http_post_request(url, data=self.async_payment_data)
             self.assertEqual(

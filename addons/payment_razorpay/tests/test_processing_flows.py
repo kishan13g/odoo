@@ -59,7 +59,6 @@ class TestProcessingFlows(RazorpayCommon, PaymentHttpCommon):
                 "odoo.addons.payment_razorpay.models.payment_provider.PaymentProvider"
                 "._razorpay_calculate_signature"
             ),
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self._make_http_post_request(url, data=self.redirect_payment_data)
             self.assertEqual(
@@ -76,7 +75,6 @@ class TestProcessingFlows(RazorpayCommon, PaymentHttpCommon):
                 "odoo.addons.payment_razorpay.models.payment_provider.PaymentProvider"
                 "._razorpay_calculate_signature"
             ),
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
         ):
             self.opener.headers["X-Razorpay-Signature"] = self.webhook_payment_data_signature
             self._make_json_request(url, data=self.webhook_payment_data)

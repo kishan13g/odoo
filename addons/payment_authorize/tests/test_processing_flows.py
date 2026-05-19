@@ -33,10 +33,7 @@ class TestProcessingFlows(AuthorizeCommon, PaymentHttpCommon):
         self._create_transaction("direct")
         url = self._build_url(const.WEBHOOK_ROUTE)
 
-        with (
-            patch("odoo.addons.payment.utils.verify_signature") as signature_check_mock,
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
-        ):
+        with patch("odoo.addons.payment.utils.verify_signature") as signature_check_mock:
             self.opener.headers["X-ANET-Signature"] = (
                 f"sha512={self.webhook_authcapture_data_signature}"
             )

@@ -47,10 +47,7 @@ class TestProcessingFlows(WorldlineCommon, PaymentHttpCommon):
     def test_webhook_notification_triggers_signature_check(self):
         self._create_transaction("redirect")
         url = self._build_url(WorldlineController._webhook_url)
-        with (
-            patch("odoo.addons.payment.utils.verify_signature") as signature_check_mock,
-            patch("odoo.addons.payment.models.payment_transaction.PaymentTransaction._record"),
-        ):
+        with patch("odoo.addons.payment.utils.verify_signature") as signature_check_mock:
             self.opener.headers["X-GCS-Signature"] = self.payment_data_signature
             self._make_json_request(url, data=self.payment_data)
             self.opener.headers.pop("X-GCS-Signature")
