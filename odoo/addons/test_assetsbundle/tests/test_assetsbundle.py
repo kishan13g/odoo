@@ -150,7 +150,7 @@ class TestJavascriptAssetsBundle(FileTouchable):
         bundle = self.jsbundle_name if extension in ['js', 'min.js'] else self.cssbundle_name
         direction = '.rtl' if rtl else ''
         bundle_name = f"{bundle}{direction}.{extension}"
-        url = self.env['ir.asset']._get_asset_bundle_url(bundle_name, ANY_UNIQUE, {})
+        url = self.env['ir.asset']._get_asset_bundle_url(bundle_name, ANY_UNIQUE)
         domain = [('url', '=like', url)]
         return self.env['ir.attachment'].search(domain)
 

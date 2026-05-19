@@ -86,7 +86,7 @@ class IrAsset(models.Model):
         index=True,
     )
 
-    def _get_asset_bundle_url(self, filename, unique, ignore_params=False):
+    def _get_asset_bundle_url(self, filename, unique):
         return f'/web/assets/{unique}/{filename}'
 
     def _parse_bundle_name(self, bundle_name, debug_assets):

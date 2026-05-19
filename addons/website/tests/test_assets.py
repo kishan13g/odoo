@@ -269,15 +269,18 @@ class TestWebAssets(odoo.tests.HttpCase):
     def test_ensure_correct_website_asset(self):
         # when searching for an attachment, if the unique a wildcard, we want to ensute that we don't match a website one when seraching a no website one.
         # this test should also wheck that the clean_attachement does not erase a website_attachement after generating a base attachment
-        website_id = self.env['website'].search([], limit=1, order='id asc').id
+        website = self.env['website'].search([], limit=1, order='id asc')
+        website.domain = 'http://localhost:8069'
         unique = self.env['ir.qweb']._get_asset_bundle('web.assets_frontend').get_version('js')
-        base_url = self.env['ir.asset']._get_asset_bundle_url('web.assets_frontend.min.js', '%', {})
-        base_url_versioned = self.env['ir.asset']._get_asset_bundle_url('web.assets_frontend.min.js', unique, {})
-        website_url = self.env['ir.asset']._get_asset_bundle_url('web.assets_frontend.min.js', '%', {'website_id': website_id})
+        base_url = self.env['ir.asset']._get_asset_bundle_url('web.assets_frontend.min.js', '%')
+        base_url_versioned = self.env['ir.asset']._get_asset_bundle_url('web.assets_frontend.min.js', unique)
+        website_url = self.env['ir.asset']._get_asset_bundle_url('web.assets_frontend.min.js', '%')
         # we expect the unique to be the same in this case, but there is no garantee
-        website_url_versioned = self.env['ir.asset']._get_asset_bundle_url('web.assets_frontend.min.js', unique, {'website_id': website_id})
+        website_url_versioned = self.env['ir.asset']._get_asset_bundle_url('web.assets_frontend.min.js', unique)
 
         self.env['ir.attachment'].search([('url', '=like', '%web.assets_frontend.min.js')]).unlink()
+
+        print('============0===========================')
 
         # generate website assets
         self.assertEqual(self.url_open(website_url, allow_redirects=False).status_code, 200)
@@ -287,9 +290,15 @@ class TestWebAssets(odoo.tests.HttpCase):
             'Only the website asset is expected to be present',
         )
 
+        print('============1===========================')
+
         # generate base assets
         with self.assertLogs() as logs:
-            self.assertEqual(self.url_open(base_url, allow_redirects=False).status_code, 200)
+            # tofo: add website in context
+            self.assertEqual(self.url_open(f"{website.domain}{base_url}", allow_redirects=False).status_code, 200)
+
+        print('=============2==========================')
+
         self.assertEqual(
             f'Found a similar attachment for /web/assets/{unique}/web.assets_frontend.min.js, copying from /web/assets/{unique}/web.assets_frontend.min.js',
             logs.records[0].message,

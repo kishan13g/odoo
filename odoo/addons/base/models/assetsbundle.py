@@ -172,11 +172,11 @@ class AssetsBundle(object):
             self._checksum_cache[asset_type] = hashlib.sha512(unique_descriptor.encode()).hexdigest()[:64]
         return self._checksum_cache[asset_type]
 
-    def get_asset_url(self, unique=ANY_UNIQUE, extension='%', ignore_params=False):
+    def get_asset_url(self, unique=ANY_UNIQUE, extension='%'):
         direction = '.rtl' if self.is_css(extension) and self.rtl else ''
         autoprefixed = '.autoprefixed' if self.is_css(extension) and self.autoprefix else ''
         bundle_name = f"{self.name}{direction}{autoprefixed}.{extension}"
-        return self.env['ir.asset']._get_asset_bundle_url(bundle_name, unique, ignore_params)
+        return self.env['ir.asset']._get_asset_bundle_url(bundle_name, unique)
 
     def _unlink_attachments(self, attachments):
         """ Unlinks attachments without actually calling unlink, so that the ORM cache is not cleared.
@@ -241,36 +241,39 @@ class AssetsBundle(object):
                                else: the url contains a version equal to that of the self.get_version(type)
                                 => web/assets/self.get_version(type)/name.extension.
         """
+        Attachment = self.env['ir.attachment']
         extension_type = extension.split('.')[-1]
         unique = ANY_UNIQUE if ignore_version else self.get_version('css' if self.is_css(extension) else extension_type if extension_type in BINARY_EXTENSIONS else 'js')
         url_pattern = self.get_asset_url(
             unique=unique,
             extension=extension,
         )
-        query = """
-             SELECT max(id)
+        query = f"""
+             SELECT id
                FROM ir_attachment
               WHERE create_uid = %s
                 AND url like %s
                 AND res_model = 'ir.ui.view'
                 AND res_id = 0
                 AND public = true
-           GROUP BY name
-           ORDER BY name
         """
         self.env.cr.execute(query, [SUPERUSER_ID, url_pattern])
 
         attachment_id = [r[0] for r in self.env.cr.fetchall()]
+
+        print('')
+        print('   ', attachment_id)
+        print('')
+
         if not attachment_id and not ignore_version:
             fallback_url_pattern = self.get_asset_url(
                 unique=unique,
-                extension=extension,
-                ignore_params=True,
+                extension=extension
             )
             self.env.cr.execute(query, [SUPERUSER_ID, fallback_url_pattern])
             similar_attachment_ids = [r[0] for r in self.env.cr.fetchall()]
             if similar_attachment_ids:
-                similar = self.env['ir.attachment'].sudo().browse(similar_attachment_ids)
+                similar = Attachment.sudo().browse(similar_attachment_ids)
                 _logger.info('Found a similar attachment for %s, copying from %s', url_pattern, similar.url)
                 url = url_pattern
                 values = {
@@ -283,11 +286,11 @@ class AssetsBundle(object):
                     'raw': similar.raw,
                     'url': url,
                 }
-                attachment = self.env['ir.attachment'].with_user(SUPERUSER_ID).create(values)
+                attachment = Attachment.with_user(SUPERUSER_ID).create(values)
                 attachment_id = attachment.id
                 self._clean_attachments(extension, url)
 
-        return self.env['ir.attachment'].sudo().browse(attachment_id)
+        return Attachment.sudo().browse(attachment_id)
 
     def save_attachment(self, extension, content):
         """Record the given bundle in an ir.attachment and delete
@@ -335,6 +338,10 @@ class AssetsBundle(object):
         if website_id := self.env.context.get('website_id'):
             values['website_id'] = website_id
         attachment = ira.with_user(SUPERUSER_ID).create(values)
+
+        print('')
+        print('   save_attachment', url)
+        print('')
 
         _logger.info('Generating a new asset bundle attachment %s (id:%s)', attachment.url, attachment.id)
 

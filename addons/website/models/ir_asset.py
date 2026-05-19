@@ -10,11 +10,8 @@ class IrAsset(models.Model):
     key = fields.Char(copy=False) # used to resolve multiple assets in a multi-website environment
     website_id = fields.Many2one('website', ondelete='cascade')
 
-    def _get_asset_bundle_url(self, filename, unique, ignore_params=False):
-        route_prefix = '/web/assets'
-        if ignore_params: # we dont care about website id, match both
-            route_prefix = '/web/assets%'
-        return f'{route_prefix}/{unique}/{filename}'
+    def _get_asset_bundle_url(self, filename, unique):
+        return f'/web/assets/{unique}/{filename}'
 
     def _get_related_assets(self, domain):
         if website_id := self.env.context.get('website_id'):
