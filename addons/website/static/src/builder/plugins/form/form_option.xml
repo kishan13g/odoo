@@ -148,6 +148,7 @@
     </BuilderRow>
     <BuilderRow label.translate="Field Name">
         <input type="text" class="o-hb-input-base" readonly="readonly" t-att-value="this.domState.fieldName"/>
+        <BuilderButton action="'copyFieldName'" icon="'fa-clipboard'" title.translate="Copy Field Name" preview="false"/>
     </BuilderRow>
     <BuilderRow label.translate="Input Type">
         <BuilderSelect t-if="!this.domState.elClassList.includes('s_website_form_custom') and ['char', 'email', 'tel', 'url'].includes(this.domState.elDataset.type) and !this.domState.elClassList.includes('s_website_form_model_required')"

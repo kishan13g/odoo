@@ -158,6 +158,7 @@ export class FormOptionPlugin extends Plugin {
             CustomFieldAction,
             ExistingFieldAction,
             LinkStateToCountryAction,
+            copyFieldNameAction,
             SelectTypeAction,
             ExistingFieldSelectTypeAction,
             MultiCheckboxDisplayAction,
@@ -1196,6 +1197,16 @@ export class CustomFieldAction extends BuilderAction {
     isApplied({ editingElement: fieldEl, value }) {
         const currentValue = isFieldCustom(fieldEl) ? getFieldType(fieldEl) : "";
         return currentValue === value;
+    }
+}
+export class copyFieldNameAction extends BuilderAction {
+    static id = "copyFieldName";
+    apply({ editingElement: fieldEl }) {
+        const fieldName = getFieldName(fieldEl);
+        browser.navigator.clipboard.writeText(fieldName);
+        this.services.notification.add(_t("Field Name copied to clipboard"), {
+            type: "success",
+        });
     }
 }
 export class ExistingFieldAction extends BuilderAction {
