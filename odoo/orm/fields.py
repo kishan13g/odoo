@@ -1167,12 +1167,11 @@ class Field[T]:
         """ Prescribed column order in table. """
         return 0 if self.column_type is None else sql.SQL_ORDER_BY_TYPE[self.column_type[0]]
 
-    def update_db(self, model: BaseModel, columns: dict[str, dict[str, typing.Any]]) -> list[IdType] | bool:
+    def update_db(self, model: BaseModel, columns: dict[str, dict[str, typing.Any]]):
         """ Update the database schema to implement this field.
 
             :param model: an instance of the field's model
             :param columns: a dict mapping column names to their configuration in database
-            :return: ``True`` if the field must be recomputed on all rows, ids otherwise
         """
         if not self.column_type:
             return False
@@ -1184,21 +1183,18 @@ class Field[T]:
         self.update_db_column(model, column)
 
         # initialization of values and computed values for new columns
-        result = False
-        if not column:
-            result = bool(self.compute)  # recompute all by default
-            if self.default_init:
-                result = determine(self.default_init, model)
-            elif model._table_has_rows():
-                model._init_column(self.name)
+        def has_rows():  # XXX is this even needed? init_column makes mostly 1 query
+            model.env.cr.execute(SQL('SELECT 1 FROM %s LIMIT 1', SQL.identifier(model._table)))
+            return bool(self.env.cr.rowcount)
+        if not column and has_rows():
+            model._init_column(self.name)
 
         # null handling
         has_notnull = column and column['is_nullable'] == 'NO'
 
-        if column and self.required and not has_notnull:
+        if column and self.required and not has_notnull and has_rows():
             # the column becomes required; initialize remaining values
-            if model._table_has_rows():
-                model._init_column(self.name)
+            model._init_column(self.name)
 
         if self.required and not has_notnull:
             # _init_column may delay computations in post-init phase
@@ -1225,8 +1221,6 @@ class Field[T]:
 
         elif not self.required and has_notnull:
             sql.drop_not_null(model.env.cr, model._table, self.name)
-
-        return result
 
     def update_db_column(self, model: BaseModel, column: dict[str, typing.Any]):
         """ Create/update the column corresponding to ``self``.
@@ -1265,7 +1259,9 @@ class Field[T]:
             """ UPDATE %(model_table)s AS x
                 SET %(model_field)s = y.%(comodel_field)s
                 FROM %(comodel_table)s AS y
-                WHERE x.%(join_field)s = y.id """,
+                WHERE x.%(join_field)s = y.id
+                AND x.%(model_field)s IS NULL
+            """,
             model_table=SQL.identifier(model._table),
             model_field=SQL.identifier(self.name),
             comodel_table=SQL.identifier(comodel._table),
