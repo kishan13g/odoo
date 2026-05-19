@@ -77,7 +77,7 @@ class ResPartner(models.Model):
             )
         ):
             ubl_21_fr_string = self.env._("France E-Invoicing (UBL 2.1)")
-            raise ValidationError(self.env._('For French regulated invoices, only %(format_name)s is supported.', format_name=ubl_21_fr_string))
+            raise ValidationError(self.env._("For French regulated invoices, only %(format_name)s is supported.", format_name=ubl_21_fr_string))
 
     # -------------------------------------------------------------------------
     # OVERRIDE AND HELPERS

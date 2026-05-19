@@ -48,9 +48,12 @@ class AccountMove(models.Model):
 
     @api.depends('peppol_is_sent')
     def _compute_show_reset_to_draft_button(self):
-        # EXTEND 'account' to hide the reset to draft button for sent PDP moves
+        # EXTEND 'account' to hide the reset to draft button for sent PDP invoices
         super()._compute_show_reset_to_draft_button()
-        self.filtered(lambda m: m.peppol_is_sent and m.company_id._get_peppol_proxy_type() == 'pdp').show_reset_to_draft_button = False
+        pdp_invoices = self.filtered(
+            lambda m: m.peppol_is_sent and m.company_id._get_peppol_proxy_type() == 'pdp' and m.is_sale_document(include_receipts=True)
+        )
+        pdp_invoices.show_reset_to_draft_button = False
 
     @api.depends('peppol_response_ids', 'peppol_response_ids.peppol_state')
     def _compute_peppol_move_state(self):
