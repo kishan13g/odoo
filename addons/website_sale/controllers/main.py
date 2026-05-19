@@ -620,6 +620,28 @@ class WebsiteSale(payment_portal.PaymentPortal):
         values.update(self._get_additional_shop_values(values, **post))
         return request.render("website_sale.products", values)
 
+    @route(["/shop/content_updater"], type="http", auth="public", website=True)
+    def shop_content_updater(
+        self, page=0, category=None, search="", min_price=0.0, max_price=0.0, tags="", **post
+    ):
+        response = self.shop(
+            page=page,
+            category=category,
+            search=search,
+            min_price=min_price,
+            max_price=max_price,
+            tags=tags,
+            **post,
+        )
+        values = response.qcontext
+
+        html_content = request.env["ir.ui.view"]._render_template("website_sale.products", values)
+
+        return request.make_response(
+            json.dumps({"count": values["search_count"], "html": str(html_content)}),
+            headers=[("Content-Type", "application/json")],
+        )
+
     @route(
         [
             f'{SHOP_PATH}/<model("product.template"):product>',
