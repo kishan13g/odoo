@@ -34,9 +34,14 @@ class AccountMove(models.Model):
         store=True,  # TODO must be stored ?
     )
     l10n_fr_pdp_display_info = fields.Boolean(related='company_id.l10n_fr_f10_enable_reporting')
-    l10n_fr_pdp_is_flow_10_scope = fields.Selection(
+    l10n_fr_pdp_is_flow_10_report_type = fields.Selection(
         selection=[('transaction', 'Transaction'), ('payment', 'Payment')],
-        compute='_compute_l10n_fr_pdp_is_flow_10_scope',
+        compute='_compute_l10n_fr_pdp_is_flow_10_type',
+        store=True,
+    )
+    l10n_fr_pdp_is_flow_10_operation_type = fields.Selection(
+        selection=[('sale', 'Sale'), ('purchase', 'Purchase')],
+        compute='_compute_l10n_fr_pdp_is_flow_10_type',
         store=True,
     )
     l10n_fr_pdp_error_message = fields.Text(
@@ -67,7 +72,7 @@ class AccountMove(models.Model):
         scopes_moves_map = defaultdict(list)
         Flow = self.env['l10n.fr.pdp.reports.flow']
         for move in self:
-            if move.l10n_fr_pdp_is_flow_10_scope:
+            if move.l10n_fr_pdp_is_flow_10_report_type:
                 scopes_moves_map[frozendict(Flow._get_scope_params_for_move(move))].append(move.id)
             else:
                 move.l10n_fr_pdp_last_flow_id = None
@@ -103,7 +108,7 @@ class AccountMove(models.Model):
         for move in self:
             if move.state == 'draft':
                 move.l10n_fr_pdp_status = None
-            elif not move.l10n_fr_pdp_is_flow_10_scope:
+            elif not move.l10n_fr_pdp_is_flow_10_report_type:
                 move.l10n_fr_pdp_status = 'out_of_scope'
             elif move.l10n_fr_pdp_has_error:
                 move.l10n_fr_pdp_status = 'error'
@@ -133,21 +138,27 @@ class AccountMove(models.Model):
         'line_ids.matched_debit_ids.debit_move_id',
         'line_ids.matched_credit_ids.credit_move_id',
     )
-    def _compute_l10n_fr_pdp_is_flow_10_scope(self):
+    def _compute_l10n_fr_pdp_is_flow_10_type(self):
         for move in self:
             if move.state == 'draft' or not move.company_id.l10n_fr_f10_enable_reporting:
-                move.l10n_fr_pdp_is_flow_10_scope = None
+                move.l10n_fr_pdp_is_flow_10_report_type = None
+                move.l10n_fr_pdp_is_flow_10_operation_type = None
                 continue
-            if move._l10n_fr_pdp_is_purchase() or move._l10n_fr_pdp_is_sale():
-                move.l10n_fr_pdp_is_flow_10_scope = 'transaction'
+            is_purchase = move._l10n_fr_pdp_is_purchase()
+            is_sale = not is_purchase and move._l10n_fr_pdp_is_sale()
+            if is_purchase or is_sale:
+                move.l10n_fr_pdp_is_flow_10_report_type = 'transaction'
+                move.l10n_fr_pdp_is_flow_10_operation_type = 'purchase' if is_purchase else 'sale'
             elif move.move_type == 'entry':
-                if move._l10n_fr_pdp_get_matched_transactions():
-                    move.l10n_fr_pdp_is_flow_10_scope = 'payment'
+                if matched := move._l10n_fr_pdp_get_matched_transactions():
+                    move.l10n_fr_pdp_is_flow_10_report_type = 'payment'
+                    move.l10n_fr_pdp_is_flow_10_operation_type = matched[0].l10n_fr_pdp_is_flow_10_operation_type
                 elif move.l10n_fr_pdp_sent_in_flow_ids:
                     # payment was sent but is not linked to an invoice anymore, must create rectificative flow
                     self.env['l10n.fr.pdp.reports.flow']._get_open_flow_and_create_if_needed(move)
             else:
-                move.l10n_fr_pdp_is_flow_10_scope = None
+                move.l10n_fr_pdp_is_flow_10_report_type = None
+                move.l10n_fr_pdp_is_flow_10_operation_type = None
 
     @api.depends(
         'date',
@@ -157,7 +168,7 @@ class AccountMove(models.Model):
         'commercial_partner_id.vat',
         'line_ids.matched_debit_ids.debit_move_id',
         'line_ids.matched_credit_ids.credit_move_id',
-        'l10n_fr_pdp_is_flow_10_scope',
+        'l10n_fr_pdp_is_flow_10_report_type',
     )
     def _compute_l10n_fr_pdp_error_message(self):
         for move in self:
@@ -171,7 +182,7 @@ class AccountMove(models.Model):
             return
         
         return self._get_reconciled_amls().move_id.filtered(
-            lambda move: move.l10n_fr_pdp_is_flow_10_scope == 'transaction' and (
+            lambda move: move.l10n_fr_pdp_is_flow_10_report_type == 'transaction' and (
                 move._is_downpayment()
                 or any(tax.tax_exigibility == 'on_payment' for tax in move.invoice_line_ids.tax_ids)
             )
@@ -191,7 +202,7 @@ class AccountMove(models.Model):
     def _get_l10n_fr_pdp_errors(self, lazy=False):
         """Return the list of validation errors for this move in the context of PDP reporting."""
         self.ensure_one()
-        if self.state != 'posted' or self.l10n_fr_pdp_is_flow_10_scope != 'transaction':
+        if self.state != 'posted' or self.l10n_fr_pdp_is_flow_10_report_type != 'transaction':
             return []
         transaction_type = self._l10n_fr_pdp_get_transaction_type()
         def check():
@@ -225,14 +236,13 @@ class AccountMove(models.Model):
         company_country = move.company_id.account_fiscal_country_id.code
         partner_country = move.commercial_partner_id.country_id.code
         partner_vat = move.commercial_partner_id.vat
-        is_purchase = move._l10n_fr_pdp_is_purchase()
-        is_sale = not is_purchase and move._l10n_fr_pdp_is_sale()
+        operation_type = move.l10n_fr_pdp_is_flow_10_operation_type
 
-        if not is_purchase and not is_sale:
+        if not operation_type:
             return
 
         # partner has no vat -> b2c, if is sale, else no VAT has to be reported
-        if is_sale and not partner_vat or len(partner_vat) == 1:
+        if operation_type == 'sale' and not partner_vat or len(partner_vat) == 1:
             return 'b2c'
 
         if not partner_country:

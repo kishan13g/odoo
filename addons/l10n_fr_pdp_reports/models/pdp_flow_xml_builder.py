@@ -126,7 +126,7 @@ class PdpFlow10XMLBuilder(models.AbstractModel):
 
         b2bi_matched_transactions_map = defaultdict(set)
         for payment in b2bi_payments:
-            b2bi_matched_transactions_map[payment._l10n_fr_pdp_get_matched_transaction()].add(payment)
+            b2bi_matched_transactions_map[payment._l10n_fr_pdp_get_matched_transactions()].add(payment)
         invoices = []
         for transaction, payments in b2bi_matched_transactions_map.items():
             summary = self._get_payments_summary(transaction, payments)  # {payment: (subtotals, transaction)}
@@ -137,7 +137,7 @@ class PdpFlow10XMLBuilder(models.AbstractModel):
 
         b2c_matched_transactions_map = defaultdict(set)
         for payment in b2c_payments:
-            b2c_matched_transactions_map[payment._l10n_fr_pdp_get_matched_transaction()].add(payment)
+            b2c_matched_transactions_map[payment._l10n_fr_pdp_get_matched_transactions()].add(payment)
         transactions = []
         dates = defaultdict(dict)
         for transaction, payments in b2c_matched_transactions_map.items():

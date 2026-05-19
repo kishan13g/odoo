@@ -61,7 +61,7 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         self.env.flush_all()
         invoice.invalidate_recordset([
             'l10n_fr_pdp_has_error',
-            'l10n_fr_pdp_is_flow_10_scope',
+            'l10n_fr_pdp_is_flow_10_report_type',
             'l10n_fr_pdp_last_flow_id',
             'l10n_fr_pdp_status',
         ])
@@ -78,7 +78,7 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         })._create_payments()
         self.env.flush_all()
         payment.move_id.invalidate_recordset([
-            'l10n_fr_pdp_is_flow_10_scope',
+            'l10n_fr_pdp_is_flow_10_report_type',
             'l10n_fr_pdp_last_flow_id',
             'l10n_fr_pdp_status',
         ])
@@ -119,7 +119,7 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
             post=True,
         )
 
-        self.assertEqual(invoice.l10n_fr_pdp_is_flow_10_scope, 'transaction')
+        self.assertEqual(invoice.l10n_fr_pdp_is_flow_10_report_type, 'transaction')
         flow = invoice.l10n_fr_pdp_last_flow_id
         self.assertTrue(flow)
         self.assertEqual(flow.report_type, 'transaction')
@@ -147,7 +147,7 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         )
 
         self.assertRecordValues(invoice, [{
-            'l10n_fr_pdp_is_flow_10_scope': 'transaction',
+            'l10n_fr_pdp_is_flow_10_report_type': 'transaction',
             'l10n_fr_pdp_status': 'ready',
         }])
         flow = invoice.l10n_fr_pdp_last_flow_id
@@ -171,7 +171,7 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
 
         self.assertEqual(invoice.payment_state, 'paid')
         self.assertRecordValues(payment_move, [{
-            'l10n_fr_pdp_is_flow_10_scope': 'payment',
+            'l10n_fr_pdp_is_flow_10_report_type': 'payment',
             'l10n_fr_pdp_status': 'ready',
         }])
         flow = payment_move.l10n_fr_pdp_last_flow_id

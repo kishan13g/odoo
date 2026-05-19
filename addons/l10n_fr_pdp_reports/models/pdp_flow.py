@@ -128,8 +128,8 @@ class PdpFlow(models.Model):
                 ('date', '>=', flow.period_start),
                 ('date', '<=', flow.period_end),
                 ('state', '=', 'posted'),
-                ('l10n_fr_pdp_is_flow_10_scope', '=', flow.report_type),
-                ('move_type', 'in', sale_types if flow.operation_type == 'sale' else purchase_types),
+                ('l10n_fr_pdp_is_flow_10_report_type', '=', flow.report_type),
+                ('l10n_fr_pdp_is_flow_10_operation_type', '=', flow.operation_type),
             ], [
             'l10n_fr_pdp_status',
             ])

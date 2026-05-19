@@ -56,8 +56,9 @@
                                 name="action_view_moves"
                                 class="oe_stat_button"
                                 icon="fa-file-text-o"
-                                invisible="report_type == 'payment' or not move_ids">
-                            <field name="move_ids" string="Invoices" widget="statinfo"/>
+                                invisible="not move_ids">
+                            <field name="move_ids" string="Invoices" widget="statinfo" invisible="report_type == 'payment'"/>
+                            <field name="move_ids" string="Payments" widget="statinfo" invisible="report_type == 'transaction'"/>
                         </button>
                         <button type="object"
                                 name="action_view_initial"
