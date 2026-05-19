@@ -571,6 +571,36 @@ class HrEmployee(models.Model):
             versions = versions.filtered(lambda c: c.date_start <= self.env.context['before_date'])
         return versions
 
+    def _get_max_workable_hours(self, date_from, date_to, version) -> float:
+        """
+        Returns the max. number of hours the employee would have prestated if he
+        worked during the given period under the given `version`.
+        """
+        tz = ZoneInfo(version.tz)
+
+        # make sure date params are datetime in the employee's timezone
+        if not isinstance(date_from, datetime):
+            date_from = datetime.combine(date_from, time.min, tz)
+        else:
+            date_from = date_from.astimezone(tz)
+        if not isinstance(date_to, datetime):
+            date_to = datetime.combine(date_to, time.max, tz)
+        else:
+            date_to = date_to.astimezone(tz)
+
+        # get all the possible attendances the employee could have prestated
+        # (even if the contract started after the beggining of year)
+        resources_per_tz = version._get_resources_per_tz()
+        intervals = version.resource_calendar_id._attendance_intervals_batch(date_from, date_to, resources_per_tz)
+
+        # sum all the attendances of the year as hours
+        max_work_hours_per_year = 0
+        for time_start, time_end, _ in intervals[self.resource_id.id]._items:
+            time_worked = time_end - time_start
+            max_work_hours_per_year += time_worked.total_seconds() / 3600
+
+        return max_work_hours_per_year
+
     def _get_first_versions_filtered(self, no_gap=True):
         self.ensure_one()
         if not self.env.su and not self.env.user.has_group("hr.group_hr_user"):
