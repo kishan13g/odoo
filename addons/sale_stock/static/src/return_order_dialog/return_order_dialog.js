@@ -56,50 +56,36 @@ export class ReturnOrderDialog extends Component {
 
     /**
      * Open the confirmation dialog for downloading the return label.
-     * * This method filters the selected return lines based on quantities, determines
-     * if the selection belongs to a single picking with an available extra label,
-     * and opens a confirmation dialog. The dialog allows the user to download the return
-     * request label and, if applicable, the specific extra label.
-     * * @async
-     * @method onContinue
-     * @returns {Promise<void>} Resolves when the dialog is successfully initialized and displayed.
+     * This method filters the selected return lines based on quantities, opens a confirmation
+     * dialog. The dialog allows the user to download the return request label and, if applicable,
+     * the specific extra label.
      */
     async onContinue() {
         const selectedLines = this.state.returnableLines.filter(line => line.quantity);
-        const isSinglePickingWithLabel = (
-            selectedLines.length > 0
-            && selectedLines.every(
-                line => line.picking_id === selectedLines[0].picking_id
-            )
-            && !!selectedLines[0].shipping_label_url
-
-        );
-        let dialogProps = {
-            title: _t("Print the return request label."),
-            body: renderToMarkup("sale_stock.ReturnLabelBody", {
-                companyName: this.content.company_name,
-                warehouseAddress: this.content.warehouse_address,
-                isSinglePickingWithLabel: isSinglePickingWithLabel,
-            }),
-            confirmLabel: _t("Download Return Label"),
-            confirm: async () => await this._downloadReturnLabel(selectedLines),
-            size: "md",
-        }
-        // Don't display shiping label button for multiple pickings
-        if (isSinglePickingWithLabel) {
-            dialogProps = {
-                ...dialogProps,
-                // Used cancel button as downloading shipping label button
-                cancelLabel: _t("Download Shipping Label"),
-                cancel: () => this._downloadShippingLabel(selectedLines[0].shipping_label_url),
-            }
-        }
+        let dialogProps = this._getConfirmationDialogProps(selectedLines);
         this.dialog.add(ConfirmationDialog, dialogProps);
     }
 
     //--------------------------------------------------------------------------
     // Private
     //--------------------------------------------------------------------------
+
+    _getConfirmationDialogProps(selectedLines) {
+        return {
+            title: _t("Print the return request label."),
+            body: renderToMarkup("sale_stock.ReturnLabelBody", this._getReturnLabelBodyProps()),
+            confirmLabel: _t("Download Return Label"),
+            confirm: async () => await this._downloadReturnLabel(selectedLines),
+            size: "md",
+        };
+    }
+
+    _getReturnLabelBodyProps(selectedLines) {
+        return {
+            companyName: this.content.company_name,
+            warehouseAddress: this.content.warehouse_address,
+        };
+    }
 
     _downloadReturnLabel(selectedLines) {
         const pickingDetails = {};
@@ -120,10 +106,6 @@ export class ReturnOrderDialog extends Component {
         this.props.close();
     }
 
-    _downloadShippingLabel(shipping_label_url) {
-        window.open(shipping_label_url, "_blank");
-        this.props.close();
-    }
 
     //--------------------------------------------------------------------------
     // Getters

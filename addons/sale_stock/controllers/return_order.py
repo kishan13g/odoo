@@ -95,12 +95,21 @@ class CustomerPortal(sale_portal.CustomerPortal):
         picking_details = json.loads(picking_details)
         qty_by_delivery = defaultdict(dict)
         return_message = self.env._("A return label has been downloaded for the following products:<br/>")
+        order_picking_ids = sale_order.picking_ids.ids
+        order_product_ids = sale_order.order_line.product_id.ids
 
         for picking_id, products_data in picking_details.items():
             picking_id = int(picking_id)
+            # Ensure picking belongs to the order.
+            if picking_id not in order_picking_ids:
+                continue
             picking = request.env["stock.picking"].browse(picking_id)
+            picking_product_ids = picking.sudo().move_ids.product_id.ids
             return_message += "<br/>%s" % (self.env._("%s:") % picking.display_name)
             for product_id, qty in products_data:
+                # Ensure product belongs to the order and picking.
+                if product_id not in order_product_ids or product_id not in picking_product_ids:
+                    continue
                 qty_by_delivery[picking_id][product_id] = qty
                 product = request.env["product.product"].browse(product_id)
                 return_message += "<br/>- %s" % (

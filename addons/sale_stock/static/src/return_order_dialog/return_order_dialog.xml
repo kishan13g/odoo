@@ -64,16 +64,15 @@
                 </select>
             </div>
             <t t-set-slot="footer">
-                <t t-set="isReadyToContinue" t-value="this.isReadyToContinue"/>
                 <button
                     name="continue"
                     class="btn btn-primary"
-                    t-att-disabled="not isReadyToContinue"
+                    t-att-disabled="!this.isReadyToContinue"
                     t-on-click="onContinue"
                 >
                     Continue
                 </button>
-                <small t-if="notisReadyToContinue" class="ms-2 text-muted">
+                <small t-if="!this.isReadyToContinue" class="ms-2 text-muted">
                     Select at least one product and a return reason.
                 </small>
             </t>
