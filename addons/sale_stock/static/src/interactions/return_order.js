@@ -2,7 +2,7 @@ import { registry } from "@web/core/registry";
 import { Interaction } from "@web/public/interaction";
 import { ReturnOrderDialog } from "@sale_stock/return_order_dialog/return_order_dialog";
 
-export class ReturnOrder extends Interaction {
+export class PortalReturnOrder extends Interaction {
     static selector = ".o_portal_sale_sidebar";
     dynamicContent = {".o_return_button": { "t-on-click": this.onClickReturnButton }};
 
@@ -19,4 +19,4 @@ export class ReturnOrder extends Interaction {
 
 }
 
-registry.category('public.interactions').add("sale_stock.return_order", ReturnOrder);
+registry.category("public.interactions").add("sale_stock.return_order", PortalReturnOrder);

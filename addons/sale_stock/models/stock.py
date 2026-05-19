@@ -328,7 +328,7 @@ class StockPicking(models.Model):
 
         return super(StockPicking, self)._log_less_quantities_than_expected(moves)
 
-    def _get_return_details(self):
+    def _prepare_return_data(self):
         """Get return related details."""
         self.ensure_one()
         return {

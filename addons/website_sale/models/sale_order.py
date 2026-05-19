@@ -60,7 +60,7 @@ class SaleOrder(models.Model):
         order_lines = self.env["sale.order.line"].search_fetch([("order_id", "in", self.ids)])
         for order in self:
             order.website_order_line = order_lines.filtered(
-                lambda sol: sol.order_id == order and sol._has_regular_product()
+                lambda sol: sol.order_id == order and sol._is_product_line()
             )
 
     @api.depends("order_line.price_total", "order_line.price_subtotal")

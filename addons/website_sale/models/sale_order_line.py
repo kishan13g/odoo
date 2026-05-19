@@ -92,7 +92,7 @@ class SaleOrderLine(models.Model):
         return (
             bool(self.product_id)
             and self.product_id._is_add_to_cart_allowed()
-            and self._has_regular_product()
+            and self._is_product_line()
         )
 
     def _get_cart_display_price(self):

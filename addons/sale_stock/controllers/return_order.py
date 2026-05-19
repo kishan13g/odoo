@@ -2,6 +2,7 @@
 
 import json
 from collections import defaultdict
+
 from markupsafe import Markup
 
 from odoo.exceptions import AccessError, MissingError
@@ -13,10 +14,7 @@ from odoo.addons.sale.controllers import portal as sale_portal
 
 class CustomerPortal(sale_portal.CustomerPortal):
 
-    @route(
-        "/return/order/content",
-        type="jsonrpc", auth="user", readonly=True
-    )
+    @route("/return/order/content", type="jsonrpc", auth="user", readonly=True)
     def return_order_content(self, order_id, access_token):
         """Prepare return details of order depending on deliveries.
 
@@ -35,6 +33,7 @@ class CustomerPortal(sale_portal.CustomerPortal):
         return_data = {
             "company_name": sale_order.company_id.name,
             "currency_id": sale_order.currency_id.id,
+            "download_label_url": f"/my/orders/{sale_order.id}/download_return_label?access_token={access_token}",
             "warehouse_address": sale_order.warehouse_id.partner_id.address,
             "returnable_lines": [],
             "return_reasons": [{
@@ -49,6 +48,7 @@ class CustomerPortal(sale_portal.CustomerPortal):
                 "name": line.product_id.with_context(display_default_code=False).display_name,
                 "price": line.price_unit,
                 "product_id": line.product_id.id,
+                "product_img_url": f"/web/image/product.public.category/{line.product_id.id}/image_128",
             }
             for move in line.move_ids:
                 picking = move.picking_id
@@ -61,7 +61,7 @@ class CustomerPortal(sale_portal.CustomerPortal):
                 if remaining_delivered_qty:
                     return_data["returnable_lines"].append({
                         **common_line_vals,
-                        **picking._get_return_details(),
+                        **picking._prepare_return_data(),
                         "remaining_delivered_qty": remaining_delivered_qty,
                         "lot_name": ", ".join(move.lot_ids.mapped("name")),
                     })
@@ -104,9 +104,10 @@ class CustomerPortal(sale_portal.CustomerPortal):
                 qty_by_delivery[picking_id][product_id] = qty
                 product = request.env["product.product"].browse(product_id)
                 return_message += "<br/>- %s" % (
-                    self.env._("%s x %s") % (
-                        qty, product.with_context(display_default_code=False).display_name
-                    )
+                    self.env._("%(quantity)s x %(product_name)s") % {
+                        "quantity": qty,
+                        "product_name": product.with_context(display_default_code=False).sudo().display_name
+                    }
                 )
             return_message += "<br/>"
 
@@ -116,7 +117,7 @@ class CustomerPortal(sale_portal.CustomerPortal):
         return_data = {
             "wh_address_id": sale_order.warehouse_id.partner_id,
             "qty_by_delivery": qty_by_delivery,
-            "return_reason": self.env["return.reason"].browse(int(return_reason)),
+            "return_reason": return_reason,
         }
         pdf = request.env['ir.actions.report'].sudo()._render_qweb_pdf(
             "sale_stock.action_report_return_label",

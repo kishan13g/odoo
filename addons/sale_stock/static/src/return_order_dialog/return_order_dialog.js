@@ -21,11 +21,11 @@ export class ReturnOrderDialog extends Component {
     setup() {
         this.dialog = useService("dialog");
         this.orm = useService("orm");
-        this.state =  useState({ returnableLines: [], returnReason: null });
-        this.url = `/my/orders/${this.props.saleOrderId}/download_return_label`;
-
+        this.state = useState({ returnableLines: [], returnReason: null });
+        
         onWillStart(async () => {
             this.content = await this._loadData();
+            this.url = this.content.download_label_url;
             this.state.returnableLines = this.content.returnable_lines;
             this.formatCurrency = (amount) => formatCurrency(amount, this.content.currency_id);
         });
@@ -48,13 +48,22 @@ export class ReturnOrderDialog extends Component {
 
     setQuantity(line, quantity) {
         line.quantity = Math.min(Math.max(quantity, 0), line.remaining_delivered_qty);
-        return true;
     }
 
     onReturnReasonChange(ev) {
         this.state.returnReason = ev.target.value;
     }
 
+    /**
+     * Open the confirmation dialog for downloading the return label.
+     * * This method filters the selected return lines based on quantities, determines
+     * if the selection belongs to a single picking with an available extra label,
+     * and opens a confirmation dialog. The dialog allows the user to download the return
+     * request label and, if applicable, the specific extra label.
+     * * @async
+     * @method onContinue
+     * @returns {Promise<void>} Resolves when the dialog is successfully initialized and displayed.
+     */
     async onContinue() {
         const selectedLines = this.state.returnableLines.filter(line => line.quantity);
         const isSinglePickingWithLabel = (
@@ -114,6 +123,14 @@ export class ReturnOrderDialog extends Component {
     _downloadShippingLabel(shipping_label_url) {
         window.open(shipping_label_url, "_blank");
         this.props.close();
+    }
+
+    //--------------------------------------------------------------------------
+    // Getters
+    //--------------------------------------------------------------------------
+
+    get isReadyToContinue() {
+        return this.state.returnableLines.some(line => line.quantity > 0) && this.state.returnReason;
     }
 
 }

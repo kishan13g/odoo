@@ -16,7 +16,7 @@
                                     <img
                                         class="o_return_order_dialog_img border rounded d-block"
                                         t-att-alt="line.name"
-                                        t-attf-src="/web/image/product.product/{{line.product_id}}/image_128"
+                                        t-att-src="line.product_img_url"
                                     />
                                     <div>
                                         <h6 class="o_line_clamp mb-1" t-out="line.name"/>
@@ -64,19 +64,16 @@
                 </select>
             </div>
             <t t-set-slot="footer">
-                <t t-set="noProductAndNoReason" t-value="this.state.returnableLines.every(
-                        line => (line.quantity || 0) === 0
-                    ) || !this.state.returnReason"
-                />
+                <t t-set="isReadyToContinue" t-value="this.isReadyToContinue"/>
                 <button
                     name="continue"
                     class="btn btn-primary"
-                    t-att-disabled="noProductAndNoReason"
+                    t-att-disabled="not isReadyToContinue"
                     t-on-click="onContinue"
                 >
                     Continue
                 </button>
-                <small t-if="noProductAndNoReason" class="ms-2 text-muted">
+                <small t-if="notisReadyToContinue" class="ms-2 text-muted">
                     Select at least one product and a return reason.
                 </small>
             </t>

@@ -48,12 +48,12 @@ Preferences
     'assets': {
         'web.assets_backend': [
             'sale_stock/static/src/**/*',
-            ('remove', 'sale_stock/static/src/iteractions/*'),
+            ('remove', 'sale_stock/static/src/interactions/*'),
             ('remove', 'sale_stock/static/src/return_order_dialog/*'),
         ],
         'web.assets_frontend': [
             'sale/static/src/js/quantity_buttons/*',
-            'sale_stock/static/src/iteractions/*',
+            'sale_stock/static/src/interactions/*',
             'sale_stock/static/src/return_order_dialog/*',
         ],
         'web.assets_tests': [

@@ -435,11 +435,11 @@ class SaleOrderLine(models.Model):
         return res
 
     def _is_returnable(self):
-        """Return whether this line contain returnable product and have related delivery or not."""
+        """Return whether this line contains a product eligible for return."""
         self.ensure_one()
         return (
             self.product_type == "consu"
-            and self._has_regular_product()
+            and self._is_product_line()
             and self.has_valued_move_ids()
         )
 
