@@ -60,7 +60,7 @@ class HrVersion(models.Model):
 
     def action_open_version_selector(self):
         action = self.env['ir.actions.act_window']._for_xml_id('hr_attendance.hr_version_list_view_add')
-        today = fields.Date.today()
+        today = fields.Date.context_today(self)
         action['domain'] = [
             ("ruleset_id", "=", False),
             ("contract_date_start", "<=", today),

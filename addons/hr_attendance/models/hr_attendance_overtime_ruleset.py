@@ -36,7 +36,7 @@ class HrAttendanceOvertimeRuleset(models.Model):
     versions_count = fields.Integer(compute="_compute_versions_count")
 
     def _get_current_versions_domain(self):
-        today = fields.Date.today()
+        today = fields.Date.context_today(self)
         return [
             ("ruleset_id", "in", self.ids),
             ("contract_date_start", "<=", today),

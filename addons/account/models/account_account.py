@@ -780,7 +780,7 @@ class AccountAccount(models.Model):
             *self.env['account.move.line']._check_company_domain(company_id),
             ('partner_id', '=', partner_id),
             ('account_id', 'any', account_domain),
-            ('date', '>=', fields.Date.add(fields.Date.today(), days=-365 * 2)),
+            ('date', '>=', fields.Date.add(fields.Date.context_today(self), days=-365 * 2)),
         ]
         company = self.env['res.company'].browse(company_id)
 
