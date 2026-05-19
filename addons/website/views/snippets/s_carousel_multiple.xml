@@ -87,7 +87,7 @@
                 </div>
             </div>
 
-            <div class="o_horizontal_controllers container w-100 mt-3 o_not_editable d-none d-md-block">
+            <div class="o_horizontal_controllers container w-100 mt-3 o_not_editable">
                 <div class="o_horizontal_controllers_row row gap-5 justify-content-between flex-nowrap flex-row-reverse mx-0">
                     <!-- Controls -->
                     <div class="o_arrows_wrapper gap-2 w-auto p-0">

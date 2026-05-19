@@ -52,7 +52,6 @@ export class CarouselMultipleOptionPlugin extends Plugin {
         },
         builder_actions: {
             AddCarouselMultipleSlideAction,
-            ChangeSlidesToDisplayAction,
             SlideCarouselMultipleAction,
         },
         on_cloned_handlers: this.onCloned.bind(this),
@@ -269,36 +268,6 @@ export class SlideCarouselMultipleAction extends BuilderAction {
             direction,
             nextTargetElement
         );
-    }
-}
-
-export class ChangeSlidesToDisplayAction extends BuilderAction {
-    static id = "changeSlidesToDisplay";
-    static dependencies = ["carouselMultipleOption"];
-
-    setup() {
-        this.preview = false;
-    }
-
-    load({ editingElement: el }) {
-        const displayedNumberClass = [...el.classList].find((className) =>
-            className.startsWith("o_displayed_items_")
-        );
-        return (displayedNumberClass && parseInt(displayedNumberClass?.split("_").at(-1))) || 1;
-    }
-
-    async apply({ editingElement: el, value, loadResult: displayedItemsNumber }) {
-        if (displayedItemsNumber === parseInt(value)) {
-            return;
-        }
-
-        // Restart the slider when we change the number of displayed slides.
-        const itemsEls = el.querySelectorAll(".carousel-item");
-        const activeItemEl = el.querySelector(".carousel-item.active");
-        const activeItemIndex = Array.from(itemsEls).indexOf(activeItemEl);
-        if (activeItemIndex != 0) {
-            await this.dependencies.carouselMultipleOption.slideCarousel(el, 0, itemsEls[0]);
-        }
     }
 }
 
