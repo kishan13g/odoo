@@ -22,7 +22,7 @@ class MailingFilter(models.Model):
     active = fields.Boolean(default=True)
     color = fields.Integer(string='Color', default=0)
     mailing_domain = fields.Char(string='Filter Domain', required=True)
-    mailing_model_id = fields.Many2one('ir.model', string='Recipients Model', required=True, ondelete='cascade')
+    mailing_model_id = fields.Many2one('ir.model', string='Recipients Model', required=True, ondelete='cascade', domain=[('is_mailing_enabled', '=', True)])
     mailing_model_name = fields.Char(string='Recipients Model Name', related='mailing_model_id.model')
     mailing_count = fields.Integer(string="Number of Mailing", compute="_compute_mailing_count")
 
@@ -61,7 +61,10 @@ class MailingFilter(models.Model):
             'views': [(False, 'list'), (False, 'form')],
             'target': 'current',
             'domain': literal_eval(self.mailing_domain),
-            'context': {**self.env.context, 'create': False},
+            'context': {**self.env.context, 'create': False, 'is_dynamic_list': True},
+            'help': self.env._("""
+                <p class="o_view_nocontent_smiling_face o_view_nocontent_stock">No record currently matches your rules!</p>
+            """),
         }
 
     def action_view_mailings(self):
@@ -92,7 +95,7 @@ class MailingFilter(models.Model):
     def get_dynamic_list_templates_info(self):
         return {
             'start_from_scratch': {
-                'title': _('Define your own rules'),
+                'title': _('Strat from Scratch'),
                 'description': _('Define your own rules'),
                 'icon': '/mass_mailing/static/img/strike.svg',
                 'function': 'get_mailing_list_template_values',
@@ -125,9 +128,12 @@ class MailingFilter(models.Model):
             default_mailing_model_id=mailing_contact_model_id)
         if domain:
             ctx['default_mailing_domain'] = domain
-        action = self.env["ir.actions.actions"]._for_xml_id("mass_mailing.mailing_filter_action")
-        action['views'] = [(False, 'form')]
-        action['target'] = 'new'
-        action['context'] = ctx
 
-        return action
+        return {
+            'name': '',
+            'type': 'ir.actions.act_window',
+            'res_model': 'mailing.filter',
+            'views': [(self.env.ref("mass_mailing.mailing_filter_view_form_simplified").id, 'form')],
+            'target': 'new',
+            'context': ctx
+        }

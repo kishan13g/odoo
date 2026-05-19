@@ -32,13 +32,17 @@ export class DynamicListTemplatePickerDialog extends Component {
     /**
      * Opens a dynamic list creation form with the domain of the selected template
      * set by default.
+     * If the template is `start_from_scratch`, the title is set to empty.
      *
      * @param {string} templateName the template identifier. Eg: 'recent_sign_ups'.
      */
     async onChooseListTemplate(templateName) {
         const functionName = this.templates[templateName].function;
         const domain = this.templates[templateName].domain;
-        const title = this.templates[templateName].title;
+        let title = "";
+        if (templateName != "start_from_scratch") {
+            title = this.templates[templateName].title;
+        }
 
         if (!functionName) {
             return;

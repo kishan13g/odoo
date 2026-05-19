@@ -417,7 +417,7 @@ class MassMailController(http.Controller):
             mailing_trace_id=mailing_trace_id
         )
         if click:
-            self.env['mailing.contact'].set_clicked([('id', '=', click.mailing_trace_id)])
+            request.env['mailing.contact'].sudo().set_clicked([('id', '=', click.mailing_trace_id)])
         redirect_url = request.env['link.tracker'].get_url_from_code(code)
         if not redirect_url:
             raise NotFound()

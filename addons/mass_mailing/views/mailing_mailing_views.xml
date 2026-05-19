@@ -216,7 +216,7 @@
                                             readonly="state in ('sending', 'done')" placeholder="Select a Target"/>
                                     </div>
                                     <!-- MANUAL LISTS -->
-                                    <div invisible="not mailing_on_mailing_list" class="o_mass_mailing_contact_list_ids col-md-auto pt-1">
+                                    <div invisible="not mailing_on_mailing_list" class="o_mass_mailing_contact_list_ids col-md-auto">
                                         <label for="contact_list_ids" string="Mailing Lists:" class="oe_edit_only pe-3"/>
                                         <div class="d-inline-flex flex-row align-items-center">
                                             <field name="contact_list_ids" widget="many2many_tags"
@@ -229,10 +229,11 @@
                                         </div>
                                     </div>
                                     <!-- DYNAMIC LISTS -->
-                                    <div class="col-md-auto flex-grow-1 pt-1" invisible="not mailing_model_id or mailing_on_mailing_list">
+                                    <div class="col-md-auto flex-grow-1" invisible="not mailing_model_id or mailing_on_mailing_list">
                                         <label for="mailing_filter_ids" string="Dynamic Lists:" class="oe_edit_only pe-3"/>
                                         <field name="mailing_filter_ids" widget="many2many_tags"
                                             placeholder="Select dynamic lists..." class="oe_inline mb-0"
+                                            context="{'form_view_ref': 'mass_mailing.mailing_filter_view_form_simplified', 'default_mailing_model_id': mailing_model_id}"
                                             options="{'no_quick_create': True, 'on_tag_click': 'open_form', 'color_field': 'color'}"
                                             readonly="state in ('sending', 'done')"/>
                                     </div>
