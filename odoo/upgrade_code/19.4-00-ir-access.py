@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import functools
 import io
+import itertools
 import logging
 import re
 import typing
@@ -54,14 +55,6 @@ class Access:
     @property
     def suffix(self):
         return self.id.split('.', 1)[1]
-
-    def subsumes(self, other: Access):
-        """ Return whether ``self`` is more general than ``other``. """
-        return (
-            self.model == other.model
-            and self.operations >= other.operations
-            and (not self.domain or self.domain == other.domain)
-        )
 
 
 WELCOME_MESSAGE = """
@@ -178,85 +171,96 @@ class upgrade:
         #                           ir.access("w", DomC)
         #
 
-        # generate ir.access (grouped by module, model and group)
-        ir_accesses = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+        # generate ir.access (grouped by module, model)
+        ir_accesses = defaultdict(lambda: defaultdict(list))
+        added = set()
 
-        def add_access(access):
-            accesses = ir_accesses[access.module][access.model][access.group]
-            if any(acc.subsumes(access) for acc in accesses):
+        def subsumes(acc1, acc2):
+            """ Return whether `acc2` is redundant with respect to `acc1`. """
+            assert acc1.model == acc2.model
+            return (
+                # acc1 is present when acc2 applies
+                acc1.module in self.get_all_module_dependencies(acc2.module)
+                # acc1 applies to the users where acc2 applies
+                and acc1.group in group_defs.implied(acc2.group)
+                # acc1 applies to all the operations of acc2
+                and acc1.operations >= acc2.operations
+                # acc1's domain is implied by acc2's domain
+                and (not acc1.domain or acc1.domain == acc2.domain)
+            )
+
+        def collect(access):
+            """ Add the given access, and remove subsumed accesses. """
+            accs = ir_accesses[access.module][access.model]
+            if any(subsumes(acc, access) for acc in accs):
                 return
-            accesses[:] = (acc for acc in accesses if not access.subsumes(acc))
-            accesses.append(access)
+            if any(subsumes(access, acc) for acc in accs):
+                accs[:] = (acc for acc in accs if not subsumes(access, acc))
+            accs.append(access)
 
         # prepare entries in the same order as permissions
         for perm in ir_perms:
-            ir_accesses[perm.module][perm.model][perm.group]
+            ir_accesses[perm.module][perm.model]
 
-        # determine the operations permitted with no corresponding ir.rule; for
-        # those operations, add an ir.access without domain
         for perm in ir_perms:
             perm_groups = set(group_defs.implied(perm.group))
             perm_modules = self.get_all_module_dependencies(perm.module)
+
+            # operations permitted without rules
             if unrestricted_operations := {
                 op for op in perm.operations if not any(
                     op in rule.operations and rule.group in perm_groups and rule.module in perm_modules
                     for rule in model_rules[perm.model]
                 )
             }:
-                add_access(replace(perm, operations=unrestricted_operations))
+                collect(replace(perm, operations=unrestricted_operations))
 
-        # now map ir.rules to corresponding ir.access for the permitted operations
+            # operations permitted with rules
+            for rule in model_rules[perm.model]:
+                if not rule.group:
+                    continue
+                # determine which operations the rule applies to
+                operations = rule.operations & perm.operations
+                if operations <= unrestricted_operations:
+                    continue
+                # determine which group rule should belong to
+                if rule.group in perm_groups:
+                    group = perm.group
+                elif perm.group in group_defs.implied(rule.group):
+                    group = rule.group
+                else:
+                    continue
+                # determine which module the access belongs to
+                if rule.module in perm_modules:
+                    xid = f"{perm.module}.{rule.suffix}"
+                elif perm.module in self.get_all_module_dependencies(rule.module):
+                    xid = rule.id
+                else:
+                    continue
+                added.add(rule.id)
+                collect(replace(rule, id=xid, group=group, operations=operations))
+
+        # add global rules, and check for orphan rules
         for rule in ir_rules:
-            if rule.group is None:
-                ir_accesses[rule.module][rule.model][rule.group].append(rule)
+            if not rule.group:
+                ir_accesses[rule.module][rule.model].append(rule)
                 continue
-
-            # add rule in all subgroups that have a corresponding ir.model.access
-            added = False
-
-            for subgroup in group_defs.implying(rule.group):
-                groups = set(group_defs.implied(rule.group)) if subgroup == rule.group else {subgroup}
-
-                # separate permissions that are present when rule.module is
-                # installed from the ones that are in other modules; the first
-                # set generates some access in rule.module, while the other
-                # ones generates some access in their respective module
-                rule_modules = self.get_all_module_dependencies(rule.module)
-                bymodule = defaultdict(list)
-                for perm in model_perms[rule.model]:
-                    if perm.group in groups:
-                        if perm.module in rule_modules:
-                            bymodule[rule.module].append(perm)
-                        elif rule.module in self.get_all_module_dependencies(perm.module):
-                            bymodule[perm.module].append(perm)
-
-                for module, perms in bymodule.items():
-                    # determine effective operations for subgroup
-                    if operations := {
-                        op
-                        for op in rule.operations
-                        if any(op in perm.operations for perm in perms)
-                    }:
-                        added = True
-                        newid = f"{module}.{rule.suffix}"
-                        add_access(replace(rule, id=newid, group=subgroup, operations=operations))
-
-            if not added and not FALSE_DOMAIN_RE.match(rule.domain):
-                # ir.rules with a non-falsy domain that never apply look like a
-                # configuration bug; mention alternative groups that provide
-                # access and could be implied
-                groups_with_permission = {
-                    perm.group
-                    for perm in model_perms[rule.model]
-                    if perm.group is not None and not rule.operations.isdisjoint(perm.operations)
-                } - {
-                    *group_defs.disjoint(rule.group),
-                }
-                _logger.warning(
-                    "WARNING ir.rule %s without effective operations for group %s\n"
-                    "    compatible ir.model.access found in groups: %s",
-                    rule.id, rule.group, ", ".join(sorted(groups_with_permission) or ["none!"]),
-                )
+            if rule.id in added or FALSE_DOMAIN_RE.match(rule.domain):
+                continue
+            # orphan ir.rules with a non-falsy domain look like a bug; mention
+            # alternative groups that provide access and could be implied
+            groups_with_perm = {
+                perm.group
+                for perm in model_perms[rule.model]
+                if perm.group is not None and (perm.operations & rule.operations)
+            } - {
+                *group_defs.disjoint(rule.group),
+            }
+            _logger.warning(
+                "WARNING ir.rule %s without effective operations for group %s\n"
+                "    compatible ir.model.access found in groups: %s",
+                rule.id, rule.group, ", ".join(sorted(groups_with_perm or ["none!"])),
+            )
 
         # create ir.access.csv files
         xids = set()
@@ -274,7 +278,7 @@ class upgrade:
             with io.StringIO(newline='') as output:
                 writer = csv.writer(output, lineterminator='\n')
                 writer.writerow(["id", "name", "model_id", "group_id/id", "operation", "domain"])
-                for access in (y for xs in bymodule.values() for ys in xs.values() for y in ys):
+                for access in itertools.chain.from_iterable(bymodule.values()):
                     writer.writerow([
                         uniquify(access.id).removeprefix(f"{module}."),
                         access.name,
