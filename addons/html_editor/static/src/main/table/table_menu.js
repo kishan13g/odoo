@@ -5,7 +5,13 @@ import { getRowIndex, getSelectedCellsMergeInfo } from "@html_editor/utils/table
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { _t } from "@web/core/l10n/translation";
+<<<<<<< 25e10f3e0f0fa9d80ee14934fc8ac56d82c6b2c6
 import { isEmpty, isTableCell } from "@html_editor/utils/dom_info";
+||||||| 9b73e503cd063443f18e663faefe7d949ce591de
+import { isEmpty } from "@html_editor/utils/dom_info";
+=======
+import { getIframeAdjustedBoundingRect, isEmpty } from "@html_editor/utils/dom_info";
+>>>>>>> 3c7eb54f832b0f2a766fed9c533f2a6cfd1da5e4
 import { getBaseContainerSelector } from "@html_editor/utils/base_container";
 
 export class TableMenu extends Component {
@@ -134,22 +140,11 @@ export class TableMenu extends Component {
         if (!this.overlayEl || !target) {
             return;
         }
-        let frameRect = { top: 0, left: 0 };
-        let frameElement;
-        try {
-            frameElement = this.props.document.defaultView.frameElement;
-        } catch {
-            // We don't access the frameElement if we don't have access to it.
-            // (i.e. iframe origin or sandbox restriction)
-        }
-        if (frameElement) {
-            frameRect = frameElement.getBoundingClientRect();
-        }
-        const targetRect = target.getBoundingClientRect();
+        const targetRect = getIframeAdjustedBoundingRect(target);
         const container = this.overlayEl.parentElement;
         const containerRect = container.getBoundingClientRect();
-        const top = frameRect.top + targetRect.top - containerRect.top;
-        const left = frameRect.left + targetRect.left - containerRect.left;
+        const top = targetRect.top - containerRect.top;
+        const left = targetRect.left - containerRect.left;
         this.overlayEl.classList.remove("h-100", "w-100");
         if (type === "column") {
             Object.assign(this.overlayEl.style, {
@@ -160,9 +155,7 @@ export class TableMenu extends Component {
             });
         } else {
             const isLTR = direction === "ltr";
-            const inlineStartOffset = isLTR
-                ? left
-                : containerRect.right - (frameRect.left + targetRect.right);
+            const inlineStartOffset = isLTR ? left : containerRect.right - targetRect.right;
             Object.assign(this.overlayEl.style, {
                 position: "absolute",
                 top: `${top}px`,
