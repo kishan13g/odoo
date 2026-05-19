@@ -89,14 +89,13 @@
                 action="uom.product_uom_form_action"
                 groups="uom.group_uom"
                 sequence="70"/>
-
         </menuitem>
 
-        <menuitem id="menu_sale_marketplaces"
-                name="Marketplaces"
-        sequence="37">
-
-        </menuitem>
+        <menuitem
+            id="menu_sale_marketplaces"
+            name="Marketplaces"
+            sequence="37"
+        />
 
         <menuitem id="menu_sale_report"
             name="Reporting"

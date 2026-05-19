@@ -10,7 +10,7 @@
                 <field
                     name="mollie_api_key"
                     string="API Key"
-                    required="code == 'mollie'"
+                    required="code == 'mollie' and not test_mode"
                     invisible="code != 'mollie'"
                     password="True"
                 />

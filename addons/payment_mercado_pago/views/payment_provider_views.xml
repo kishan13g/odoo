@@ -32,7 +32,7 @@
                     string="Account Country"
                     name="mercado_pago_account_country_id"
                     invisible="code != 'mercado_pago'"
-                    required="code == 'mercado_pago'"
+                    required="code == 'mercado_pago and not test_mode'"
                     readonly="mercado_pago_access_token and mercado_pago_account_country_id"
                     options="{'no_create': True}"
                 />

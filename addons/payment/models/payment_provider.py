@@ -377,16 +377,13 @@ class PaymentProvider(models.Model):
 
     # === CRUD METHODS === #
 
-    def copy(self, default=None):
-        self = self.with_context(skip_required_if_provider_check=True)
-        return super().copy(default)
-
     def copy_data(self, default=None):
         default = dict(default or {})
         vals_list = super().copy_data(default=default)
         for provider, vals in zip(self, vals_list):
             if "name" not in default or "company_id" not in default:
                 vals["name"] = _("%s (copy)", provider.name)
+            vals["test_mode"] = True
         return vals_list
 
     def write(self, vals):
@@ -394,8 +391,7 @@ class PaymentProvider(models.Model):
             self._archive_linked_tokens()
 
         result = super().write(vals)
-        if not self.env.context.get("skip_required_if_provider_check", False):
-            self._check_required_if_provider()
+        self._check_required_if_provider()
 
         return result
 
@@ -415,7 +411,7 @@ class PaymentProvider(models.Model):
             required_for_provider_code = getattr(field, "required_if_provider", None)
             if required_for_provider_code and any(
                 required_for_provider_code == provider._get_code() and not provider[field_name]
-                for provider in self.filtered(lambda provider: provider.module_state == "installed")
+                for provider in self.filtered(lambda provider: not provider.test_mode)
             ):
                 ir_field = self.env["ir.model.fields"]._get(self._name, field_name)
                 field_names.append(ir_field.field_description)
@@ -502,8 +498,7 @@ class PaymentProvider(models.Model):
             if external_id and not external_id.startswith("__export__"):
                 raise UserError(
                     _(
-                        "You cannot delete the payment provider %s; disable it or uninstall it"
-                        " instead.",
+                        "You cannot delete the payment provider %s; uninstall it instead.",
                         provider.name,
                     )
                 )

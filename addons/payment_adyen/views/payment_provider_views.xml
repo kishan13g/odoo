@@ -7,13 +7,13 @@
         <field name="inherit_id" ref="payment.payment_provider_form"/>
         <field name="arch" type="xml">
             <group name="provider_credentials" position='inside'>
-                <field name="adyen_merchant_account" invisible="code != 'adyen'" required="code == 'adyen'"/>
-                <field name="adyen_api_key" invisible="code != 'adyen'" required="code == 'adyen'" password="True"/>
-                <field name="adyen_client_key" invisible="code != 'adyen'" required="code == 'adyen'"/>
-                <field name="adyen_hmac_key" invisible="code != 'adyen'" required="code == 'adyen'" password="True"/>
-                <field name="adyen_api_url_prefix" invisible="code != 'adyen'" required="code == 'adyen'"/>
+                <field name="adyen_merchant_account" invisible="code != 'adyen'" required="code == 'adyen' and not test_mode"/>
+                <field name="adyen_api_key" invisible="code != 'adyen'" required="code == 'adyen' and not test_mode" password="True"/>
+                <field name="adyen_client_key" invisible="code != 'adyen'" required="code == 'adyen' and not test_mode"/>
+                <field name="adyen_hmac_key" invisible="code != 'adyen'" required="code == 'adyen' and not test_mode"/>
+                <field name="adyen_api_url_prefix" invisible="code != 'adyen'" required="code == 'adyen' and not test_mode"/>
             </group>
-            <group name="payment_form" position='before'>
+            <group name="provider_config" position='before'>
                 <div invisible="code != 'adyen' or not capture_manually"
                      class="alert alert-warning"
                      role="alert">

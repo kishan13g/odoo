@@ -10,20 +10,20 @@
                 <field
                     name="flutterwave_public_key"
                     string="Public Key"
-                    required="code == 'flutterwave'"
+                    required="code == 'flutterwave' and not test_mode"
                     invisible="code != 'flutterwave'"
                 />
                 <field
                     name="flutterwave_secret_key"
                     string="Secret Key"
-                    required="code == 'flutterwave'"
+                    required="code == 'flutterwave' and not test_mode"
                     invisible="code != 'flutterwave'"
                     password="True"
                 />
                 <field
                     name="flutterwave_webhook_secret"
                     string="Webhook Secret"
-                    required="code == 'flutterwave'"
+                    required="code == 'flutterwave' and not test_mode"
                     invisible="code != 'flutterwave'"
                     password="True"
                 />

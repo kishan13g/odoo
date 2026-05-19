@@ -10,20 +10,20 @@
                 <field
                     name="paypal_email_account"
                     invisible="code != 'paypal'"
-                    required="code == 'paypal'"
+                    required="code == 'paypal' and not test_mode"
                 />
                 <field
                     name="paypal_client_id"
                     string="Client ID"
                     invisible="code != 'paypal'"
-                    required="code == 'paypal'"
+                    required="code == 'paypal' and not test_mode"
                 />
                 <field
                     name="paypal_client_secret"
                     string="Client Secret"
                     password="True"
                     invisible="code != 'paypal'"
-                    required="code == 'paypal'"
+                    required="code == 'paypal' and not test_mode"
                 />
                 <label for="paypal_webhook_id" string="Webhook ID" invisible="code != 'paypal'"/>
                 <div class="o_row" col="2" invisible="code != 'paypal'">

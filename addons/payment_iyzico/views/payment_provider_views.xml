@@ -10,13 +10,13 @@
                 <field
                     string="API Key"
                     name="iyzico_key_id"
-                    required="code == 'iyzico'"
+                    required="code == 'iyzico' and not test_mode"
                     invisible="code != 'iyzico'"
                 />
                 <field
                     string="Secret Key"
                     name="iyzico_key_secret"
-                    required="code == 'iyzico'"
+                    required="code == 'iyzico' and not test_mode"
                     invisible="code != 'iyzico'"
                     password="True"
                 />

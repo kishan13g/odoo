@@ -86,13 +86,13 @@ class PaymentProvider(models.Model):
                     _("Only the currency %s is available for this account.", account_currency)
                 )
 
-    @api.constrains("is_published", "mercado_pago_access_token")
-    def _check_mercado_pago_credentials_are_set_before_publishing(self):
+    @api.constrains("test_mode", "mercado_pago_access_token")
+    def _check_mercado_pago_credentials_are_set_before_enabling(self):
         """Check that the Mercado Pago credentials are valid when the provider is enabled.
 
         :raise ValidationError: If the Mercado Pago credentials are not set.
         """
-        for provider in self.filtered(lambda p: p.code == "mercado_pago" and p.is_published):
+        for provider in self.filtered(lambda p: p.code == "mercado_pago" and not p.test_mode):
             if not provider.mercado_pago_access_token:
                 raise ValidationError(
                     _(

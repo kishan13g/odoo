@@ -11,13 +11,13 @@
                 <field
                     string="Client Key"
                     name="toss_payments_client_key"
-                    required="code == 'toss_payments'"
+                    required="code == 'toss_payments' and not test_mode"
                     invisible="code != 'toss_payments'"
                 />
                 <field
                     string="Secret Key"
                     name="toss_payments_secret_key"
-                    required="code == 'toss_payments'"
+                    required="code == 'toss_payments' and not test_mode"
                     invisible="code != 'toss_payments'"
                     password="True"
                 />

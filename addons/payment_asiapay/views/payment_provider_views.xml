@@ -11,26 +11,26 @@
                     name="asiapay_brand"
                     string="Brand"
                     invisible="code != 'asiapay'"
-                    required="code == 'asiapay'"
+                    required="code == 'asiapay' and not test_mode"
                 />
                 <field
                     name="asiapay_merchant_id"
                     string="Merchant ID"
                     invisible="code != 'asiapay'"
-                    required="code == 'asiapay'"
+                    required="code == 'asiapay' and not test_mode"
                 />
                 <field
                     name="asiapay_secure_hash_secret"
                     string="Secure Hash Secret"
                     invisible="code != 'asiapay'"
-                    required="code == 'asiapay'"
+                    required="code == 'asiapay' and not test_mode"
                     password="True"
                 />
                 <field
                     name="asiapay_secure_hash_function"
                     string="Secure Hash Function"
                     invisible="code != 'asiapay'"
-                    required="code == 'asiapay'"
+                    required="code == 'asiapay' and not test_mode"
                     groups="base.group_no_one"/>
             </group>
             <field name="available_currency_ids" position="attributes">

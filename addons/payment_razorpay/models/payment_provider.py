@@ -84,13 +84,13 @@ class PaymentProvider(models.Model):
 
     # === CONSTRAINT METHODS === #
 
-    @api.constrains("is_published")
-    def _check_razorpay_credentials_are_set_before_publishing(self):
-        """Check that the Razorpay credentials are valid when the provider is published.
+    @api.constrains("test_mode")
+    def _check_razorpay_credentials_are_set_before_enabling(self):
+        """Check that the Razorpay credentials are valid when the provider is enabled.
 
         :raise ValidationError: If the Razorpay credentials are not valid.
         """
-        for provider in self.filtered(lambda p: p.code == "razorpay" and p.is_published):
+        for provider in self.filtered(lambda p: p.code == "razorpay" and not p.test_mode):
             if not provider.razorpay_account_id:
                 if not provider.razorpay_key_id or not provider.razorpay_key_secret:
                     if provider.razorpay_is_oauth_supported:

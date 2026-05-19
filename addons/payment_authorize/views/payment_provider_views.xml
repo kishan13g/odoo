@@ -9,19 +9,19 @@
             <group name="provider_credentials" position='inside'>
                 <field
                     name="authorize_login"
-                    required="code == 'authorize'"
+                    required="code == 'authorize' and not test_mode"
                     invisible="code != 'authorize'"
                 />
                 <field
                     name="authorize_transaction_key"
                     password="True"
-                    required="code == 'authorize'"
+                    required="code == 'authorize' and not test_mode"
                     invisible="code != 'authorize'"
                 />
                 <field
                     name="authorize_signature_key"
                     password="True"
-                    required="code == 'authorize'"
+                    required="code == 'authorize' and not test_mode"
                     invisible="code != 'authorize'"
                 />
                 <label for="authorize_client_key" invisible="code != 'authorize'"/>

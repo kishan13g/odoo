@@ -100,11 +100,9 @@
                         <strong>Warning</strong> Creating a payment provider from the <em>CREATE</em> button is not supported.
                         Please use the <em>Duplicate</em> action instead.
                     </div>
-                    <group>
-                        <group name="payment_state" invisible="module_state not in ('installed', False)">
-                            <field name="code" groups="base.group_no_one" readonly="id"/>
-                            <field name="test_mode"/>
-                        </group>
+                    <group name="payment_state" invisible="module_state not in ('installed', False)">
+                        <field name="code" groups="base.group_no_one" readonly="id"/>
+                        <field name="test_mode"/>
                     </group>
                     <notebook invisible="module_id and module_state != 'installed'">
                         <page name="payment_methods" string="Payment Methods">
@@ -151,16 +149,22 @@
                                     invisible="code == 'none'"
                                 />
                                 <group string="Options" name="payment_form">
+                                    <label for="allow_tokenization" class="text-nowrap" invisible="not support_tokenization"/>
                                     <field
                                         name="allow_tokenization"
+                                        nolabel="1"
                                         invisible="not support_tokenization"
                                     />
+                                    <label for="allow_express_checkout" class="text-nowrap" invisible="not support_express_checkout"/>
                                     <field
                                         name="allow_express_checkout"
+                                        nolabel="1"
                                         invisible="not support_express_checkout"
                                     />
+                                    <label for="capture_manually" class="text-nowrap" invisible="not support_manual_capture"/>
                                     <field
                                         name="capture_manually"
+                                        nolabel="1"
                                         invisible="not support_manual_capture"
                                     />
                                 </group>
@@ -182,14 +186,14 @@
                                     <field
                                         name="available_currency_ids"
                                         widget="many2many_tags"
-                                        placeholder="Select currencies. Leave empty not to restrict any."
+                                        placeholder="All currencies"
                                         options="{'no_create': True}"
                                     />
                                 </div>
                                 <field
                                     name="available_country_ids"
                                     widget="many2many_tags"
-                                    placeholder="Select countries. Leave empty to make available everywhere."
+                                    placeholder="All Countries"
                                     options="{'no_create': True}"
                                 />
                                 </group>
@@ -217,7 +221,12 @@
         <field name="arch" type="xml">
             <list string="Payment Providers" create="false">
                 <field name="sequence" widget="handle"/>
-                <field name="image_128" widget="image" options="{'size': [25, 25]}" width="40"/>
+                <field
+                    name="image_128"
+                    widget="image"
+                    options="{'size': [25, 25], 'img_class': 'rounded-2'}"
+                    width="40"
+                />
                 <field name="name"/>
                 <field name="is_published" widget="boolean_toggle"/>
                 <field name="test_mode" widget="boolean_toggle"/>

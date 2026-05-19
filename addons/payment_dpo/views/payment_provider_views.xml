@@ -10,13 +10,13 @@
                 <field
                     string="Service ID"
                     name="dpo_service_ref"
-                    required="code == 'dpo'"
+                    required="code == 'dpo' and not test_mode"
                     invisible="code != 'dpo'"
                 />
                 <field
                     string="Company Token"
                     name="dpo_company_token"
-                    required="code == 'dpo'"
+                    required="code == 'dpo' and not test_mode"
                     password="True"
                     invisible="code != 'dpo'"
                 />

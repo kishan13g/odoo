@@ -11,27 +11,27 @@
                     name="aps_merchant_identifier"
                     string="Merchant Identifier"
                     invisible="code != 'aps'"
-                    required="code == 'aps'"
+                    required="code == 'aps' and not test_mode"
                 />
                 <field
                     name="aps_access_code"
                     string="Access Code"
                     invisible="code != 'aps'"
-                    required="code == 'aps'"
+                    required="code == 'aps' and not test_mode"
                     password="True"
                 />
                 <field
                     name="aps_sha_request"
                     string="SHA Request Phrase"
                     invisible="code != 'aps'"
-                    required="code == 'aps'"
+                    required="code == 'aps' and not test_mode"
                     password="True"
                 />
                 <field
                     name="aps_sha_response"
                     string="SHA Response Phrase"
                     invisible="code != 'aps'"
-                    required="code == 'aps'"
+                    required="code == 'aps' and not test_mode"
                     password="True"
                 />
             </group>

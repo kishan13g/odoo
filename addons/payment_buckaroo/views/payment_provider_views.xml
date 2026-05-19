@@ -9,13 +9,13 @@
             <group name="provider_credentials" position='inside'>
                 <field
                     name="buckaroo_website_key"
-                    required="code == 'buckaroo'"
+                    required="code == 'buckaroo' and not test_mode"
                     invisible="code != 'buckaroo'"
                 />
                 <field
                     name="buckaroo_secret_key"
                     string="Secret Key"
-                    required="code == 'buckaroo'"
+                    required="code == 'buckaroo' and not test_mode"
                     invisible="code != 'buckaroo'"
                     password="True"
                 />

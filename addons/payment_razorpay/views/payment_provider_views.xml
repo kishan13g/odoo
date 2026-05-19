@@ -35,20 +35,17 @@
                     string="Account ID"
                     invisible="code != 'razorpay' or not razorpay_is_oauth_supported"
                     readonly="True"
-                       required="True"
                 />
                 <field
                     name="razorpay_key_id"
                     string="Key Id"
                     invisible="code != 'razorpay' or razorpay_is_oauth_supported and (not razorpay_key_id or not razorpay_key_secret)"
-                    required="code == 'razorpay'"
                     readonly="razorpay_account_id"
                 />
                 <field
                     name="razorpay_key_secret"
                     string="Key Secret"
                     invisible="code != 'razorpay' or razorpay_is_oauth_supported and (not razorpay_key_id or not razorpay_key_secret)"
-                    required="code == 'razorpay'"
                     readonly="razorpay_account_id"
                     password="True"
                 />

@@ -201,7 +201,7 @@
     </record>
 
     <record id="action_delivery_carrier_form" model="ir.actions.act_window">
-        <field name="name">Delivery</field>
+        <field name="name">Deliveries</field>
         <field name="res_model">delivery.carrier</field>
         <field name="path">delivery-methods</field>
         <field name="view_mode">list,form</field>

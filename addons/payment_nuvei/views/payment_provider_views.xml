@@ -10,19 +10,19 @@
                 <field
                     name="nuvei_merchant_identifier"
                     string="Merchant Identifier"
-                    required="code == 'nuvei'"
+                    required="code == 'nuvei' and not test_mode"
                     invisible="code != 'nuvei'"
                 />
                 <field
                     name="nuvei_site_identifier"
                     string="Site Identifier"
-                    required="code == 'nuvei'"
+                    required="code == 'nuvei' and not test_mode"
                     invisible="code != 'nuvei'"
                 />
                 <field
                     name="nuvei_secret_key"
                     string="Secret Key"
-                    required="code == 'nuvei'"
+                    required="code == 'nuvei' and not test_mode"
                     invisible="code != 'nuvei'"
                     password="True"
                 />

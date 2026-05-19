@@ -10,19 +10,19 @@
                 <field
                     string="Merchant Code"
                     name="redsys_merchant_code"
-                    required="code == 'redsys'"
+                    required="code == 'redsys' and not test_mode"
                     invisible="code != 'redsys'"
                 />
                 <field
                     string="Merchant Terminal"
                     name="redsys_merchant_terminal"
-                    required="code == 'redsys'"
+                    required="code == 'redsys' and not test_mode"
                     invisible="code != 'redsys'"
                 />
                 <field
                     string="Secret Key"
                     name="redsys_secret_key"
-                    required="code == 'redsys'"
+                    required="code == 'redsys' and not test_mode"
                     invisible="code != 'redsys'"
                     password="True"
                 />
