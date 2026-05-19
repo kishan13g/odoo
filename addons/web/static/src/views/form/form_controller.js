@@ -346,6 +346,22 @@ export class FormController extends Component {
         this.propertiesState = useState({
             editable: false,
         });
+
+        this._fieldIsDirty = useState({ value: false });
+        useBus(this.model.bus, "FIELD_IS_DIRTY", (ev) => {
+            this._fieldIsDirty.value = ev.detail;
+        });
+    }
+
+    get formStatusIndicatorProps() {
+        const { root } = this.model;
+        return {
+            isDirty: root.dirty || this._fieldIsDirty.value,
+            isValid: root.isValid,
+            isNew: root.isNew && !root.offlineId,
+            save: this.saveButtonClicked.bind(this),
+            discard: this.discard.bind(this),
+        };
     }
 
     get cogMenuProps() {
