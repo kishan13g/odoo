@@ -67,3 +67,7 @@ class TestCalendarTours(HttpCaseWithUserDemo):
         self.start_tour(url, 'test_calendar_decline_tour', login='demo')
         attendee = self.env['calendar.attendee'].search([('event_id', '=', event.id), ('partner_id', '=', user_demo.partner_id.id)])
         self.assertEqual(attendee.state, 'declined')  # Check if the event has been correctly declined
+
+    def test_invitation_tour(self):
+        self.env["res.partner"].create({"name": "Test Partner"})
+        self.start_tour('odoo/calendar/calendar.event/new', 'calendar_invitations_tour', login='admin', watch=True)
