@@ -205,7 +205,7 @@
                         </page>
                     </notebook>
                 </sheet>
-                <chatter reload_on_follower="True"/>
+                <chatter reload_on_follower="True" reload_on_attachment="True" reload_on_post="True"/>
                 </form>
             </field>
         </record>

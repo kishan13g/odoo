@@ -15,7 +15,7 @@
                         invisible="not is_blacklisted"/>
                 </xpath>
                 <xpath expr="//sheet" position="after">
-                    <chatter/>
+                    <chatter reload_on_attachment="True" reload_on_post="True"/>
                 </xpath>
             </field>
         </record>
