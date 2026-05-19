@@ -13,13 +13,6 @@ export class PriceRange extends Interaction {
      */
     onPriceRangeSelected(ev) {
         const range = ev.currentTarget;
-        const offcanvas = range.closest(".o_website_offcanvas, .offcanvas");
-        if (
-            range.closest(".o_mobile_filter_form") ||
-            (offcanvas && offcanvas.querySelector("form.o_mobile_filter_form"))
-        ) {
-            return;
-        }
         const url = new URL(range.dataset.url, window.location.origin);
         const searchParams = url.searchParams;
         if (parseFloat(range.min) !== range.valueLow) {

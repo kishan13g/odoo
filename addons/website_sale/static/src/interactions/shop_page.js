@@ -9,9 +9,8 @@ import wSaleUtils from "@website_sale/js/website_sale_utils";
 export class ShopPage extends Interaction {
     static selector = '.o_wsale_products_page';
     dynamicContent = {
-        ["form.js_attributes:not(.o_mobile_filter_form) input, " +
-        "form.js_attributes:not(.o_mobile_filter_form) select"]: {
-            "t-on-change.prevent": this.onChangeAttribute,
+        'form.js_attributes input, form.js_attributes select': {
+            't-on-change.prevent': this.onChangeAttribute,
         },
         '.o_wsale_products_searchbar_form': { 't-on-submit': this.onSearch },
         '.o_wsale_filmstrip_wrapper': {
@@ -23,9 +22,6 @@ export class ShopPage extends Interaction {
         },
         '.o_wsale_attribute_search_bar': { 't-on-input': this.searchAttributeValues },
         '.o_wsale_view_more_btn': { 't-on-click': this.onToggleViewMoreLabel },
-        ".js_wsale_mobile_apply": {
-            "t-on-click.prevent": this.onMobileApply,
-        },
     };
 
     setup() {
@@ -57,28 +53,8 @@ export class ShopPage extends Interaction {
         if (productGrid) {
             productGrid.classList.add('opacity-50');
         }
-        const form = ev.currentTarget.closest("form");
-        const url = this._buildShopUrl(form);
-        if (url) {
-            redirect(url);
-        }
-    }
-
-    onMobileApply(ev) {
-        const button = ev.currentTarget;
-        const offcanvas = button.closest(".o_website_offcanvas, .offcanvas");
-        const form = offcanvas?.querySelector("form.o_mobile_filter_form");
-        const url = this._buildShopUrl(form, offcanvas);
-        if (url) {
-            redirect(url);
-        }
-    }
-
-    _buildShopUrl(form, offcanvas = form?.closest(".o_website_offcanvas, .offcanvas")) {
-        if (!form) {
-            return null;
-        }
-        const filters = form.querySelectorAll("input:checked, select");
+        const form = ev.currentTarget.closest('form');
+        const filters = form.querySelectorAll('input:checked, select');
         const attributeValues = new Map();
         const tags = new Set();
         for (const filter of filters) {
@@ -86,11 +62,11 @@ export class ShopPage extends Interaction {
                 if (filter.name === 'attribute_value') {
                     // Group attribute value ids by attribute id.
                     const [attributeId, attributeValueId] = filter.value.split('-');
-                const valueIds = attributeValues.get(attributeId) ?? new Set();
-                valueIds.add(attributeValueId);
-                attributeValues.set(attributeId, valueIds);
+                    const valueIds = attributeValues.get(attributeId) ?? new Set();
+                    valueIds.add(attributeValueId);
+                    attributeValues.set(attributeId, valueIds);
                 } else if (filter.name === 'tags') {
-                tags.add(filter.value);
+                    tags.add(filter.value);
                 }
             }
         }
@@ -103,24 +79,7 @@ export class ShopPage extends Interaction {
         if (tagSlugs.length) {
             searchParams.set('tags', [...new Set(tagSlugs)].join(','));
         }
-        if (offcanvas) {
-            const ranges = offcanvas.querySelectorAll("input[type='range'][multiple]");
-            for (const range of ranges) {
-                const minName = range.dataset.minName;
-                const maxName = range.dataset.maxName;
-                if (!minName || !maxName || range.valueLow == null || range.valueHigh == null) {
-                    continue;
-                }
-                if (
-                    parseFloat(range.min) !== parseFloat(range.valueLow) ||
-                    parseFloat(range.max) !== parseFloat(range.valueHigh)
-                ) {
-                    searchParams.set(minName, range.valueLow);
-                    searchParams.set(maxName, range.valueHigh);
-                }
-            }
-        }
-        return `${url.pathname}?${searchParams.toString()}`;
+        redirect(`${url.pathname}?${searchParams.toString()}`);
     }
 
     /**

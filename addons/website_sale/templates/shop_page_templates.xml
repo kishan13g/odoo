@@ -818,7 +818,7 @@
         name="Product Attribute Filters Form"
     >
         <form
-            t-attf-class="js_attributes{{' o_mobile_filter_form' if isMobile else ''}} {{('accordion accordion-flush d-flex flex-column ' + ('border-bottom' if attributes else '')) if isMobile else 'position-relative mb-2'}}"
+            t-attf-class="js_attributes {{('accordion accordion-flush d-flex flex-column ' + ('border-bottom' if attributes else '')) if isMobile else 'position-relative mb-2'}}"
             method="get"
             t-att-action="keep(**reset_attribute_value_params, tags=0)"
         >
@@ -1028,9 +1028,6 @@
                    isOffcanvas="True"/>
             </div>
             <div class="offcanvas-body d-flex justify-content-between flex-grow-0 border-top overflow-hidden">
-                <button type="button" class="btn btn-primary js_wsale_mobile_apply py-1 mb-2">
-                    Apply Filters
-                </button>
                 <a t-attf-class="btn btn-{{navClass}} d-flex py-1 mb-2 {{(not attrib_values and not isFilteringByPrice and not tags) and 'disabled' }}"
                    t-att-aria-disabled="(not attrib_values and not isFilteringByPrice and not tags) and 'true' or 'false'"
                    t-att-href="keep(**reset_attribute_value_params, tags=0, min_price=0, max_price=0)"
@@ -1474,8 +1471,6 @@
                         <input
                             type="range"
                             multiple="multiple"
-                            data-min-name="min_price"
-                            data-max-name="max_price"
                             t-attf-class="form-range range-with-input {{_classes_input}}"
                             t-att-data-currency="website.currency_id.symbol"
                             t-att-data-currency-position="website.currency_id.position"
@@ -1496,8 +1491,6 @@
                 <input
                     type="range"
                     multiple="multiple"
-                    data-min-name="min_price"
-                    data-max-name="max_price"
                     t-attf-class="form-range range-with-input {{_classes_input}}"
                     t-att-data-currency="website.currency_id.symbol"
                     t-att-data-currency-position="website.currency_id.position"

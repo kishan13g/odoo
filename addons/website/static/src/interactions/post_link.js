@@ -14,8 +14,6 @@ export function sendRequest(route, params) {
     const form = document.createElement("form");
     form.setAttribute("action", route);
     form.setAttribute("method", params.method || "POST");
-    // This is an exception for the 404 page create page button, in backend we
-    // want to open the response in the top window not in the iframe.
     if (params.forceTopWindow) {
         form.setAttribute("target", "_top");
     }
@@ -38,11 +36,11 @@ export function sendRequest(route, params) {
     document.body.appendChild(form);
     form.submit();
 }
+
 export class PostLink extends Interaction {
     static selector = ".post_link";
     dynamicSelectors = {
         ...this.dynamicSelectors,
-        // Distinguish _root according to node type.
         _select: () => this.el.matches("select") && this.el,
         _nonSelect: () => !this.el.matches("select") && this.el,
     };
@@ -56,7 +54,6 @@ export class PostLink extends Interaction {
             "t-on-click.prevent": this.onClickPost,
         },
         _select: {
-            // In some browsers the click event is triggered when opening the select.
             "t-on-change.prevent": this.onClickPost,
         },
     };
@@ -73,62 +70,41 @@ export class PostLink extends Interaction {
 }
 
 function _appendParam(params, name, value) {
-    if (value === undefined || value === null || value === "") {
+    if (!name || value === undefined || value === null || value === "") {
         return;
     }
     params.append(name, value);
 }
 
-function _normalizeJobsMobileFilterParams(params) {
-    if (params.has("is_remote")) {
-        params.delete("country_id");
-        params.delete("office_id");
-        params.delete("all_countries");
-        params.delete("all_offices");
-    }
-    if (params.has("country_id")) {
-        params.delete("all_countries");
-    }
-    if (params.has("office_id")) {
-        params.delete("all_offices");
-    }
-    if (params.has("department_id")) {
-        params.delete("is_other_department");
-        params.delete("all_departments");
-    } else if (params.has("is_other_department")) {
-        params.delete("all_departments");
-    }
-    if (params.has("employee_type_id")) {
-        params.delete("is_untyped");
-        params.delete("all_employment_types");
-    } else if (params.has("is_untyped")) {
-        params.delete("all_employment_types");
-    }
-    if (params.has("industry_id")) {
-        params.delete("is_industry_untyped");
-        params.delete("all_industries");
-    } else if (params.has("is_industry_untyped")) {
-        params.delete("all_industries");
-    }
-}
-
-function _collectMobileFilterParams(form) {
+function _collectMobileFilterParams(container) {
     const params = new URLSearchParams();
-    const attributeValues = new Map();
+    const filterNames = new Set();
     const tagValues = [];
-    const routePath = new URL(form.action || window.location.pathname, window.location.origin)
-        .pathname;
-    for (const element of Array.from(form.elements)) {
+    const elements = container.matches("form")
+        ? Array.from(container.elements)
+        : Array.from(container.querySelectorAll("input, select, textarea"));
+    for (const element of elements) {
         if (!element.name || element.disabled) {
             continue;
         }
-        const name = element.name;
-        const type = element.type;
+        filterNames.add(element.name);
+        if (element.dataset.queryName) {
+            filterNames.add(element.dataset.queryName);
+        }
+        if (element.dataset.clearQueryNames) {
+            for (const name of element.dataset.clearQueryNames
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean)) {
+                filterNames.add(name);
+            }
+        }
         const tagName = element.tagName.toLowerCase();
+        const type = element.type;
         if ((type === "checkbox" || type === "radio") && !element.checked) {
             continue;
         }
-        if (routePath.startsWith("/jobs") && type === "radio" && element.dataset.filterRole) {
+        if (type === "radio" && (element.dataset.filterRole || element.dataset.queryName)) {
             if (element.dataset.filterRole !== "all" && element.dataset.queryName) {
                 _appendParam(
                     params,
@@ -138,78 +114,34 @@ function _collectMobileFilterParams(form) {
             }
             continue;
         }
-        if (name === "attribute_value") {
-            const [attributeId, attributeValueId] = element.value.split("-");
-            if (!attributeId || !attributeValueId) {
-                continue;
-            }
-            const values = attributeValues.get(attributeId) || [];
-            values.push(attributeValueId);
-            attributeValues.set(attributeId, values);
+        if (element.name === "tags") {
+            tagValues.push(element.dataset.slug || element.value);
             continue;
         }
-        if (name === "tags") {
-            const value = element.dataset.slug || element.value;
-            tagValues.push(value);
-            continue;
-        }
-        if (element.type === "range" && element.multiple) {
-            const minName = element.dataset.minName;
-            const maxName = element.dataset.maxName;
-            if (minName && maxName && element.valueLow != null && element.valueHigh != null) {
-                params.set(minName, element.valueLow);
-                params.set(maxName, element.valueHigh);
+        if (tagName === "select" && element.multiple) {
+            for (const option of element.selectedOptions) {
+                _appendParam(params, element.name, option.value);
             }
             continue;
         }
-        if (tagName === "select") {
-            if (element.multiple) {
-                for (const option of element.selectedOptions) {
-                    if (option.value) {
-                        params.append(name, option.value);
-                    }
-                }
-                continue;
-            }
-        }
-        _appendParam(params, name, element.value);
+        _appendParam(params, element.name, element.value);
     }
     if (tagValues.length) {
-        const route = form.action || window.location.pathname;
-        const routePath = new URL(route, window.location.origin).pathname;
-        if (routePath.startsWith("/shop")) {
-            params.set("tags", `[${tagValues.join(",")}]`);
-        } else {
-            params.set("tags", tagValues.join(","));
-        }
+        params.set("tags", [...new Set(tagValues)].join(","));
     }
-    for (const [attributeId, values] of attributeValues.entries()) {
-        const uniqueValues = [...new Set(values)];
-        if (uniqueValues.length) {
-            params.append("attribute_values", `${attributeId}-${uniqueValues.join(",")}`);
-        }
-    }
-    if (routePath.startsWith("/jobs")) {
-        _normalizeJobsMobileFilterParams(params);
-    }
-    return params;
+    return { params, filterNames };
 }
 
-function _clearMobileFilterForm(form) {
-    for (const element of Array.from(form.elements)) {
-        if (!element.name || element.disabled) {
-            continue;
-        }
-        if (element.type === "hidden") {
+function _clearMobileFilterInputs(container) {
+    const elements = container.matches("form")
+        ? Array.from(container.elements)
+        : Array.from(container.querySelectorAll("input, select, textarea"));
+    for (const element of elements) {
+        if (!element.name || element.disabled || element.type === "hidden") {
             continue;
         }
         if (element.type === "checkbox" || element.type === "radio") {
             element.checked = false;
-        } else if (element.type === "range" && element.multiple) {
-            if (element.min !== undefined && element.max !== undefined) {
-                element.valueLow = parseFloat(element.min);
-                element.valueHigh = parseFloat(element.max);
-            }
         } else if (element.tagName.toLowerCase() === "select") {
             element.selectedIndex = 0;
         } else {
@@ -218,63 +150,146 @@ function _clearMobileFilterForm(form) {
     }
 }
 
-function _buildFilterUrl(route, params) {
-    const url = new URL(route, window.location.origin);
-    const routePath = url.pathname;
-    url.searchParams.delete("tags");
-    url.searchParams.delete("attribute_values");
-    if (routePath.startsWith("/slides") && params.has("tags")) {
-        const tagParam = params.get("tags");
-        params.delete("tags");
-        url.pathname = `/slides/tag/${tagParam}`;
-    } else if (routePath.startsWith("/event") && params.has("tags")) {
-        const tagParam = params.get("tags");
-        params.delete("tags");
-        url.pathname = `/event/tags/${tagParam}`;
-    }
+function _applyParams(searchParams, params) {
     for (const [name, value] of params.entries()) {
-        url.searchParams.append(name, value);
+        searchParams.append(name, value);
     }
+}
+
+function _getFilterDataset(trigger, container) {
+    const offcanvas = trigger.closest(".o_website_offcanvas, .offcanvas");
+    return trigger.dataset.filterUrl
+        ? trigger.dataset
+        : container?.dataset?.filterUrl
+        ? container.dataset
+        : offcanvas?.dataset || {};
+}
+
+function _buildFilterUrl(trigger, container, params, filterNames) {
+    const currentUrl = new URL(window.location.href);
+    const dataset = _getFilterDataset(trigger, container);
+    const url = new URL(
+        dataset.filterUrl || container?.action || window.location.pathname,
+        window.location.origin
+    );
+    const searchParams = new URLSearchParams(currentUrl.search);
+    for (const name of ["page", "prevent_redirect", "tags", "tag", ...filterNames]) {
+        searchParams.delete(name);
+    }
+    const tags = params.get("tags");
+    params.delete("tags");
+    if (tags && dataset.filterTagPath) {
+        url.pathname = `${url.pathname.replace(/\/$/, "")}/${dataset.filterTagPath}/${tags}`;
+        searchParams.set("prevent_redirect", "True");
+    }
+    for (const pathParam of (dataset.filterPathParams || "")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean)) {
+        const value = params.get(pathParam);
+        params.delete(pathParam);
+        if (value) {
+            url.pathname += `/${pathParam}/${value}`;
+        }
+    }
+    _applyParams(searchParams, params);
+    url.search = searchParams.toString();
     return `${url.pathname}${url.search}`;
 }
 
-export class PostMobileLink extends Interaction {
-    static selector = ".post_mobile_link";
-    dynamicSelectors = {
-        ...this.dynamicSelectors,
-        _nonSelect: () => !this.el.matches("select") && this.el,
+function _getMobileFilterContainer(trigger) {
+    const form = trigger.closest("form");
+    if (form) {
+        return form;
+    }
+    const offcanvas = trigger.closest(".o_website_offcanvas, .offcanvas");
+    if (offcanvas) {
+        return offcanvas.querySelector("form") || offcanvas;
+    }
+    return null;
+}
+
+function _closeMobileFilterOffcanvas(trigger) {
+    const offcanvasEl = trigger.closest(".o_website_offcanvas, .offcanvas");
+    const offcanvas =
+        window.bootstrap?.Offcanvas.getInstance(offcanvasEl) ||
+        (offcanvasEl && window.bootstrap?.Offcanvas.getOrCreateInstance(offcanvasEl));
+    offcanvas?.hide();
+}
+
+class BaseMobileFilterInteraction extends Interaction {
+    _applyFilters() {
+        const container = _getMobileFilterContainer(this.el);
+        if (!container) {
+            return;
+        }
+        const { params, filterNames } = _collectMobileFilterParams(container);
+        _closeMobileFilterOffcanvas(this.el);
+        redirect(_buildFilterUrl(this.el, container, params, filterNames));
+    }
+
+    _clearFilters(redirectAfterClear = false) {
+        const container = _getMobileFilterContainer(this.el);
+        if (!container) {
+            return;
+        }
+        _clearMobileFilterInputs(container);
+        if (!redirectAfterClear) {
+            return;
+        }
+        const { params, filterNames } = _collectMobileFilterParams(container);
+        _closeMobileFilterOffcanvas(this.el);
+        redirect(_buildFilterUrl(this.el, container, params, filterNames));
+    }
+}
+
+export class MobileFilterApply extends BaseMobileFilterInteraction {
+    static selector = ".o_mobile_filter_apply";
+    dynamicContent = {
+        _root: {
+            "t-on-click.prevent": this.onApplyFilters,
+        },
     };
+
+    onApplyFilters() {
+        this._applyFilters();
+    }
+}
+
+export class MobileFilterClear extends BaseMobileFilterInteraction {
+    static selector = ".o_mobile_filter_clear";
+    dynamicContent = {
+        _root: {
+            "t-on-click.prevent": this.onClearFilters,
+        },
+    };
+
+    onClearFilters() {
+        this._clearFilters(true);
+    }
+}
+
+export class PostMobileLink extends BaseMobileFilterInteraction {
+    static selector = ".post_mobile_link";
     dynamicContent = {
         _root: {
             "t-att-class": () => ({
                 o_post_mobile_link_js_loaded: true,
             }),
-        },
-        _nonSelect: {
             "t-on-click.prevent": this.onClickMobile,
         },
     };
 
     onClickMobile() {
-        let form = this.el.closest("form");
-        if (!form) {
-            const offcanvas = this.el.closest(".o_website_offcanvas, .offcanvas");
-            form = offcanvas?.querySelector("form");
-        }
-        if (!form) {
+        if (this.el.dataset.filterAction === "clear") {
+            this._clearFilters(true);
             return;
         }
-        const action = this.el.dataset.post || form.action || window.location.pathname;
-        if (this.el.dataset.filterAction === "clear") {
-            _clearMobileFilterForm(form);
-        }
-        const params = _collectMobileFilterParams(form);
-        const url = _buildFilterUrl(action, params);
-        console.log("Collected params:", params);
-        console.log("Built URL:", url);
-        redirect(url);
+        this._applyFilters();
     }
 }
 
 registry.category("public.interactions").add("website.post_link", PostLink);
 registry.category("public.interactions").add("website.post_mobile_link", PostMobileLink);
+registry.category("public.interactions").add("website.mobile_filter_apply", MobileFilterApply);
+registry.category("public.interactions").add("website.mobile_filter_clear", MobileFilterClear);

@@ -51,14 +51,8 @@
                                                         <a t-attf-href="/customers/#{ industry_dict['industry_id'][0] and 'industry/%s/' % slug(industry_dict['industry_id']) or '' }#{ current_country_id and 'country/%s' % current_country_id or '' }#{ search_path }" 
                                                             class="text-reset" aria-label="See industries filters">
                                                             <div class="form-check">
-                                                                <input class="form-check-input pe-none"
-                                                                    type="radio"
-                                                                    name="customer_industry"
-                                                                    t-attf-id="o_wc_offcanvas_industry_#{industry_dict['industry_id'][0]}"
-                                                                    t-att-checked="industry_dict['industry_id'][0] == current_industry_id and true or false"/>
-                                                                <label class="form-check-label"
-                                                                    t-attf-for="o_wc_offcanvas_industry_#{industry_dict['industry_id'][0]}"
-                                                                    t-out="industry_dict['industry_id'][1]"/>
+                                                                <input class="form-check-input pe-none" type="radio" t-attf-name="#{industry_dict['industry_id'][1]}" t-att-checked="industry_dict['industry_id'][0] == current_industry_id and true or false"/>
+                                                                <label class="form-check-label" t-attf-for="#{industry_dict['industry_id'][1]}" t-out="industry_dict['industry_id'][1]"/>
                                                             </div>
                                                         </a>
                                                     </li>
@@ -88,14 +82,8 @@
                                                         <a t-attf-href="/customers/#{ current_industry_id and 'industry/%s/' % slug(current_industry) or '' }#{ country_dict['country_id'][0] and 'country/%s' % slug(country_dict['country_id']) or '' }#{ search_path }"
                                                             class="text-reset" aria-label="See countries filters">
                                                             <div class="form-check">
-                                                                <input class="form-check-input pe-none"
-                                                                    type="radio"
-                                                                    name="customer_country"
-                                                                    t-attf-id="o_wc_offcanvas_country_#{country_dict['country_id'][0]}"
-                                                                    t-att-checked="country_dict['country_id'][0] == current_country_id and true or false"/>
-                                                                <label class="form-check-label"
-                                                                    t-attf-for="o_wc_offcanvas_country_#{country_dict['country_id'][0]}"
-                                                                    t-out="country_dict['country_id'][1]"/>
+                                                                <input class="form-check-input pe-none" type="radio" t-attf-name="{country_dict['country_id'][1]}" t-att-checked="country_dict['country_id'][0] == current_country_id and true or false"/>
+                                                                <label class="form-check-label" t-attf-for="{country_dict['country_id'][1]}" t-out="country_dict['country_id'][1]"/>
                                                             </div>
                                                         </a>
                                                     </li>

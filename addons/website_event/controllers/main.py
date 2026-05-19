@@ -42,6 +42,8 @@ class WebsiteEventController(http.Controller):
         for path in [
             f'/{base}',
             f'/{base}/page/<int:page>',
+            f'/{base}/tag/<string:slug_tags>',
+            f'/{base}/tag/<string:slug_tags>/page/<int:page>',
             f'/{base}/tags/<string:slug_tags>',
             f'/{base}/tags/<string:slug_tags>/page/<int:page>',
         ]

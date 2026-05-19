@@ -719,18 +719,24 @@
         </button>
     </div>
     <!-- Off canvas filters on mobile-->
-    <div t-if="opt_jobs_filter_count &gt;= 1" id="o_jobs_offcanvas" class="o_website_offcanvas offcanvas offcanvas-end d-lg-none p-0 overflow-visible">
+    <div t-if="opt_jobs_filter_count &gt;= 1" id="o_jobs_offcanvas" class="o_website_offcanvas offcanvas offcanvas-end d-lg-none p-0 overflow-visible" data-filter-url="/jobs">
         <div class="offcanvas-header">
             <h5 class="offcanvas-title">Filters</h5>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"/>
         </div>
-        <form action="/jobs" method="get" class="o_mobile_filter_form">
-            <input t-if="search" type="hidden" name="search" t-att-value="search" />
             <div class="offcanvas-body p-0">
                 <div class="accordion accordion-flush" />
             </div>
-            <t t-call="website.offcanvas_filter_footer" />
-        </form>
+            <div class="offcanvas-footer border-top p-3 d-flex gap-2">
+                <button type="button" class="btn btn-primary o_mobile_filter_apply"
+                    data-filter-url="/jobs">
+                    Apply Filters
+                </button>
+                <button type="button" class="btn btn-light o_mobile_filter_clear"
+                    data-filter-url="/jobs">
+                    Clear Filters
+                </button>
+            </div>
     </div>
 </template>
 
@@ -817,6 +823,7 @@
                                         t-att-name="radio_group_name"
                                         value="all"
                                         data-filter-role="all"
+                                        t-att-data-clear-query-names="','.join(filter(None, [id_selected_arg, unset_name, all_name, 'country_id' if unset_name == 'is_remote' else '', 'office_id' if unset_name == 'is_remote' else '']))"
                                         t-att-checked="bool(not(selected_filter or is_unset_selected))"
                                     />
                                     <label class="form-check-label"
@@ -838,6 +845,7 @@
                                             t-att-name="radio_group_name"
                                             data-filter-role="selected"
                                             t-att-data-query-name="id_selected_arg"
+                                            t-att-data-clear-query-names="','.join(filter(None, [id_selected_arg, unset_name, all_name, 'country_id' if unset_name == 'is_remote' else '', 'office_id' if unset_name == 'is_remote' else '']))"
                                             t-att-value="selection.id"
                                             t-att-checked="bool(selected_filter and selected_filter.id == selection.id)"
                                         />
@@ -860,6 +868,7 @@
                                             data-filter-role="unset"
                                             t-att-data-query-name="unset_name"
                                             t-att-data-query-value="unset_value"
+                                            t-att-data-clear-query-names="','.join(filter(None, [id_selected_arg, unset_name, all_name, 'country_id' if unset_name == 'is_remote' else '', 'office_id' if unset_name == 'is_remote' else '']))"
                                             value="unset"
                                             t-att-checked="bool(is_unset_selected)"
                                         />
@@ -1063,17 +1072,6 @@
             type="button">
             Reset Filters
         </a>
-    </xpath>
-    <xpath expr="//div[hasclass('offcanvas-body')]" position="after">
-        <div class="offcanvas-footer border-top p-3">
-            <a t-if="opt_jobs_is_filter_applied and opt_jobs_filter_count &gt; 1"
-                t-attf-href="/jobs#{('?search=' + search) if search else ''}"
-                class="d-lg-none btn btn-light w-100"
-                role="button"
-                type="button">
-                Reset Filters
-            </a>
-        </div>
     </xpath>
 </template>
 
