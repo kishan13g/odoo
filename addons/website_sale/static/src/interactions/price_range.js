@@ -1,7 +1,7 @@
 import { Interaction } from '@web/public/interaction';
 import { redirect } from '@web/core/utils/urls';
 import { registry } from '@web/core/registry';
-import { updateShopContent } from "./shop_ajax";
+import { updateShopContent } from "./shop_content_updater";
 
 export class PriceRange extends Interaction {
     static selector = '#o_wsale_price_range_option';
@@ -24,18 +24,14 @@ export class PriceRange extends Interaction {
         }
         const isOffcanvas = !!ev.currentTarget.closest('#o_wsale_offcanvas');
 
-        const productGridWrapper = document.querySelector('.o_wsale_products_grid_table_wrapper');
-        if (productGridWrapper) productGridWrapper.classList.add('opacity-50');
+        document.querySelector('.o_wsale_products_grid_table_wrapper')?.classList.add('opacity-50');
 
-        if (isOffcanvas) {
-            await updateShopContent({
-                url,
-                searchParams,
-                services: this.services,
-            });
-        }else {
-            redirect(`${url.pathname}?${searchParams.toString()}`);
-        }
+        await updateShopContent({
+            url,
+            searchParams,
+            services: this.services,
+            isOffcanvas: isOffcanvas,
+        });
     }
 }
 
