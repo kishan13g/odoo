@@ -2013,7 +2013,7 @@ class Website(models.CachedModel):
         Builds a search domain AND-combining a base domain with partial matches of each term in
         the search expression in any of the fields.
 
-        :param domain: base domain combined in the search expression
+        :param domain_list: base domain combined in the search expression
         :param search: search expression string
         :param fields: list of field names to match the terms of the search expression with
         :param extra: function that returns an additional subdomain for a search term
