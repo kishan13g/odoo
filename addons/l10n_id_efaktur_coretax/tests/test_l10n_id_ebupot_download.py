@@ -100,7 +100,6 @@ class TestEBupotDownload(TestEBupot, AccountTestInvoicingHttpCommon):
     #     payment2.reconciled_bill_ids = bill2
 
     #     result = (payment1 | payment2).download_ebupot()
-    #     # There should be total of 2 documents combined among the 2 invoices
     #     payments = payment1 + payment2
     #     self.assertEqual(len(payments.l10n_id_ebupot_document_xml.attachment_ids), 2)
 
