@@ -179,7 +179,7 @@ formatFloatFactor.extractOptions = ({ attrs, options }) => ({
  * @param {import("./parsers").UnitOfTime} [options.unit="hours"] The unit of mesure for the duration
  * @returns {string}
  */
-function formatDuration(value, options = {}) {
+export function formatDuration(value, options = {}) {
     if (value === false) {
         return "";
     }
