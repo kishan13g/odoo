@@ -22,7 +22,7 @@ from odoo.tools import config
 from odoo.tools.misc import real_time
 
 from .router import root
-from .server_log import _logger, http_log
+from .server_log import http_log
 
 if typing.TYPE_CHECKING:
     from collections.abc import Buffer
@@ -58,17 +58,6 @@ SERVER_SOFTWARE = ' '.join((
     sys_version,
 ))
 SERVER_AGENT = SERVER_SOFTWARE.encode()
-
-# The responses that never have a body and need no Content-Length header.
-_NO_BODY_STATUS = {
-    HTTPStatus.CONTINUE,
-    HTTPStatus.SWITCHING_PROTOCOLS,
-    HTTPStatus.PROCESSING,
-    HTTPStatus.EARLY_HINTS,
-    HTTPStatus.NO_CONTENT,
-    HTTPStatus.RESET_CONTENT,
-    HTTPStatus.NOT_MODIFIED,
-}
 
 
 def _verify_target(target: bytes):
@@ -115,54 +104,16 @@ class HTTPSocket:
         self.h11request = None
         self.h11response = None
 
-    def _log(self, level, msg, *args, extra=None, **kwargs):
-        if not _logger.isEnabledFor(level):
-            return
-
-        now = real_time()
-        current_thread = threading.current_thread()
-        req = self.h11request
-        res = self.h11response
-
-        extra = {
-            'cursor_mode': current_thread.cursor_mode or '-',
-            'http_headers': (res or req).headers if req or res else (),
-            'http_request_line': (
-                (b'%s %s HTTP/%s' % (req.method, req.target, req.http_version)).decode()
-                if req else
-                '- - HTTP/?'
-            ),
-            'http_response_status': res.status_code if res else '-',
-            'ident': current_thread.sess_id or '-',
-            'query_count': current_thread.query_count,
-            'query_time': current_thread.query_time,
-            'remaining_time': now - current_thread.perf_t0 - current_thread.query_time,
-            'remote_addr': self.ip,
-        } | (extra or {})
-
-        # http date "Thu, 30 Apr 2026 16:18:06 GMT" => log date "30/Apr/2026 16:18:06"
-        http_date = (
-            next(v for k, v in res.headers if k == b'date').decode()
-            if res else
-            format_date_time(time.time())
+    def _log(self, level, msg, *args, req=None, res=None, **kwargs):
+        kwargs.setdefault('extra', {}).setdefault('remote_addr', self.ip)
+        http_log(
+            level,
+            msg,
+            *args,
+            req=req or self.h11request,
+            res=res or self.h11response,
+            **kwargs,
         )
-        extra.setdefault('date', http_date[5:-4].replace(' ', '/', 2))
-
-        if 'http_response_body' not in extra:
-            if not res:
-                extra['http_response_body'] = '-'
-            else:
-                content_length = next(
-                    (v for k, v in res.headers if k == b'content-length'),
-                    None,
-                )
-                extra['http_response_body'] = (
-                    int(content_length) if content_length is not None
-                    else 0 if self.h11response.status_code in _NO_BODY_STATUS
-                    else 'stream'
-                )
-
-        http_log(level, msg, *args, extra=extra, **kwargs)
 
     def _make_environ(self):
         # h11 made sure the target, http_version, header names and
@@ -286,10 +237,7 @@ class HTTPSocket:
                 ],
             )
             self.sock.sendall(self.conn.send(res_continue))
-            self._log(logging.DEBUG, '[100] ', extra={
-                'http_headers': res_continue.headers,
-                'http_response_status': HTTPStatus.CONTINUE,
-            })
+            self._log(logging.DEBUG, '[100] ', res=res_continue)
 
         # Pass the request into the WSGI application. It'll call our
         # start_response() with the http response line and headers, then
@@ -338,7 +286,7 @@ class HTTPSocket:
             exc_info=exc_info,
             extra={
                 'http_response_body': bytes_sent,
-                'http_headers': [],  # already printed at [RES]
+                'http_headers': (),  # already printed at [RES]
             },
         )
 
@@ -348,20 +296,8 @@ class HTTPSocket:
         response_headers: list[tuple[str, str]],
         exc_info=None,
     ):
-        current_thread = threading.current_thread()
         status_code, _, reason = status.partition(' ')
         status_code = HTTPStatus(int(status_code))
-
-        # Some controllers (xmlrpc/jsonrpc/call-kw) let users call any
-        # model-method. Add the model and method as fake fragment.
-        if current_thread.rpc_model_method:
-            self.h11request = h11.Request(
-                method=self.h11request.method,
-                target=self.h11request.target + b'#' + current_thread.rpc_model_method.encode(),
-                headers=self.h11request.headers,
-                http_version=self.h11request.http_version,
-                _parsed=True,
-            )
 
         # Do the wsgi-encoding dance back, see _make_environ()
         response_headers: list[tuple[bytes, bytes]] = [

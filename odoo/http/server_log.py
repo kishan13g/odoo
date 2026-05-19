@@ -1,8 +1,14 @@
+import collections
 import functools
 import logging
 import pprint
+import threading
+import time
 import typing
 from http import HTTPStatus
+from wsgiref.handlers import format_date_time
+
+import h11
 
 from odoo.netsvc import (
     BOLD_SEQ,
@@ -19,6 +25,7 @@ from odoo.netsvc import (
     ColoredFormatter,
 )
 from odoo.tools import frozendict
+from odoo.tools.misc import real_time
 
 from .requestlib import DEFAULT_MAX_CONTENT_LENGTH, MAX_FORM_SIZE
 
@@ -28,12 +35,14 @@ __all__ = (
 
 _HTTP_FORMAT = '%(remote_addr)s %(ident)s %(http_auth)s [%(date)s] "%(http_request_line)s" %(http_response_status)s %(http_response_body)s %(query_count)s %(query_time)s %(remaining_time)s %(cursor_mode)s'
 _HTTP_FORMAT_HEADERS = _HTTP_FORMAT + "\n%(http_headers)s"
+
+# All the fallback values for _HTTP_FORMAT(_HEADERS)?
 _HTTP_EXTRA = frozendict({
     'remote_addr': '-',
-    'ident': '-',
-    'http_auth': '-',
+    'ident': '-',  # shortened session id
+    'http_auth': '-',  # unused
     'date': '30/Feb/1970 00:00:00',
-    'http_request_line': '- - -',  # method path version
+    'http_request_line': '- - HTTP/?',  # method path version
     'http_response_status': '-',
     'http_response_body': '-',
     'query_count': 0,
@@ -43,44 +52,114 @@ _HTTP_EXTRA = frozendict({
     'http_headers': (),
 })
 
+# The responses that never have a body and need no Content-Length header.
+_NO_BODY_STATUS = {
+    HTTPStatus.CONTINUE,
+    HTTPStatus.SWITCHING_PROTOCOLS,
+    HTTPStatus.PROCESSING,
+    HTTPStatus.EARLY_HINTS,
+    HTTPStatus.NO_CONTENT,
+    HTTPStatus.RESET_CONTENT,
+    HTTPStatus.NOT_MODIFIED,
+}
 
-def http_log(level, msg, *args, extra=_HTTP_EXTRA, **kwargs):
-    """
-    Emit a message on the ``odoo.http.server`` logger.
 
-    The ``extra`` are modified to include the http informations (client
-    ip address, request line, response status code and response body
-    length) and the perf meters (query count, query time, remaining
-    time, cursor mode).
-    """
+def http_log(
+    level,
+    msg,
+    *args,
+    req: h11.Request | None,
+    res: h11.Response | None,
+    extra=frozendict(),
+    **kwargs,
+):
     if not _logger.isEnabledFor(level):
         return
 
-    extra = _HTTP_EXTRA | extra
+    now = time.time()
+    real_now = real_time()
 
-    extra_log = extra.copy()  # keep "extra" color free
+    ct = threading.current_thread()
+    thread_extra = {
+        'query_count': ct.query_count,
+        'query_time': ct.query_time,
+        'remaining_time': real_now - ct.perf_t0 - ct.query_time,
+        'date': format_date_time(now),
+    }
+    if th_cursor_mode := ct.cursor_mode:
+        thread_extra['cursor_mode'] = th_cursor_mode
+    if th_sess_id := ct.sess_id:
+        thread_extra['ident'] = th_sess_id
+
+    req_extra = {}
+    if req:
+        req_extra['headers'] = req.headers
+        req_extra['http_request_line'] = ((
+            b'%(method)s %(target)s#%(rpc)s HTTP/%(version)s'
+            if ct.rpc_model_method else
+            b'%(method)s %(target)s HTTP/%(version)s'
+        ) % {
+            b'method': req.method if req else b'-',
+            b'target': req.target if req else b'-',
+            b'rpc': ct.rpc_model_method,
+            b'version': req.http_version if req else b'-',
+        }).decode()
+
+    res_extra = {}
+    if res:
+        res_extra['http_response_status'] = res.status_code
+        res_extra['headers'] = res.headers
+
+        res_http_date = next(v for k, v in res.headers if k == b'date').decode()
+        # "Thu, 30 Apr 2026 16:18:06 GMT" => "30/Apr/2026 16:18:06"
+        res_extra['date'] = res_http_date[5:-4].replace(' ', '/', 2)
+
+        res_content_length = next(
+            (v for k, v in res.headers if k == b'content-length'),
+            None,
+        )
+        res_extra['http_response_body'] = (
+            int(res_content_length) if res_content_length is not None
+            else 0 if res.status_code in _NO_BODY_STATUS
+            else 'stream'
+        )
+
+    color_extra = {}
+    extra = collections.ChainMap(
+        color_extra,
+        extra,
+        res_extra,
+        req_extra,
+        thread_extra,
+        _HTTP_EXTRA,
+    )
+    kwargs['extra'] = dict(extra)  # before we colorize
+
     if _has_color():
-        extra_log['query_count'] = _colorize_query_count(extra_log['query_count'])
-        extra_log['query_time'] = _colorize_query_time(extra_log['query_time'])
-        extra_log['remaining_time'] = _colorize_remaining_time(extra_log['remaining_time'])
-        if extra_log['http_response_status'] != '-':
-            extra_log['http_request_line'] = _colorize_request_line(
-                extra_log['http_request_line'], extra_log['http_response_status'])
-        if extra_log['cursor_mode'] != '-':
-            extra_log['cursor_mode'] = _colorize_cursor_mode(extra_log['cursor_mode'])
-        extra_log['http_response_body'] = _colorize_body_length(extra_log['http_response_body'])
-        extra_log['ident'] = _colorize_ident(extra_log['ident'])
+        color_extra['query_count'] = _colorize_query_count(extra['query_count'])
+        color_extra['query_time'] = _colorize_query_time(extra['query_time'])
+        color_extra['remaining_time'] = _colorize_remaining_time(extra['remaining_time'])
+        if extra['http_response_status'] != '-':
+            color_extra['http_request_line'] = _colorize_request_line(
+                extra['http_request_line'], extra['http_response_status'])
+        if extra['cursor_mode'] != '-':
+            color_extra['cursor_mode'] = _colorize_cursor_mode(extra['cursor_mode'])
+        color_extra['http_response_body'] = _colorize_body_length(extra['http_response_body'])
+        color_extra['ident'] = _colorize_ident(extra['ident'])
     else:
-        extra_log['query_time'] = round(extra_log['query_time'], 3)
-        extra_log['remaining_time'] = round(extra_log['remaining_time'], 3)
+        color_extra['query_time'] = round(extra['query_time'], 3)
+        color_extra['remaining_time'] = round(extra['remaining_time'], 3)
 
-    if extra_log['http_headers'] and _logger_headers.isEnabledFor(logging.DEBUG):
-        extra_log['http_headers'] = pprint.pformat(list(extra_log['http_headers']))
-        msg += _HTTP_FORMAT_HEADERS % extra_log
-    else:
-        msg += _HTTP_FORMAT % extra_log
+    if extra['http_headers'] and _logger_headers.isEnabledFor(logging.DEBUG):
+        color_extra['http_headers'] = pprint.pformat(list(extra['http_headers']))
 
-    _logger.log(level, msg, *args, extra=extra, **kwargs)
+    msg += (
+        _HTTP_FORMAT_HEADERS
+        if _logger_headers.isEnabledFor(logging.DEBUG) else
+        _HTTP_FORMAT
+    ) % extra
+
+    _logger.log(level, msg, *args, **kwargs)
 
 
 def _colorize_ident(ident: str) -> str:
