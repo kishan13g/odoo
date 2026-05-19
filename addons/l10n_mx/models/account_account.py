@@ -16,6 +16,6 @@ class AccountAccount(models.Model):
         mx_account_no_tags = accounts.filtered(lambda a: 'MX' in a.company_ids.mapped('country_code') and not a.tag_ids & (credit_tag + debit_tag))
         DEBIT_CODES = ['1', '5', '6', '7']  # all other codes are considered "credit"
         for account in mx_account_no_tags:
-            tag_id = debit_tag.id if account.code[0] in DEBIT_CODES else credit_tag.id
+            tag_id = debit_tag.id if (code := account.code) and code[0] in DEBIT_CODES else credit_tag.id
             account.tag_ids = [Command.link(tag_id)]
         return accounts
