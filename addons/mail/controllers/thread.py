@@ -238,6 +238,7 @@ class ThreadController(http.Controller):
 
     @classmethod
     def _can_edit_message(cls, message, **kwargs):
+        # TDE: to remove and merge with _update_content
         return message.sudo().is_current_user_or_guest_author or request.env.user._is_admin()
 
     @mail_route("/mail/thread/unsubscribe", methods=["POST"], type="jsonrpc", auth="user")
