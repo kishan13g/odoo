@@ -234,6 +234,8 @@ class TestIndex(TransactionCase):
                     # including the last segment.
                     yield from get_traversed_fields(segment_field, visited, full=True)
 
+                if not segment_field.relational:
+                    break
                 model_name = segment_field.comodel_name
 
         fields_to_index: dict[str, set[str]] = defaultdict(set)
