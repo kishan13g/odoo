@@ -18,7 +18,11 @@ export class NumericFilterValue extends Component {
         this.inputRef = useRef("numpadDecimal");
         onWillUpdateProps((newProps) => {
             if (document.activeElement !== this.inputRef.el && this.inputRef.el) {
-                this.inputRef.el.value = newProps.value || "";
+                if (newProps.value === undefined) {
+                    this.inputRef.el.value = "";
+                } else {
+                    this.inputRef.el.value = newProps.value;
+                }
             }
         });
         onMounted(() => {
