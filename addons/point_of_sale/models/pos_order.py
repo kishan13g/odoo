@@ -1097,6 +1097,7 @@ class PosOrder(models.Model):
                 for pack_lot in line.pack_lot_ids:
                     PosOrderLineLot += pack_lot.copy()
                 line.copy(line._prepare_refund_data(refund_order, PosOrderLineLot))
+            refund_order._onchange_amount_all()
             refund_orders |= refund_order
         return refund_orders
 
@@ -1342,12 +1343,13 @@ class PosOrderLine(models.Model):
         @rtype: dict
         """
         self.ensure_one()
+        line_price = self._compute_amount_line_all(qty=self.qty - self.refunded_qty)
         return {
             'name': self.name + _(' REFUND'),
             'qty': -(self.qty - self.refunded_qty),
             'order_id': refund_order.id,
-            'price_subtotal': -self.price_subtotal,
-            'price_subtotal_incl': -self.price_subtotal_incl,
+            'price_subtotal': -line_price['price_subtotal'],
+            'price_subtotal_incl': -line_price['price_subtotal_incl'],
             'pack_lot_ids': PosOrderLineLot,
             'is_total_cost_computed': False,
             'refunded_orderline_id': self.id,
@@ -1385,12 +1387,12 @@ class PosOrderLine(models.Model):
             res = line._compute_amount_line_all()
             line.update(res)
 
-    def _compute_amount_line_all(self):
+    def _compute_amount_line_all(self, qty=None):
         self.ensure_one()
         fpos = self.order_id.fiscal_position_id
         tax_ids_after_fiscal_position = fpos.map_tax(self.tax_ids)
         price = self.price_unit * (1 - (self.discount or 0.0) / 100.0)
-        taxes = tax_ids_after_fiscal_position.compute_all(price, self.order_id.currency_id, self.qty, product=self.product_id, partner=self.order_id.partner_id)
+        taxes = tax_ids_after_fiscal_position.compute_all(price, self.order_id.currency_id, qty or self.qty, product=self.product_id, partner=self.order_id.partner_id)
         return {
             'price_subtotal_incl': taxes['total_included'],
             'price_subtotal': taxes['total_excluded'],
