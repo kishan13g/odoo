@@ -72,3 +72,43 @@ class TestHrLeaveTypeTour(HttpCase):
             'leave_validation_type': 'hr'
         })
         self.start_tour('/web', 'hr_leave_type_tour', login="admin")
+
+    def test_hr_leave_display_name_after_company_country_change(self):
+        """
+        Computing the display name of a leave should not raise the multi company
+        rule AccessError if the company's country has been changed or unset
+        after the leave type was created with that country.
+        """
+        admin_user = self.env.ref('base.user_admin')
+        admin_employee = self.env['hr.employee'].search([
+            ('user_id', '=', admin_user.id),
+            ('company_id', '=', admin_user.company_id.id)
+        ])
+
+        country = self.env.ref('base.us')
+        admin_user.company_id.country_id = country
+
+        leave_type = self.env['hr.leave.type'].with_user(admin_user).create({
+            'name': 'Gone Fishing',
+            'time_type': 'leave',
+            'leave_validation_type': 'no_validation',
+            'requires_allocation': False
+        })
+
+        self.assertEqual(leave_type.country_id, country)
+
+        leave = self.env['hr.leave'].with_user(admin_user).create({
+            'holiday_status_id': leave_type.id,
+            'employee_id': admin_employee.id,
+            'request_date_from': '2026-05-12',
+            'request_date_to': '2026-05-13',
+        })
+
+        admin_user.company_id.country_id = False
+        # ensure record rule check / data isn't cached
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.env.registry.clear_cache()
+
+        restricted_env = self.env(user=admin_user)
+        leave.with_env(restricted_env).read(['display_name'])
