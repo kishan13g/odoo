@@ -10,6 +10,7 @@ import werkzeug.urls
 from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models, tools, _
+from odoo.addons.website.tools import text_from_html
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
 from odoo.tools.misc import get_lang, format_date
@@ -26,6 +27,7 @@ class EventEvent(models.Model):
         'website.cover_properties.mixin',
         'website.searchable.mixin',
         'website.page_visibility_options.mixin',
+        'website.structured_data.mixin',
     ]
 
     def _default_cover_properties(self):
@@ -666,3 +668,102 @@ class EventEvent(models.Model):
             data['tag_ids'] = event.tag_ids.read(['name'])
             data['image_url'] = event._get_image_url()
         return results_data
+
+    def _prepare_jsonld_vals(self):
+        self.ensure_one()
+        if (
+            not self.address_id
+            or self.is_ongoing
+            or self.is_done
+            or self.website_visibility != 'public'
+        ):
+            return {}
+        base_url = self.get_base_url()
+        address = self.address_id.sudo()
+        street = ', '.join(part for part in (address.street, address.street2) if part)
+        postal_address = {"@type": "PostalAddress"}
+        if street:
+            postal_address["streetAddress"] = street
+        if address.city:
+            postal_address["addressLocality"] = address.city
+        if address.zip:
+            postal_address["postalCode"] = address.zip
+        if address.state_id.code:
+            postal_address["addressRegion"] = address.state_id.code
+        country_code = address.country_id.code or self.company_id.country_id.code
+        if country_code:
+            postal_address["addressCountry"] = country_code
+        description = self.subtitle or (
+            self.description and text_from_html(self.description, True)
+        )
+        event_status = (
+            "EventCancelled" if self.kanban_state == 'cancel' else "EventScheduled"
+        )
+        vals = {
+            "@type": "Event",
+            "name": self.name,
+            "url": self.website_absolute_url,
+            "startDate": self._to_iso_datetime(self.date_begin),
+            "endDate": self._to_iso_datetime(self.date_end),
+            "eventStatus": f"https://schema.org/{event_status}",
+            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+            "location": {
+                "@type": "Place",
+                "name": self.address_name,
+                "address": postal_address,
+            },
+            "offers": [
+                self._build_offer_jsonld_vals(ticket)
+                for ticket in self.event_ticket_ids
+            ],
+        }
+        if description:
+            vals["description"] = description
+        if image_url := self.website_id.image_url(self, 'image_1920'):
+            vals["image"] = {"@type": "ImageObject", "url": f"{base_url}{image_url}"}
+        if self.organizer_id:
+            organizer_sudo = self.organizer_id.sudo()
+            if organizer_sudo == self.env.company.partner_id:
+                vals["organizer"] = {
+                    "@id": f"{base_url}/#organization",
+                }
+            else:
+                organizer = {"@type": "Organization", "name": organizer_sudo.name}
+                if organizer_sudo.website:
+                    organizer["url"] = organizer_sudo.website
+                vals["organizer"] = organizer
+        return vals
+
+    def _build_offer_jsonld_vals(self, ticket):
+        now = fields.Datetime.now()
+        is_expired = ticket.end_sale_datetime and ticket.end_sale_datetime < now
+        is_available = not (ticket.is_sold_out or is_expired)
+        offer = {
+            "@type": "Offer",
+            "name": ticket.name,
+            "price": 0,
+            "priceCurrency": self.company_id.currency_id.name,
+            "availability": (
+                "https://schema.org/InStock" if is_available else "https://schema.org/SoldOut"
+            ),
+            "validFrom": self._to_iso_datetime(ticket.start_sale_datetime),
+            "validThrough": self._to_iso_datetime(ticket.end_sale_datetime),
+        }
+        if is_available:
+            offer["url"] = f"{self.website_absolute_url}/register"
+        return offer
+
+    def _get_breadcrumb_items(self, is_detail_page=False):
+        items = super()._get_breadcrumb_items(is_detail_page)
+        items.append((self.env._('Events'), '/event'))
+        if is_detail_page:
+            items.append((self.name, self.website_url))
+        return items
+
+    def _get_jsonld_dict(self, is_detail_page=False):
+        schemas = super()._get_jsonld_dict(is_detail_page)
+        if is_detail_page:
+            self.ensure_one()
+            if event_vals := self._prepare_jsonld_vals():
+                schemas.append(event_vals)
+        return schemas

@@ -13,6 +13,7 @@ class HrJob(models.Model):
         'website.seo.metadata',
         'website.published.multi.mixin',
         'website.searchable.mixin',
+        'website.structured_data.mixin',
     ]
 
     @mute_logger('odoo.addons.base.models.ir_qweb')
@@ -164,3 +165,73 @@ spirit. To be successful, you will have solid solving problem skills.''')
                     job_address.country_id.name,
                 ]))
         return results_data
+
+    def _get_breadcrumb_items(self, is_detail_page=False):
+        items = super()._get_breadcrumb_items(is_detail_page)
+        items.append((self.env._('Jobs'), '/jobs'))
+        if is_detail_page:
+            items.append((self.name, self.website_url))
+        return items
+
+    def _prepare_jsonld_vals(self):
+        self.ensure_one()
+        base_url = self.get_base_url()
+        location_type = 'ON_SITE' if self.address_id else 'TELECOMMUTE'
+        vals = {
+            "@type": "JobPosting",
+            "title": self.name,
+            "url": f"{base_url}{self.website_url}",
+            "description": self.website_description,
+            "datePosted": self._to_iso_datetime(self.create_date),
+            "jobLocationType": location_type,
+            "totalJobOpenings": self.no_of_recruitment,
+            "directApply": True,
+            "hiringOrganization": {
+                "@id": f"{base_url}/#organization",
+            },
+        }
+        if contract := self.employee_type_id.sudo():
+            vals["employmentType"] = contract.name
+        if self.department_id and self.department_id.name:
+            vals["occupationalCategory"] = self.department_id.name
+        if self.department_id and self.department_id.company_id:
+            department_company = self.department_id.company_id
+            vals["identifier"] = {
+                "@type": "PropertyValue",
+                "name": department_company.name,
+                "value": f"{department_company.id}-{self.id}",
+            }
+        if location_type == 'TELECOMMUTE':
+            country_code = self.company_id.country_id.code
+            if country_code:
+                vals["applicantLocationRequirements"] = {
+                    "@type": "Country",
+                    "name": country_code,
+                }
+        address_sudo = self.address_id.sudo()
+        if address_sudo:
+            address_fields = {
+                "streetAddress": address_sudo.street,
+                "addressLocality": address_sudo.city,
+                "postalCode": address_sudo.zip,
+                "addressRegion": address_sudo.state_id.code,
+                "addressCountry": address_sudo.country_id.code,
+            }
+            postal = {
+                "@type": "PostalAddress",
+                **{k: v for k, v in address_fields.items() if v},
+            }
+            if location_type == 'ON_SITE' and "addressCountry" not in postal:
+                fallback_country = self.company_id.country_id.code
+                if fallback_country:
+                    postal["addressCountry"] = fallback_country
+            if len(postal) > 1:
+                vals["jobLocation"] = {"@type": "Place", "address": postal}
+        return vals
+
+    def _get_jsonld_dict(self, is_detail_page=False):
+        schemas = super()._get_jsonld_dict(is_detail_page)
+        if is_detail_page:
+            self.ensure_one()
+            schemas.append(self._prepare_jsonld_vals())
+        return schemas
