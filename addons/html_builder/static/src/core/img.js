@@ -30,7 +30,7 @@ const svgCache = new Cache(async (src) => {
     return xmlDoc.getElementsByTagName("svg")[0];
 }, JSON.stringify);
 
-const loadedImages = new Set();
+export const loadedImages = new Set();
 
 /**
  * Image component with optional lazy loading support.
@@ -81,7 +81,7 @@ export class Image extends Component {
                 t-att="props.attrs"/>
         </t>
         <span t-elif="props.lazyLoad" t-ref="placeholder"
-            style="display:inline-block;width:100%;aspect-ratio:1;"/>
+            class="ratio ratio-1x1 d-inline-block w-100"/>
         `;
 
     setup() {
@@ -89,7 +89,7 @@ export class Image extends Component {
         this.placeholderRef = useRef("placeholder");
         this.svg = {};
         this.state = useState({ loaded: false });
-        this._destroyed = false;
+        this.isDestroyed = false;
 
         onWillStart(async () => {
             // If already loaded before, load immediately (from browser cache).
@@ -100,13 +100,16 @@ export class Image extends Component {
         });
 
         onWillUnmount(() => {
-            this._destroyed = true;
+            this.isDestroyed = true;
         });
 
         onWillUpdateProps(async (nextProps) => {
             if (this.props.src !== nextProps.src) {
-                this.state.loaded = false;
-                await this.handleImgLoad(nextProps.src);
+                if (nextProps.lazyLoad && !loadedImages.has(nextProps.src)) {
+                    this.state.loaded = false;
+                } else {
+                    await this.handleImgLoad(nextProps.src);
+                }
             }
         });
         // Set up IntersectionObserver for lazy loading after the
@@ -120,11 +123,6 @@ export class Image extends Component {
                 if (!placeholderEl) {
                     return;
                 }
-                // Capture src at setup time. Between observer setup and the
-                // callback firing (while the element scrolls into view),
-                // this.props.src may change via onWillUpdateProps. Using the
-                // captured value prevents loading the new src a second time.
-                const src = this.props.src;
                 // Start loading slightly before the thumbnail scrolls
                 // fully into view to reduce perceived latency.
                 const PRELOAD_MARGIN = "500px";
@@ -132,6 +130,7 @@ export class Image extends Component {
                     (entries) => {
                         for (const entry of entries) {
                             if (entry.isIntersecting) {
+                                const src = this.props.src;
                                 // Guard: onWillUpdateProps may have already
                                 // triggered a load for this src directly.
                                 if (!loadedImages.has(src)) {
@@ -177,18 +176,29 @@ export class Image extends Component {
                 this.svg = svg;
             });
         }
-        await prom;
-        // Guard against stale src: props may have changed while the promise
-        // was in-flight (onWillUpdateProps runs concurrently). Without this
-        // check, a slow load for the old src would set state.loaded = true
-        // and write to loadedImages for the wrong URL.
-        // Also guard against component destruction (e.g. panel closed while
-        // loading was in-flight).
-        if (this._destroyed || this.props.src !== src) {
-            return;
+        if (this.env.imgGroup) {
+            this.env.imgGroup.addImgProm(prom);
+            this.env.imgGroup.loaded.then(() => {
+                if (this.isDestroyed || this.props.src !== src) {
+                    return;
+                }
+                loadedImages.add(src);
+                this.state.loaded = true;
+            });
+        } else {
+            await prom;
+            // Guard against stale src: props may have changed while the promise
+            // was in-flight (onWillUpdateProps runs concurrently). Without this
+            // check, a slow load for the old src would set state.loaded = true
+            // and write to loadedImages for the wrong URL.
+            // Also guard against component destruction (e.g. panel closed while
+            // loading was in-flight).
+            if (this.isDestroyed || this.props.src !== src) {
+                return;
+            }
+            loadedImages.add(src);
+            this.state.loaded = true;
         }
-        loadedImages.add(src);
-        this.state.loaded = true;
     }
 
     loadImage(src) {
