@@ -1179,47 +1179,24 @@ class Field[T]:
 
         column = columns.get(self.name)
 
-        # create/update the column, not null constraint; the index will be
-        # managed by registry.check_indexes()
+        # create/update the column, initialize it and not null constraint.
+        # The index will be managed by registry.check_indexes().
         self.update_db_column(model, column)
-        self.update_db_notnull(model, column)
 
-        if column:  # column already exists
-            return False
-
-        if self.default_init:
-            return determine(self.default_init, model)
-
-        return bool(self.compute)  # recompute all
-
-    def update_db_column(self, model: BaseModel, column: dict[str, typing.Any]):
-        """ Create/update the column corresponding to ``self``.
-
-            :param model: an instance of the field's model
-            :param column: the column's configuration (dict) if it exists, or ``None``
-        """
+        # initialization of values and computed values for new columns
+        result = False
         if not column:
-            # the column does not exist, create it
-            sql.create_column(model.env.cr, model._table, self.name, self.column_type[1], self.string)
-            return
-        if column['udt_name'] == self.column_type[0]:
-            return
-        self._convert_db_column(model, column)
+            result = bool(self.compute)  # recompute all by default
+            if self.default_init:
+                result = determine(self.default_init, model)
+            elif model._table_has_rows():
+                model._init_column(self.name)
 
-    def _convert_db_column(self, model: BaseModel, column: dict[str, typing.Any]):
-        """ Convert the given database column to the type of the field. """
-        sql.convert_column(model.env.cr, model._table, self.name, self.column_type[1])
-
-    def update_db_notnull(self, model: BaseModel, column: dict[str, typing.Any]):
-        """ Add or remove the NOT NULL constraint on ``self``.
-
-            :param model: an instance of the field's model
-            :param column: the column's configuration (dict) if it exists, or ``None``
-        """
+        # null handling
         has_notnull = column and column['is_nullable'] == 'NO'
 
-        if not column or (self.required and not has_notnull):
-            # the column is new or it becomes required; initialize its values
+        if column and self.required and not has_notnull:
+            # the column becomes required; initialize remaining values
             if model._table_has_rows():
                 model._init_column(self.name)
 
@@ -1248,6 +1225,26 @@ class Field[T]:
 
         elif not self.required and has_notnull:
             sql.drop_not_null(model.env.cr, model._table, self.name)
+
+        return result
+
+    def update_db_column(self, model: BaseModel, column: dict[str, typing.Any]):
+        """ Create/update the column corresponding to ``self``.
+
+            :param model: an instance of the field's model
+            :param column: the column's configuration (dict) if it exists, or ``None``
+        """
+        if not column:
+            # the column does not exist, create it
+            sql.create_column(model.env.cr, model._table, self.name, self.column_type[1], self.string)
+            return
+        if column['udt_name'] == self.column_type[0]:
+            return
+        self._convert_db_column(model, column)
+
+    def _convert_db_column(self, model: BaseModel, column: dict[str, typing.Any]):
+        """ Convert the given database column to the type of the field. """
+        sql.convert_column(model.env.cr, model._table, self.name, self.column_type[1])
 
     def _init_field_related(self, model: BaseModel) -> bool:
         join_field = model._fields[self.related.split('.')[0]]
