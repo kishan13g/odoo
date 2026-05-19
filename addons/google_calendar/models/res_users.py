@@ -22,7 +22,6 @@ class ResUsers(models.Model):
     google_calendar_sync_token = fields.Char(related='res_users_settings_id.google_calendar_sync_token', groups="base.group_system")
     google_calendar_cal_id = fields.Char(related='res_users_settings_id.google_calendar_cal_id', groups="base.group_system")
     google_synchronization_stopped = fields.Boolean(related='res_users_settings_id.google_synchronization_stopped', readonly=False, groups="base.group_system")
-    google_synchronization_needs_reset = fields.Boolean(related='res_users_settings_id.google_synchronization_needs_reset', readonly=False)
 
     def _get_google_calendar_token(self):
         self.ensure_one()

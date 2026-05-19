@@ -36,7 +36,7 @@ class MicrosoftAuth(http.Controller):
             if email:
                 request.env.user.sudo().microsoft_account_email = email
 
-            return request.redirect(url_return)
+            return request.redirect("%s%s" % (url_return, "?resync=True"))
         elif kw.get('error'):
             return request.redirect("%s%s%s" % (url_return, "?error=", kw['error']))
         else:
