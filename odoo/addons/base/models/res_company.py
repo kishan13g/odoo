@@ -231,11 +231,26 @@ class ResCompany(models.Model):
             not tools.config['test_enable']
             and (self.env.registry.ready or not self.env.registry._init)
             and not modules.module.current_test
-            and not self.env.context.get('install_mode')  # due to savepoint when importing the file
         )
+        # due to savepoint when importing the files
+        cannot_immediate_install = self.env.context.get('install_mode') or self.env.context.get('import_file')
         if uninstalled_modules and is_ready_and_not_test:
-            return uninstalled_modules.button_immediate_install()
-        return is_ready_and_not_test
+            if cannot_immediate_install:
+                uninstalled_modules.button_install()
+
+                @self.env.cr.postcommit.add
+                def post_delayed_l10n_module_install():
+                    modules.registry.Registry.new(self.env.cr.dbname, update_module=True)
+                    self.post_l10n_modules_install()
+            else:
+                immediate_install_res = uninstalled_modules.button_immediate_install()
+                if immediate_install_res:
+                    self.post_l10n_modules_install()
+                return immediate_install_res
+        return is_ready_and_not_test and not cannot_immediate_install
+
+    def post_l10n_modules_install(self):
+        pass
 
     @api.model
     def _get_view(self, view_id=None, view_type='form', **options):
