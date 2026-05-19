@@ -490,17 +490,6 @@ registry.category("web_tour.tours").add("test_selected_partner_quotation_loading
         ].flat(),
 });
 
-registry.category("web_tour.tours").add("test_ecommerce_paid_order_is_hidden_in_pos", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            ProductScreen.clickPartnerButton(),
-            ProductScreen.clickCustomer("A Test Partner 1"),
-            PosSale.checkOrdersListEmpty(),
-        ].flat(),
-});
-
 registry.category("web_tour.tours").add("test_ecommerce_unpaid_order_is_shown_in_pos", {
     steps: () =>
         [
@@ -522,5 +511,20 @@ registry.category("web_tour.tours").add("PoSApplyDownpaymentWithExtraLine", {
             ProductScreen.clickPayButton(),
             PaymentScreen.clickPaymentMethod("Bank"),
             PaymentScreen.clickValidate(),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("test_pos_settle_pre_paid_so", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            PosSale.selectNthOrder(1),
+            ProductScreen.totalAmountIs("1,150.00"),
+            ProductScreen.clickPayButton(),
+            PaymentScreen.clickPaymentline("Online Payment : PBNK1/2026/00001", "1,150.00", 1),
+            PaymentScreen.clickValidate(),
+            FeedbackScreen.clickNextOrder(),
+            PosSale.checkOrdersListEmpty(),
         ].flat(),
 });

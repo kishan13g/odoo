@@ -21,6 +21,7 @@
                         <field name="payment_method_authcode" invisible="not payment_method_authcode"/>
                         <field name="payment_ref_no" invisible="not payment_ref_no"/>
                         <field name="transaction_id" invisible="not transaction_id"/>
+                        <field name="account_payment_id" invisible="not account_payment_id"/>
                     </group>
                 </sheet>
             </form>

@@ -52,7 +52,7 @@ class PaymentTransaction(models.Model):
                     'amount': tx.amount,
                     'payment_date': tx.last_state_change,
                     'payment_method_id': payment_method.id,
-                    'online_account_payment_id': tx.payment_id.id,
+                    'account_payment_id': tx.payment_id.id,
                     'pos_order_id': pos_order.id,
                 })
                 tx.payment_id.update({

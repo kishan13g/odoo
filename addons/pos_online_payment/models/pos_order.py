@@ -21,7 +21,7 @@ class PosOrder(models.Model):
 
     def _clean_payment_lines(self):
         self.ensure_one()
-        order_payments = self.env['pos.payment'].search(['&', ('pos_order_id', '=', self.id), ('online_account_payment_id', '=', False), ('payment_method_id.is_online_payment', '=', True)])
+        order_payments = self.env['pos.payment'].search(['&', ('pos_order_id', '=', self.id), ('account_payment_id', '=', False), ('payment_method_id.is_online_payment', '=', True)])
         order_payments.unlink()
 
     def get_and_set_online_payments_data(self, next_online_payment_amount=False):
@@ -43,7 +43,7 @@ class PosOrder(models.Model):
                 'paid_order': self.read([], load=False)
             }
 
-        online_payments = self.sudo().env['pos.payment'].search_read(domain=['&', ('pos_order_id', '=', self.id), ('online_account_payment_id', '!=', False)], fields=['payment_method_id', 'amount'], load=False)
+        online_payments = self.sudo().env['pos.payment'].search_read(domain=['&', ('pos_order_id', '=', self.id), ('account_payment_id', '!=', False)], fields=['payment_method_id', 'amount'], load=False)
         return_data = {
             'id': self.id,
             'online_payments': online_payments,

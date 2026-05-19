@@ -4,7 +4,10 @@ import { SelectCreateDialog } from "@web/views/view_dialogs/select_create_dialog
 
 patch(ControlButtons.prototype, {
     onClickQuotation() {
-        const context = {};
+        const context = {
+            search_view_ref: "pos_sale.sale_order_list_inherit_pos_sale",
+            list_view_ref: "pos_sale.view_sale_order_list_pos_sale",
+        };
         if (this.partner) {
             context["search_default_partner_id"] = this.partner.id;
         }
@@ -13,7 +16,6 @@ patch(ControlButtons.prototype, {
             ["state", "!=", "cancel"],
             ["invoice_status", "!=", "invoiced"],
             ["currency_id", "=", this.pos.currency.id],
-            ["amount_unpaid", ">", 0],
         ];
         if (this.pos.getOrder()?.getPartner()) {
             domain = [
@@ -28,6 +30,7 @@ patch(ControlButtons.prototype, {
             multiSelect: false,
             domain,
             context: context,
+            title: "Quotation / Order",
             onSelected: async (resIds) => {
                 await this.pos.onClickSaleOrder(resIds[0]);
             },

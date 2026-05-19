@@ -40,7 +40,7 @@ class PosSession(models.Model):
 
         for payment, amounts in split_receivables_online.items():
             split_receivable_line = MoveLine.create(self._get_split_receivable_op_vals(payment, amounts['amount'], amounts['amount_converted']))
-            account_payment = payment.online_account_payment_id
+            account_payment = payment.account_payment_id
             payment_receivable_line = account_payment.move_id.line_ids.filtered(lambda line: line.account_id == account_payment.destination_account_id)
             online_payment_to_receivable_lines[payment] = split_receivable_line | payment_receivable_line
 
@@ -48,7 +48,7 @@ class PosSession(models.Model):
         return data
 
     def _get_split_receivable_op_vals(self, payment, amount, amount_converted):
-        partner = payment.online_account_payment_id.partner_id
+        partner = payment.account_payment_id.partner_id
         accounting_partner = self.env["res.partner"]._find_accounting_partner(partner)
         if not accounting_partner:
             raise UserError(_("The partner of the POS online payment (id=%d) could not be found", payment.id))
@@ -56,7 +56,7 @@ class PosSession(models.Model):
             'account_id': accounting_partner.property_account_receivable_id.id,
             'move_id': self.move_id.id,
             'partner_id': accounting_partner.id,
-            'name': '%s - %s (%s)' % (self.name, payment.payment_method_id.name, payment.online_account_payment_id.payment_method_line_id.payment_provider_id.name),
+            'name': '%s - %s (%s)' % (self.name, payment.payment_method_id.name, payment.account_payment_id.payment_method_line_id.payment_provider_id.name),
         }
         return self._debit_amounts(partial_vals, amount, amount_converted)
 
