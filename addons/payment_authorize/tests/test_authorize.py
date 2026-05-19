@@ -73,7 +73,7 @@ class AuthorizeTest(AuthorizeCommon):
             ".get_transaction_details",
             return_value={"transaction": {"authAmount": self.amount}},
         ):
-            source_tx.with_context(payment_trusted_write=True)._apply_updates({
+            source_tx.with_context(payment_safe_write=True)._apply_updates({
                 "response": {"x_response_code": "1", "x_type": "void"}
             })
         self.assertEqual(source_tx.state, "cancel")

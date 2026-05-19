@@ -35,7 +35,7 @@ class TossPaymentsController(http.Controller):
             except ValidationError as e:
                 tx_sudo.with_context(
                     # API request failed; no concurrent write is possible
-                    payment_trusted_write=True
+                    payment_safe_write=True
                 )._set_error(str(e))
             else:
                 tx_sudo._record(payment_data)
@@ -66,7 +66,7 @@ class TossPaymentsController(http.Controller):
 
         tx_sudo.with_context(
             # The webhook is not sent when the payment is failed; no concurrent write is possible
-            payment_trusted_write=True
+            payment_safe_write=True
         )._set_error(f"{data['message']} ({data['code']})")
 
         return request.redirect("/payment/status")

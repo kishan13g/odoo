@@ -62,7 +62,7 @@ class PaymentTransaction(models.Model):
             # Tokenized payment failed due to 3-D Secure authentication request.
             # Reset transaction to draft and switch to redirect flow.
             self.with_context(
-                payment_trusted_write=True  # No concurrent write is possible at payment initiation
+                payment_safe_write=True  # No concurrent write is possible at payment initiation
             ).write({"state": "draft", "operation": "online_redirect"})
             return {"force_flow": "redirect"}
         return super()._get_specific_processing_values(processing_values)

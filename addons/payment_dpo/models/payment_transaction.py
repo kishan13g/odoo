@@ -78,7 +78,7 @@ class PaymentTransaction(models.Model):
             transaction_data = self._send_api_request("POST", "", data=payload)
         except ValidationError as e:
             self.with_context(
-                payment_trusted_write=True  # API request failed; no concurrent write is possible
+                payment_safe_write=True  # API request failed; no concurrent write is possible
             )._set_error(str(e))
             return None
         return transaction_data.get("TransToken")

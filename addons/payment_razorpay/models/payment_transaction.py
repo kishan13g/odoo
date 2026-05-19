@@ -75,7 +75,7 @@ class PaymentTransaction(models.Model):
             customer_data = self._send_api_request("POST", "customers", json=payload)
         except ValidationError as e:
             self.with_context(
-                payment_trusted_write=True  # API request failed; no concurrent write is possible
+                payment_safe_write=True  # API request failed; no concurrent write is possible
             )._set_error(str(e))
 
         return customer_data
@@ -115,7 +115,7 @@ class PaymentTransaction(models.Model):
             order_data = self._send_api_request("POST", "orders", json=payload)
         except ValidationError as e:
             self.with_context(
-                payment_trusted_write=True  # API request failed; no concurrent write is possible
+                payment_safe_write=True  # API request failed; no concurrent write is possible
             )._set_error(str(e))
         return order_data
 
@@ -221,7 +221,7 @@ class PaymentTransaction(models.Model):
         )
         if earlier_pending_tx:
             self.with_context(
-                payment_trusted_write=True  # No API call was made
+                payment_safe_write=True  # No API call was made
             )._set_error(
                 self.env._(
                     "Your last payment %s will soon be processed. Please wait up to 24 hours before"
@@ -251,7 +251,7 @@ class PaymentTransaction(models.Model):
             )
         except ValidationError as e:
             self.with_context(
-                payment_trusted_write=True  # API request failed; no concurrent write is possible
+                payment_safe_write=True  # API request failed; no concurrent write is possible
             )._set_error(str(e))
         else:
             self._record(recurring_payment_data)

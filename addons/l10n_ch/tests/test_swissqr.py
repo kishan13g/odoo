@@ -192,7 +192,7 @@ class TestSwissQR(AccountTestInvoicingCommon):
             'currency_id': self.env.company.currency_id.id,
             'state': 'pending',
         })
-        payment_transaction.with_context(payment_trusted_write=True)._post_process()
+        payment_transaction.with_context(payment_safe_write=True)._post_process()
 
         self.assertEqual(order.reference, mod10r(order.reference[:-1]))
 

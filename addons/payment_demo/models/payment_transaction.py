@@ -28,7 +28,7 @@ class PaymentTransaction(models.Model):
         # Update the transaction through _process to provider the user with immediate feedback
         payment_data = {"reference": self.reference, "simulated_state": "done"}
         self.with_context(
-            payment_trusted_write=True  # No API call was made
+            payment_safe_write=True  # No API call was made
         )._process(payment_data)
 
     def action_demo_set_canceled(self):
@@ -45,7 +45,7 @@ class PaymentTransaction(models.Model):
         # Update the transaction through _process to provider the user with immediate feedback
         payment_data = {"reference": self.reference, "simulated_state": "cancel"}
         self.with_context(
-            payment_trusted_write=True  # No API call was made
+            payment_safe_write=True  # No API call was made
         )._process(payment_data)
 
     def action_demo_set_error(self):
@@ -62,7 +62,7 @@ class PaymentTransaction(models.Model):
         # Update the transaction through _process to provider the user with immediate feedback
         payment_data = {"reference": self.reference, "simulated_state": "error"}
         self.with_context(
-            payment_trusted_write=True  # No API call was made
+            payment_safe_write=True  # No API call was made
         )._process(payment_data)
 
     # === BUSINESS METHODS === #

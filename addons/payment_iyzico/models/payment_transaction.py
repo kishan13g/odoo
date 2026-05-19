@@ -37,7 +37,7 @@ class PaymentTransaction(models.Model):
             )
         except ValidationError as error:
             self.with_context(
-                payment_trusted_write=True  # API request failed; no concurrent write is possible
+                payment_safe_write=True  # API request failed; no concurrent write is possible
             )._set_error(str(error))
             return {}
 

@@ -221,7 +221,7 @@ class AdyenController(http.Controller):
         # special payment methods that are not handled by the drop-in (e.g. Sofort).
         tx_sudo.with_context(
             # The /payments/details request uses an idempotency key; the handler is safe to replay
-            payment_trusted_write=True
+            payment_safe_write=True
         ).operation = "online_redirect"
 
         # Query and process the result of the additional actions that have been performed

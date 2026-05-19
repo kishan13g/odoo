@@ -121,7 +121,7 @@ class TestPaymentTransaction(RazorpayCommon):
         """Test that the transaction state is set to 'done' when the payment data indicate a
         successful payment."""
         tx = self._create_transaction("direct")
-        tx.with_context(payment_trusted_write=True)._apply_updates(self.payment_data)
+        tx.with_context(payment_safe_write=True)._apply_updates(self.payment_data)
         self.assertEqual(tx.state, "done")
 
     @mute_logger("odoo.addons.payment.models.payment_transaction")
@@ -133,7 +133,7 @@ class TestPaymentTransaction(RazorpayCommon):
         tx = self._create_transaction(
             "direct", state="done", provider_reference=self.payment_id, payment_method_id=upi.id
         )
-        tx.with_context(payment_trusted_write=True)._apply_updates(self.payment_fail_data)
+        tx.with_context(payment_safe_write=True)._apply_updates(self.payment_fail_data)
         self.assertEqual(
             tx.provider_reference,
             self.payment_id,

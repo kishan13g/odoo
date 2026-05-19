@@ -25,7 +25,7 @@ class PaymentTransaction(models.Model):
         for tx in transactions.filtered(lambda t: t.provider_code == "redsys"):
             tx.with_context(
                 # The transaction was just created; no concurrent write is possible
-                payment_trusted_write=True
+                payment_safe_write=True
             ).provider_reference = tx.reference
         return transactions
 

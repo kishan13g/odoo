@@ -72,7 +72,7 @@ class PaymentPortal(payment_portal.PaymentPortal):
         if use_public_partner:
             tx_sudo.with_context(
                 # The transaction was just created; no concurrent write is possible
-                payment_trusted_write=True
+                payment_safe_write=True
             ).update({
                 "partner_name": details["partner_name"],
                 "partner_email": details["partner_email"],
@@ -81,7 +81,7 @@ class PaymentPortal(payment_portal.PaymentPortal):
         elif not tx_sudo.partner_country_id:
             tx_sudo.with_context(
                 # The transaction was just created; no concurrent write is possible
-                payment_trusted_write=True
+                payment_safe_write=True
             ).partner_country_id = int(kwargs["partner_details"]["partner_country_id"])
 
         tx_fields = tx_sudo._fields
@@ -107,7 +107,7 @@ class PaymentPortal(payment_portal.PaymentPortal):
             message_body += Markup('<br/>- %s: %s') % (label, value)
         tx_sudo.with_context(
             # The transaction was just created; no concurrent write is possible
-            payment_trusted_write=True
+            payment_safe_write=True
         ).donation_log_message = message_body
 
         # the user can change the donation amount on the payment page,

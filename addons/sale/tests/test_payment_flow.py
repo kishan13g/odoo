@@ -543,9 +543,7 @@ class TestSalePayment(AccountPaymentCommon, MailCase, PaymentHttpCommon, SaleCom
         tx = self._create_transaction(flow="redirect", sale_order_ids=[sale_order.id], state="done")
 
         with mute_logger("odoo.addons.sale.models.payment_transaction"):
-            tx.with_user(portal_user).sudo().with_context(
-                payment_trusted_write=True
-            )._post_process()
+            tx.with_user(portal_user).sudo().with_context(payment_safe_write=True)._post_process()
 
         # Verify invoice was created and sent successfully
         invoice = sale_order.invoice_ids[0]

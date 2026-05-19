@@ -102,7 +102,7 @@ class PaymentCommon(BaseCommon):
             self.post_process_patcher = patch(
                 "odoo.addons.account_payment.models.payment_transaction.PaymentTransaction"
                 "._post_process",
-                new=lambda self_: self_.with_context(payment_trusted_write=True).write({
+                new=lambda self_: self_.with_context(payment_safe_write=True).write({
                     "is_post_processed": True
                 }),
             )
@@ -179,7 +179,7 @@ class PaymentCommon(BaseCommon):
         :return: The updated transaction with the original context
         :rtype: payment.transaction
         """
-        transaction.with_context(payment_trusted_write=True).write(values)
+        transaction.with_context(payment_safe_write=True).write(values)
         return transaction
 
     def _create_token(self, sudo=True, **values):
@@ -252,7 +252,7 @@ class PaymentCommon(BaseCommon):
         :param payment.transaction transactions: The transactions to post-process.
         :rtype: None
         """
-        transactions.with_context(payment_trusted_write=True)._post_process()
+        transactions.with_context(payment_safe_write=True)._post_process()
 
     def _assert_does_not_raise(self, exception_class, func, *args, **kwargs):
         """Fail if an exception of the provided class is raised when calling the function.

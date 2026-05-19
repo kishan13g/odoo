@@ -165,7 +165,7 @@ class TestAccountPayment(AccountPaymentCommon):
 
         with patch.object(self.env.registry['payment.transaction'], '_send_payment_request',
                           lambda tx: self._update_transaction(tx, state="pending")):
-            payment.with_context(payment_trusted_write=True).action_post()
+            payment.with_context(payment_safe_write=True).action_post()
 
         self.assertEqual(payment.payment_transaction_id.state, 'pending')
         self.assertEqual(payment.state, 'paid')
@@ -189,9 +189,9 @@ class TestAccountPayment(AccountPaymentCommon):
             'odoo.addons.payment.models.payment_transaction.PaymentTransaction'
             '._charge_with_token'
         ) as patched:
-            payment_without_token.with_context(payment_trusted_write=True).action_post()
+            payment_without_token.with_context(payment_safe_write=True).action_post()
             patched.assert_not_called()
-            payment_with_token.with_context(payment_trusted_write=True).action_post()
+            payment_with_token.with_context(payment_safe_write=True).action_post()
             patched.assert_called_once()
 
     def test_no_payment_for_validations(self):
@@ -206,7 +206,7 @@ class TestAccountPayment(AccountPaymentCommon):
         self.provider.support_manual_capture = 'partial'
         source_tx = self._create_transaction(flow='direct', state='authorized')
         child_tx_1 = source_tx._create_child_transaction(100)
-        child_tx_1.with_context(payment_trusted_write=True)._set_done()
+        child_tx_1.with_context(payment_safe_write=True)._set_done()
         child_tx_2 = source_tx._create_child_transaction(source_tx.amount - 100)
         self.assertEqual(
             source_tx.state,
@@ -214,7 +214,7 @@ class TestAccountPayment(AccountPaymentCommon):
             msg="The source transaction should be authorized when the total processed amount of its"
             " children is not equal to the source amount.",
         )
-        child_tx_2.with_context(payment_trusted_write=True)._set_canceled()
+        child_tx_2.with_context(payment_safe_write=True)._set_canceled()
         self.assertEqual(
             source_tx.state,
             "done",
@@ -335,7 +335,7 @@ class TestAccountPayment(AccountPaymentCommon):
             ),
             invoice_ids=[invoice.id],
             partner_id=self.partner.id,
-        ).with_context(payment_trusted_write=True)._create_payment()
+        ).with_context(payment_safe_write=True)._create_payment()
 
         self.assertNotEqual(self.partner.property_account_receivable_id, payment.destination_account_id)
         self.assertEqual(payment.destination_account_id, invoice.line_ids[-1].account_id)

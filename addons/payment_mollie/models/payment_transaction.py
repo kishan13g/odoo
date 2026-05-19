@@ -33,13 +33,13 @@ class PaymentTransaction(models.Model):
             payment_data = self._send_api_request("POST", "/payments", json=payload)
         except ValidationError as error:
             self.with_context(
-                payment_trusted_write=True  # API request failed; no concurrent write is possible
+                payment_safe_write=True  # API request failed; no concurrent write is possible
             )._set_error(str(error))
             return {}
 
         # The provider reference is set now to allow fetching the payment status after redirection
         self.with_context(
-            payment_trusted_write=True  # No concurrent write is possible at payment initiation
+            payment_safe_write=True  # No concurrent write is possible at payment initiation
         ).provider_reference = payment_data.get("id")
 
         checkout_url = payment_data["_links"]["checkout"]["href"]

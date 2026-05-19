@@ -53,14 +53,14 @@ class PaymentData(models.Model):
 
                 try:
                     # Process the payment data
-                    tx.with_context(payment_trusted_write=True)._process(payment_data.payload)
+                    tx.with_context(
+                        # Relevant records have been locked above; no concurrent write is possible
+                        payment_safe_write=True
+                    )._process(payment_data.payload)
                     payment_data.unlink()
                 except Exception:
                     IrCron._rollback_progress()
-                    payment_data.write({
-                        "errored": True,
-                        "error_traceback": traceback.format_exc(),
-                    })
+                    payment_data.write({"errored": True, "error_traceback": traceback.format_exc()})
                     _logger.exception(
                         "Failed to process payment data %s for transaction %s.",
                         payment_data.id,

@@ -234,7 +234,7 @@ class PaymentTransaction(models.Model):
                     # others captures that Odoo was unaware of were done, the amount voided will
                     # be different from the amount of the existing transaction.
                     tx.with_context(
-                        payment_trusted_write=True  # No API call was made
+                        payment_safe_write=True  # No API call was made
                     )._set_error(
                         self.env._(
                             "The amount processed by Adyen for the transaction %s is different than"

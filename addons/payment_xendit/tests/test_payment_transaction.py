@@ -145,7 +145,7 @@ class TestPaymentTransaction(PaymentHttpCommon, XenditCommon):
         """Test that the transaction state is set to 'done' when the payment data indicate a
         successful payment."""
         tx = self._create_transaction("redirect")
-        tx.with_context(payment_trusted_write=True)._apply_updates(self.webhook_payment_data)
+        tx.with_context(payment_safe_write=True)._apply_updates(self.webhook_payment_data)
         self.assertEqual(tx.state, "done")
 
     @mute_logger("odoo.addons.payment_xendit.controllers.main")

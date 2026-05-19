@@ -241,7 +241,7 @@ class PaymentPortal(payment_portal.PaymentPortal):
         tx_sudo = self._create_transaction(**kwargs)
         tx_sudo.with_context(
             # The transaction was just created; no concurrent write is possible
-            payment_trusted_write=True
+            payment_safe_write=True
         ).landing_route = PaymentPortal._get_landing_route(
             pos_order_sudo.id, access_token, exit_route=exit_route, tx_id=tx_sudo.id
         )
@@ -292,7 +292,7 @@ class PaymentPortal(payment_portal.PaymentPortal):
             return self._render_pay_confirmation(rendering_context)
 
         tx_sudo.with_context(
-            payment_trusted_write=True  # Actually not; post-processing should be kept separate
+            payment_safe_write=True  # Actually not; post-processing should be kept separate
         )._process_pos_online_payment()
 
         rendering_context['state'] = 'success'

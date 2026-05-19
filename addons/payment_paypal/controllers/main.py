@@ -131,7 +131,7 @@ class PaypalController(http.Controller):
         except ValidationError:
             tx_sudo.with_context(
                 # The verification request is idempotent; the handler is safe to replay
-                payment_trusted_write=True
+                payment_safe_write=True
             )._set_error(self.env._("Unable to verify the payment data"))
             return
 

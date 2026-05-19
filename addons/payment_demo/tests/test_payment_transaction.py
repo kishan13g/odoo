@@ -15,7 +15,7 @@ class TestPaymentTransaction(PaymentDemoCommon, PaymentHttpCommon):
         """Test that the transaction state is set to 'pending' when the payment data indicate
         a pending payment."""
         tx = self._create_transaction("direct")
-        tx.with_context(payment_trusted_write=True)._apply_updates(
+        tx.with_context(payment_safe_write=True)._apply_updates(
             dict(self.payment_data, simulated_state="pending")
         )
         self.assertEqual(tx.state, "pending")
@@ -25,21 +25,21 @@ class TestPaymentTransaction(PaymentDemoCommon, PaymentHttpCommon):
         indicate a successful payment and manual capture is enabled."""
         self.provider.capture_manually = True
         tx = self._create_transaction("direct")
-        tx.with_context(payment_trusted_write=True)._apply_updates(self.payment_data)
+        tx.with_context(payment_safe_write=True)._apply_updates(self.payment_data)
         self.assertEqual(tx.state, "authorized")
 
     def test_apply_updates_confirms_transaction(self):
         """Test that the transaction state is set to 'done' when the payment data indicate a
         successful payment."""
         tx = self._create_transaction("direct")
-        tx.with_context(payment_trusted_write=True)._apply_updates(self.payment_data)
+        tx.with_context(payment_safe_write=True)._apply_updates(self.payment_data)
         self.assertEqual(tx.state, "done")
 
     def test_apply_updates_cancels_transaction(self):
         """Test that the transaction state is set to 'cancel' when the payment data indicate
         an unsuccessful payment."""
         tx = self._create_transaction("direct")
-        tx.with_context(payment_trusted_write=True)._apply_updates(
+        tx.with_context(payment_safe_write=True)._apply_updates(
             dict(self.payment_data, simulated_state="cancel")
         )
         self.assertEqual(tx.state, "cancel")
@@ -48,7 +48,7 @@ class TestPaymentTransaction(PaymentDemoCommon, PaymentHttpCommon):
         """Test that the transaction state is set to 'error' when the payment data indicate
         an error during the payment."""
         tx = self._create_transaction("direct")
-        tx.with_context(payment_trusted_write=True)._apply_updates(
+        tx.with_context(payment_safe_write=True)._apply_updates(
             dict(self.payment_data, simulated_state="error")
         )
         self.assertEqual(tx.state, "error")
@@ -60,7 +60,7 @@ class TestPaymentTransaction(PaymentDemoCommon, PaymentHttpCommon):
         with patch(
             "odoo.addons.payment.models.payment_transaction.PaymentTransaction._tokenize"
         ) as tokenize_mock:
-            tx.with_context(payment_trusted_write=True)._apply_updates(self.payment_data)
+            tx.with_context(payment_safe_write=True)._apply_updates(self.payment_data)
         self.assertEqual(tokenize_mock.call_count, 1)
 
     @mute_logger("odoo.addons.payment_demo.models.payment_transaction")
@@ -71,7 +71,7 @@ class TestPaymentTransaction(PaymentDemoCommon, PaymentHttpCommon):
             tx = self._create_transaction(
                 "direct", reference=f"{self.reference}-{counter}", tokenize=True
             )
-            tx.with_context(payment_trusted_write=True)._apply_updates(
+            tx.with_context(payment_safe_write=True)._apply_updates(
                 dict(self.payment_data, simulated_state=state)
             )
             self.assertEqual(tx.token_id.demo_simulated_state, state)
