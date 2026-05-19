@@ -442,28 +442,6 @@ class PaymentTransaction(models.Model):
             },
         }
 
-    def action_process(self):
-        """Run the processing of the transactions.
-
-        :return: A notification prompting the user to check the pending updates on failure.
-        :rtype: dict
-        """
-        self.payment_data_ids.errored = False  # Queue errored payment data for reprocessing
-        self.env.cr.commit()  # Commit to make the reset visible to the cron transaction
-        self.env["ir.cron"]._run_payment_processing()
-        return {
-            "type": "ir.actions.client",
-            "tag": "display_notification",
-            "params": {
-                "title": self.env._("Processing complete"),
-                "message": self.env._(
-                    "If the transaction was not updated, find the error in the pending updates."
-                ),
-                "type": "info",
-                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
-            },
-        }
-
     def action_confirm(self):
         """Mark the transactions as confirmed, bypassing the normal payment flow.
 
