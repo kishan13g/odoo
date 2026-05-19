@@ -260,7 +260,11 @@ export class Form extends Interaction {
         // Data-fill-with attribute is given during registry and is used by
         // to know which user data should be used to prfill fields.
         let dataForValues = getParsedDataFor(this.el.id, document);
-        const urlParams = new URLSearchParams(window.location.search);
+        const hash = window.location.hash.replace(/^#/, "");
+        const urlParams =
+            !hash || hash === this.el.id
+                ? new URLSearchParams(window.location.search)
+                : new URLSearchParams();
         // On the "edit_translations" mode, a <span/> with a translated term
         // will replace the attribute value, leading to some inconsistencies
         // (setting again the <span> on the attributes after the editor's
@@ -319,7 +323,13 @@ export class Form extends Interaction {
                 } else if (this.preFillValues[fieldEl.dataset.fillWith]) {
                     newValue = this.preFillValues[fieldEl.dataset.fillWith];
                 } else if (urlParams.has(name)) {
-                    newValue = urlParams.get(name);
+                    const wrapperEl = fieldEl.closest(".s_website_form_field");
+                    if (wrapperEl?.dataset.noPrefill !== "true") {
+                        newValue = String(urlParams.get(name))
+                            .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+                            .replace(/<\/?[^>]+>/g, "")
+                            .trim();
+                    }
                 }
                 if (newValue) {
                     if (fieldEl.type === "checkbox" || fieldEl.type === "radio") {

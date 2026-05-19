@@ -48,6 +48,7 @@ import { formatDate } from "@web/core/l10n/dates";
 import { getParsedDataFor } from "@website/js/utils";
 import { isTargetVisible } from "@html_builder/core/visibility_plugin";
 import { nodeSize } from "@html_editor/utils/position";
+import { browser } from "@web/core/browser/browser";
 
 /**
  * @typedef { Object } FormOptionShared
@@ -129,13 +130,13 @@ export class FormOptionPlugin extends Plugin {
                 const model = models?.find((model) => model.model === modelName);
                 const fieldName = getFieldName(el);
                 return model
-                        ? _t(
-                              'The field "%(fieldName)s" is mandatory for the action "%(actionName)s".',
-                              { fieldName, actionName: model.website_form_label }
-                          )
-                        : _t("The field “%(fieldName)s” is mandatory for the selected action.", {
-                              fieldName,
-                          });
+                    ? _t(
+                          'The field "%(fieldName)s" is mandatory for the action "%(actionName)s".',
+                          { fieldName, actionName: model.website_form_label }
+                      )
+                    : _t("The field “%(fieldName)s” is mandatory for the selected action.", {
+                          fieldName,
+                      });
             }
         },
         builder_actions: {
@@ -151,6 +152,8 @@ export class FormOptionPlugin extends Plugin {
             OnSuccessAction,
             ToggleEndMessageAction,
             FormToggleRecaptchaLegalAction,
+            ToggleSharableAction,
+            CopySharableLinkAction,
             // Field actions
             CustomFieldAction,
             ExistingFieldAction,
@@ -1130,6 +1133,33 @@ export class FormToggleRecaptchaLegalAction extends BuilderAction {
         return !!recaptchaLegalEl;
     }
 }
+export class ToggleSharableAction extends BuilderAction {
+    static id = "toggleSharable";
+    apply({ editingElement: el }) {
+        if (!el.id) {
+            el.id = "form-" + Math.random().toString(36).slice(2, 8);
+        }
+        el.dataset.sharable = "true";
+    }
+    clean({ editingElement: el }) {
+        delete el.dataset.sharable;
+    }
+    isApplied({ editingElement: el }) {
+        return el.dataset.sharable === "true";
+    }
+}
+export class CopySharableLinkAction extends BuilderAction {
+    static id = "copySharableLink";
+    setup() {
+        this.notification = this.services.notification;
+    }
+    apply({ editingElement: el }) {
+        const url = `${window.location.origin}${window.location.pathname}#${el.id}`;
+        browser.navigator.clipboard.writeText(url);
+        this.notification.add(_t("Sharable link copied to clipboard"), { type: "success" });
+    }
+}
+
 // Field actions
 export class CustomFieldAction extends BuilderAction {
     static id = "customField";

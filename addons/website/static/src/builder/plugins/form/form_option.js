@@ -76,9 +76,13 @@ export class FormOption extends BaseOptionComponent {
                 const formInfo = await prepareFormModel(el, activeForm);
                 applyFormModel(el, activeForm, activeForm.id, formInfo);
             }
+            const sharable = el.dataset.sharable === "true";
+            const sharableUrl = sharable ? `${window.location.pathname}#${el.id}` : "";
             return {
                 models,
                 activeForm,
+                sharable,
+                sharableUrl,
             };
         });
     }
