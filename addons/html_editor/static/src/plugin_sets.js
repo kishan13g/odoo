@@ -79,6 +79,7 @@ import { StylePlugin } from "./core/style_plugin";
 import { ContentEditablePlugin } from "./core/content_editable_plugin";
 import { SelectionPlaceholderPlugin } from "./main/selection_placeholder_plugin";
 import { ResizePlugin } from "./main/resize_plugin";
+import { UserSignaturePlugin } from "./main/user_signature_plugin";
 
 export const CORE_PLUGINS = [
     BaseContainerPlugin,
@@ -148,6 +149,7 @@ export const MAIN_PLUGINS = [
     TextDirectionPlugin,
     InlineCodePlugin,
     FilePlugin,
+    UserSignaturePlugin,
     PlaceholderPlugin,
     SelectionPlaceholderPlugin,
     ResizePlugin,
