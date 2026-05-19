@@ -518,14 +518,14 @@ class MailThread(models.AbstractModel):
 
     def _check_can_update_message_content(self, messages):
         """" Checks that the current user can update the content of the message.
-        Current heuristic is
-
-          * if no tracking;
-          * only for user generated content;
-        """
-        if any(message.message_type == 'tracking' for message in messages):
-            raise exceptions.UserError(_("Messages with tracking values cannot be modified"))
-        if any(message.message_type != 'comment' for message in messages):
+        Current heuristic is: limited to comments of current user, if no
+        notification was send. """
+        messages_su = messages.sudo()
+        if any(message_su.author_id != self.env.user.partner_id for message_su in messages_su):
+            raise exceptions.UserError(_("You cannot modify messages beloging to other people."))
+        if messages_su.notification_ids.filtered(lambda n: n.notification_type != 'inbox'):
+            raise exceptions.UserError(_("You cannot modify messages already sent to external people."))
+        if any(message_su.message_type != 'comment' for message_su in messages_su):
             raise exceptions.UserError(_("Only messages type comment can have their content updated"))
 
     # ------------------------------------------------------
@@ -5033,7 +5033,7 @@ class MailThread(models.AbstractModel):
         return True
 
     def _message_update_content(self, message, /, *, body, attachment_ids=None, partner_ids=None,
-                                strict=True, **kwargs):
+                                **kwargs):
         """ Update message content. Currently does not support attachments
         specific code (see ``_process_attachments_for_post``), to be added
         when necessary.
@@ -5057,8 +5057,7 @@ class MailThread(models.AbstractModel):
         See content of this method for more details about supported keys.
         """
         self.ensure_one()
-        if strict:
-            self._check_can_update_message_content(message.sudo())
+        self._check_can_update_message_content(message.sudo())
 
         msg_values = {}
         if body is not None:

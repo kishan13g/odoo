@@ -149,7 +149,6 @@ class MailThread(models.AbstractModel):
                     rating.message_id,
                     body=rating_body,
                     scheduled_date=scheduled_datetime,
-                    strict=False,
                 )
             else:
                 self.message_post(
@@ -195,11 +194,10 @@ class MailThread(models.AbstractModel):
         return super()._get_allowed_message_params() | {"rating_value"}
 
     def _message_update_content(self, message, /, *, body, rating_value=None, **kwargs):
+        # TDE note: highly suspicious
         if rating_value:
             message.rating_id.rating = rating_value
             message.rating_id.feedback = tools.html2plaintext(body)
         elif rating_value is False:
-            rating_ids = message.rating_ids
-            rating_ids.message_id = False
-            rating_ids.unlink()
+            message.rating_ids.unlink()
         return super()._message_update_content(message, body=body, **kwargs)
