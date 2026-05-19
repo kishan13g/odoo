@@ -98,6 +98,12 @@ class PurchaseOrder(models.Model):
         if not(p_type and p_type.code == 'incoming' and (p_type.warehouse_id.company_id == self.company_id or not p_type.warehouse_id)):
             self.picking_type_id = self._get_picking_type(self.company_id.id)
 
+    @api.onchange('partner_id')
+    def _onchange_partner_id(self):
+        for po in self:
+            po.incoterm_location = po.partner_id.purchase_incoterm_location
+            po.incoterm_id = po.partner_id.purchase_incoterm_id
+
     def onchange(self, values, field_names, fields_spec):
         """
         Override onchange to NOT update all date_promised on PO lines when
