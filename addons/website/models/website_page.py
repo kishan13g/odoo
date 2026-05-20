@@ -129,12 +129,15 @@ class WebsitePage(models.Model):
             :param page_id : website.page identifier
         """
         page = self.browse(int(page_id))
-        copy_param = dict(name=page_name or page.name, website_id=self.env['website'].get_current_website().id)
+        website = self.env['website'].get_current_website()
+        copy_param = dict(name=page_name or page.name, website_id=website.id)
         if page_name:
             url = '/' + self.env['ir.http']._slugify(page_name, max_length=1024, path=True)
             copy_param['url'] = self.env['website'].get_unique_path(url)
 
-        new_page = page.copy(copy_param)
+        # Use website's default language context when copying to ensure
+        # we read the correct translations, not the user's language
+        new_page = page.with_context(lang=website.default_lang_id.code).copy(copy_param)
         # Should not clone menu if the page was cloned from one website to another
         # Eg: Cloning a generic page (no website) will create a page with a website, we can't clone menu (not same container)
         if clone_menu and new_page.website_id == page.website_id:
