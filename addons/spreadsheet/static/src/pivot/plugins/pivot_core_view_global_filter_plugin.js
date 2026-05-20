@@ -91,7 +91,7 @@ export class PivotCoreViewGlobalFilterPlugin extends OdooCoreViewPlugin {
             case "EDIT_GLOBAL_FILTER":
             case "REMOVE_GLOBAL_FILTER":
             case "SET_GLOBAL_FILTER_VALUE":
-                this._addDomains();
+                this._pendingAddDomains = true;
                 break;
             case "UPDATE_PIVOT":
             case "UPDATE_ODOO_PIVOT_DOMAIN":
@@ -117,6 +117,13 @@ export class PivotCoreViewGlobalFilterPlugin extends OdooCoreViewPlugin {
                 }
                 break;
             }
+        }
+    }
+
+    finalize() {
+        if (this._pendingAddDomains) {
+            this._pendingAddDomains = false;
+            this._addDomains();
         }
     }
 
