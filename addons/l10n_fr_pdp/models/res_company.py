@@ -2,7 +2,6 @@ import re
 import logging
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
 
 PDP_identifier_re = re.compile(r'^([0-9]{9})(_[0-9]{14})?(_.+)?$')
 
@@ -96,7 +95,7 @@ class ResCompany(models.Model):
         self.ensure_one()
         pdp_user = self.account_edi_proxy_client_ids.filtered(lambda u: u.proxy_type == 'pdp')[:1]
         if not pdp_user or self.account_peppol_proxy_state not in ('smp_registration', 'receiver'):
-            raise UserError(self.env._("The company is not connected with the Odoo Approved Platform"))
+            return
 
         result = pdp_user._call_peppol_proxy(
             "/api/pdp/1/pilot_phase",

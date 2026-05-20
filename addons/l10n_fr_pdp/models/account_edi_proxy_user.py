@@ -340,10 +340,11 @@ class AccountEdiProxyClientUser(models.Model):
     def _peppol_process_new_messages(self, messages):
         self.ensure_one()
         # Note: We process the invoices first to avoid importing a response before its origin move
-        other_uuids, moves = super()._peppol_process_new_messages(messages)
+        response_uuids = {uuid for uuid in messages if messages[uuid]['document_type'] == 'CrossDomainAcknowledgementAndResponse'}
+        other_messages = {uuid: content for uuid, content in messages.items() if uuid not in response_uuids}
+        other_uuids, moves = super()._peppol_process_new_messages(other_messages)
 
         processed_uuids = []
-        response_uuids = [uuid for uuid in other_uuids if messages[uuid]['document_type'] == 'CrossDomainAcknowledgementAndResponse']
 
         origin_message_uuids = [messages[uuid]['origin_message_uuid'] for uuid in response_uuids]
         relevant_moves_domain = [
