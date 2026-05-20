@@ -143,20 +143,25 @@ export class SnippetModel extends Reactive {
         return AddSnippetDialog;
     }
 
+    fetch(snippetName, context) {
+        return this.orm.silent.call("ir.ui.view", "render_public_asset", [snippetName, {}], {
+            context,
+        });
+    }
+
     load() {
         if (!this.loadProm) {
             this.loadProm = (async () => {
-                const context = { ...this.context, rendering_bundle: true };
+                const context = {
+                    ...this.context,
+                    rendering_bundle: true,
+                    dynamic_filter_snippet_with_sample: true,
+                };
                 if (context.user_lang) {
                     context.lang = this.context.user_lang;
                     context.snippet_lang = this.context.lang;
                 }
-                const html = await this.orm.silent.call(
-                    "ir.ui.view",
-                    "render_public_asset",
-                    [this.snippetsName, {}],
-                    { context }
-                );
+                const html = await this.fetch(this.snippetsName, context);
                 this.snippetsDocument = new DOMParser().parseFromString(html, "text/html");
                 const processors = registry.category("html_builder.snippetsPreprocessor").getAll();
                 for (const processor of Object.values(processors)) {

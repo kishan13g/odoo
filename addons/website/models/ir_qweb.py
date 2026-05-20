@@ -1,15 +1,22 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import re
+import json
 
 from collections import OrderedDict
+from markupsafe import Markup, escape_silent
+import logging
 
+from lxml import etree
 from odoo import models
 from odoo.http import request
 from odoo.tools import lazy
+from odoo.addons.base.models.ir_qweb import indent_code
 from odoo.addons.website.models import ir_http
 from odoo.addons.website.tools import add_form_signature
 from odoo.exceptions import AccessError
+from odoo.fields import Domain
 
+_logger = logging.getLogger(__name__)
 
 re_background_image = re.compile(r"(background-image\s*:\s*url\(\s*['\"]?\s*)([^)'\"]+)")
 
@@ -120,6 +127,37 @@ class IrQweb(models.AbstractModel):
         irQweb = irQweb.with_context(cookies_allowed=is_allowed_optional_cookies)
 
         return irQweb
+
+    # TODO: I think `t-call` triggers a preload of the template, maybe `t-shared-snippet` should do that as well
+
+    def _compile_directive_shared_snippet(self, el, compile_context, indent):
+        if bool(list(el) or el.text):
+            raise SyntaxError(f"t-shared-snippet does not support inner content")
+        callee = el.attrib.pop('t-shared-snippet')
+        el.attrib['data-oe-shared-snippet'] = callee
+        el.attrib['t-shared-snippet-call'] = callee
+        return []
+
+    def _compile_directive_shared_snippet_call(self, el, compile_context, indent):
+        callee = el.attrib.pop('t-shared-snippet-call')
+        el.insert(0, etree.Element('t', {'t-call': callee, 't-args': 'SHARED_SNIPPET_ARGS'}))
+        return [indent_code(f"values['SHARED_SNIPPET_ARGS'] = self._gather_shared_snippet_args(attrs)", indent)]
+
+    def _gather_shared_snippet_args(self, attrs):
+        args = {}
+        for attr, value in sorted(attrs.items()):
+            if attr.startswith('data-arg-'):
+                name = attr[len('data-arg-'):]
+                args[name] = json.loads(value)
+        return args
+
+    def _directives_eval_order(self):
+        directives = super()._directives_eval_order()
+        index = directives.index('att')
+        directives.insert(index, 'shared-snippet')
+        index = directives.index('att')
+        directives.insert(index + 1, 'shared-snippet-call')
+        return directives
 
     def _post_processing_att(self, tagName, atts):
         if atts.get('data-no-post-process'):
