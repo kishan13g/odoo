@@ -3,6 +3,7 @@
 import json
 
 from odoo import api, fields, models
+from odoo.fields import Command
 
 
 class SaleOrder(models.Model):
@@ -180,3 +181,14 @@ class SaleOrder(models.Model):
                 ],
             },
         }
+
+    # === TOOLING METHODS ===#
+
+    def _prepare_template_order_values(self):
+        """Override to add extra fields."""
+        self.ensure_one()
+
+        values = super()._prepare_template_order_values()
+        values["quotation_document_ids"] = [Command.set(self.quotation_document_ids.ids)]
+
+        return values
