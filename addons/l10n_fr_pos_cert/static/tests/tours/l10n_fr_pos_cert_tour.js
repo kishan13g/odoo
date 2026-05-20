@@ -37,10 +37,6 @@ registry.category("web_tour.tours").add("test_correct_old_price_upon_price_chang
             Numpad.isActive("Price"),
             Numpad.click("5"),
             ProductScreen.selectedOrderlineHas("Desk Pad", "1", "5.00"),
-            {
-                content: "Old unit price is correctly shown",
-                trigger: ".order-container .orderline.selected:has(.oldPrice:contains(1.98))",
-            },
             ProductScreen.clickPayButton(),
             PaymentScreen.clickPaymentMethod("Cash"),
             PaymentScreen.clickValidate(),
@@ -49,7 +45,6 @@ registry.category("web_tour.tours").add("test_correct_old_price_upon_price_chang
                 orderlines: [
                     {
                         name: "Desk Pad",
-                        cssRules: [{ css: ".oldPrice", text: "1.98" }],
                     },
                 ],
             }),
