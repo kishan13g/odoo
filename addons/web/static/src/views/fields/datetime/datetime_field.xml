@@ -27,7 +27,7 @@
                         t-custom-ref="start-date"
                         type="text"
                         t-att-id="showSeparator ? this.props.endDateField and this.props.id : this.props.id"
-                        t-att-class="'o_input cursor-pointer user-select-none' + (this.props.warnFuture and this.isDateInTheFuture(0) ? 'text-danger' : '')"
+                        t-att-class="'o_input cursor-pointer user-select-none ' + (this.props.warnFuture and this.isDateInTheFuture(0) ? 'text-danger' : '')"
                         autocomplete="off"
                         inputmode="none"
                         t-att-placeholder="this.getPlaceholder(this.startDateField)"
