@@ -79,5 +79,21 @@ export class ProductAttribute extends models.ServerModel {
             attribute_line_ids: [],
             create_variant: "always",
         },
+        {
+            id: 9,
+            name: "addon",
+            display_type: "radio",
+            template_value_ids: [1001],
+            attribute_line_ids: [101],
+            create_variant: "no_variant",
+        },
+        {
+            id: 10,
+            name: "engraving",
+            display_type: "radio",
+            template_value_ids: [1002],
+            attribute_line_ids: [102],
+            create_variant: "dynamic",
+        },
     ];
 }
