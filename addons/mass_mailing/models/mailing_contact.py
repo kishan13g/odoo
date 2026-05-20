@@ -272,19 +272,19 @@ class MailingContact(models.Model):
 
     def action_view_received(self):
         self.ensure_one()
-        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('email', '=', self.email), 'delivered')
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('res_id', '=', self.id), 'delivered')
 
     def action_view_opened(self):
         self.ensure_one()
-        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('email', '=', self.email), 'open')
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('res_id', '=', self.id), 'open')
 
     def action_view_replied(self):
         self.ensure_one()
-        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('email', '=', self.email), 'reply')
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('res_id', '=', self.id), 'reply')
 
     def action_view_clicked(self):
         self.ensure_one()
-        return self.env['link.tracker.click']._action_view_mailing_statistics(Domain('email', '=', self.email))
+        return self.env['link.tracker.click']._action_view_mailing_statistics(Domain('mailing_trace_id.res_id', '=', self.id))
 
     # ------------------------------------------------------------
     # TRACKING
