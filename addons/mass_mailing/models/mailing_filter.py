@@ -63,7 +63,7 @@ class MailingFilter(models.Model):
             'domain': literal_eval(self.mailing_domain),
             'context': {**self.env.context, 'create': False, 'is_dynamic_list': True},
             'help': self.env._("""
-                <p class="o_view_nocontent_smiling_face o_view_nocontent_stock">No record currently matches your rules!</p>
+                <p class="o_view_nocontent_smiling_face">No record currently matches your rules!</p>
             """),
         }
 
