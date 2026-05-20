@@ -39,6 +39,12 @@ export class Request {
  *  ```
  *  [result1, result2] = self.env['my.model'].my_batched_method([request_1_args, request_2_args])
  *  ```
+ *
+ * IMPORTANT:
+ * - Per-request UserError exceptions must be handled internally via the @spreadsheet_safe_batch decorator.
+ * - The method must NOT raise when a single request fails with a UserError.
+ * - Instead, it must return a structured error object for that item: { "__error__": "<message>" }
+ * - Any other exceptions should be propagated, causing the RPC to fail.
  */
 class ListRequestBatch {
     /**
@@ -252,7 +258,9 @@ export class BatchEndpoint {
      */
     _notifyResults(batchResult) {
         for (const [request, result] of batchResult) {
-            if (result instanceof Error) {
+            if (result && result.__error__) {
+                this.failureCallback(request, new Error(result.__error__));
+            } else if (result instanceof Error) {
                 this.failureCallback(request, result);
             } else {
                 this.successCallback(request, result);
@@ -293,18 +301,29 @@ export class BatchEndpoint {
         const singleRequestBatches = batch.requests.map(
             (request) => new ListRequestBatch(resModel, method, [request])
         );
-        const proms = [];
+        let failedArgs;
         for (const batch of singleRequestBatches) {
             const request = batch.requests[0];
-            const prom = this.orm
-                .call(resModel, method, batch.payload)
-                .then((result) =>
-                    mergedResults.set(request, batch.splitResponse(result).get(request))
-                )
-                .catch((error) => mergedResults.set(request, error));
-            proms.push(prom);
+            if (failedArgs) {
+                mergedResults.set(
+                    request,
+                    new Error(
+                        `Skipped due to a batch failure (arguments: ${failedArgs}). ` +
+                            `Find the formula with these arguments. ` +
+                            `Fix it and refresh the spreadsheet.`
+                    )
+                );
+                continue;
+            }
+            try {
+                const result = await this.orm.call(resModel, method, batch.payload);
+                const value = batch.splitResponse(result).get(request);
+                mergedResults.set(request, value);
+            } catch (error) {
+                failedArgs = JSON.stringify(batch.payload[0][0]);
+                mergedResults.set(request, error);
+            }
         }
-        await Promise.allSettled(proms);
         return mergedResults;
     }
 }
