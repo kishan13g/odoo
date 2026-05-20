@@ -21,11 +21,11 @@
         <field name="arch" type="xml">
             <list string="Calendars" editable="bottom">
                 <field name="name" readonly="0"/>
-                <field name="user_id"/>
+                <field name="user_id" optional="hide"/>
                 <field name="calendar_default_privacy" widget="badges_selection"/>
-                <field name="color" widget="color_picker"/>
-                <field name="is_primary"/>
-                <field name="is_readonly"/>
+                <field name="color" widget="color_picker" optional="hide"/>
+                <field name="is_primary" optional="hide"/>
+                <field name="is_readonly" optional="hide"/>
             </list>
         </field>
     </record>
