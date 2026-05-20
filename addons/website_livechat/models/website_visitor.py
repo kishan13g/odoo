@@ -25,6 +25,10 @@ class WebsiteVisitor(models.Model):
         "discuss_channel_ids.livechat_channel_member_history_ids",
     )
     def _compute_current_livechat_agent_ids(self):
+        if not self.env.user.has_group("im_livechat.im_livechat_group_user"):
+            for visitor in self:
+                visitor.current_livechat_agent_ids = False
+            return
         visitors_channel_query = self.env["discuss.channel"]._search(
             [("livechat_visitor_id", "in", self.ids), ("livechat_end_dt", "=", False)],
         )
