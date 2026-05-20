@@ -60,14 +60,29 @@ class HrEmployee(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        user_has_check_in_ability_group = self.env.ref('hr_attendance.group_hr_attendance_user_has_check_in_ability', raise_if_not_found=False)
         officer_group = self.env.ref('hr_attendance.group_hr_attendance_officer', raise_if_not_found=False)
         group_updates = []
         for vals in vals_list:
             if officer_group and vals.get('attendance_manager_id'):
                 group_updates.append((4, vals['attendance_manager_id']))
+
         if group_updates:
             officer_group.sudo().write({'user_ids': group_updates})
-        return super().create(vals_list)
+
+        created_employees = super().create(vals_list)
+        if user_has_check_in_ability_group:
+            for employee in created_employees:
+                if not employee.user_id:
+                    continue
+                user_groups = employee.user_id.group_ids
+                ruleset_id = employee.ruleset_id
+                if ruleset_id and user_has_check_in_ability_group not in user_groups:
+                    employee.user_id.sudo().write({'group_ids': [(4, user_has_check_in_ability_group.id)]})
+                elif not ruleset_id and user_has_check_in_ability_group in user_groups:
+                    employee.user_id.sudo().write({'group_ids': [(3, user_has_check_in_ability_group.id)]})
+
+        return created_employees
 
     def write(self, vals):
         old_officers = self.env['res.users']
@@ -77,8 +92,20 @@ class HrEmployee(models.Model):
             if vals['attendance_manager_id']:
                 officer = self.env['res.users'].browse(vals['attendance_manager_id'])
                 officers_group = self.env.ref('hr_attendance.group_hr_attendance_officer', raise_if_not_found=False)
-                if officers_group and not officer.has_group('hr_attendance.group_hr_attendance_officer'):
+                # We need to add the group_hr_attendance_officer group id directly, otherwise it causes a problem in attendance group permission selection in settings
+                if officers_group and officers_group.id not in officer.group_ids.ids:
                     officer.sudo().write({'group_ids': [(4, officers_group.id)]})
+
+        user_has_check_in_ability_group = self.env.ref('hr_attendance.group_hr_attendance_user_has_check_in_ability', raise_if_not_found=False)
+        if user_has_check_in_ability_group and 'ruleset_id' in vals:
+            for employee in self:
+                if not employee.user_id:
+                    continue
+                user_groups = employee.user_id.group_ids
+                if vals['ruleset_id'] and user_has_check_in_ability_group not in user_groups:
+                    employee.user_id.sudo().write({'group_ids': [(4, user_has_check_in_ability_group.id)]})
+                elif not vals['ruleset_id'] and user_has_check_in_ability_group in user_groups:
+                    employee.user_id.sudo().write({'group_ids': [(3, user_has_check_in_ability_group.id)]})
 
         res = super().write(vals)
         old_officers.sudo()._clean_attendance_officers()
