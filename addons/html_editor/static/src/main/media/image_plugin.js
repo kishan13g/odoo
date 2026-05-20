@@ -262,12 +262,12 @@ export class ImagePlugin extends Plugin {
             defaultSource: targetedImg.src,
             downloadUrl: targetedImg.src,
         };
+        const onUnlink = this.deleteImage.bind(this, targetedImg);
         this.document.getSelection().collapseToEnd();
-        this.fileViewer.open(fileModel);
+        this.fileViewer.open(fileModel, [fileModel], { onUnlink });
     }
 
-    deleteImage() {
-        const targetedImg = this.getTargetedImage();
+    deleteImage(targetedImg = this.getTargetedImage()) {
         if (targetedImg) {
             if (this.delegateTo("delete_image_overrides", targetedImg)) {
                 return;
