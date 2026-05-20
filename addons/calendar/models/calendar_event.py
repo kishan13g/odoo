@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 from markupsafe import Markup
 
-from werkzeug.urls import url_parse
+from werkzeug.urls import url_encode, url_parse
 
 from odoo import api, fields, models
 from odoo.fields import Command, Domain
@@ -1712,6 +1712,27 @@ class CalendarEvent(models.Model):
         if tz:
             self = self.with_context(tz=tz)
         return self._get_display_time(self.start, self.stop, self.duration, self.allday)
+    
+    def _get_google_url(self):
+        """ Returns a google url for the user to manually add the event to its google calendar. """
+        self.ensure_one()
+
+        if not self.allday:
+            url_date_start = fields.Datetime.from_string(self.start).strftime('%Y%m%dT%H%M%SZ')
+            url_date_stop = fields.Datetime.from_string(self.stop).strftime('%Y%m%dT%H%M%SZ')
+        else:
+            url_date_start = fields.Date.from_string(self.start_date).strftime('%Y%m%d')
+            url_date_stop = fields.Date.from_string(self.stop_date).strftime('%Y%m%d')
+        params = {
+            'action': 'TEMPLATE',
+            'text': self._get_customer_summary(),
+            'dates': f'{url_date_start}/{url_date_stop}',
+            'details': self._get_customer_description(),
+        }
+        if self.location:
+            params.update(location=self.location.replace(', ', ' '))
+
+        return 'https://www.google.com/calendar/render?' + url_encode(params)
 
     def _get_ics_file(self):
         """ Returns iCalendar file for the event invitation.
