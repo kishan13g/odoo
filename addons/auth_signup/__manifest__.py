@@ -28,6 +28,9 @@ Allow users to sign up and reset their password
         'web.assets_frontend': [
             'auth_signup/static/**/*',
         ],
+        'web.assets_tests': [
+            'auth_signup/static/tests/tours/**/*',
+        ],
     },
     'author': 'Odoo S.A.',
     'license': 'LGPL-3',
