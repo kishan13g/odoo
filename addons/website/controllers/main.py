@@ -293,6 +293,14 @@ class Website(Home):
             'url_root': request.httprequest.url_root,
         }, mimetype='text/plain')
 
+    @http.route('/llms.txt', type='http', auth="public", website=True, multilang=False, sitemap=False)
+    def llms_txt(self):
+        llms_txt = request.env['website'].sudo().get_current_website().llms_txt or ''
+        return request.make_response(
+            llms_txt,
+            headers=[('Content-Type', 'text/plain; charset=utf-8')],
+        )
+
     @http.route('/sitemap.xml', type='http', auth="public", website=True, multilang=False, sitemap=False)
     def sitemap_xml_index(self, **kwargs):
         current_website = request.website
