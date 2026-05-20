@@ -770,3 +770,19 @@ class PurchaseOrderLine(models.Model):
     def _get_rounding(self):
         self.ensure_one()
         return self.uom_id.rounding
+
+    def _get_section_totals(self, totals_field):
+        self.ensure_one()
+        section_lines = self.order_id.order_line.filtered(self._is_line_in_section)
+        return sum(section_lines.mapped(totals_field))
+
+    def _is_line_in_section(self, line):
+        self.ensure_one()
+        is_direct_child = line.parent_id == self and not line.display_type
+        is_indirect_child = (
+            self.display_type == 'line_section'
+            and line.parent_id
+            and line.parent_id.display_type == 'line_subsection'
+            and line.parent_id.parent_id == self
+        )
+        return is_direct_child or is_indirect_child
