@@ -26,6 +26,7 @@ export const seoContext = reactive({
     seoName: "",
     metaImage: "",
     defaultTitle: "",
+    translationRecords: [],
     updatedAlts: [],
     brokenLinks: [],
 });
@@ -775,7 +776,9 @@ export class SeoChecks extends Component {
         });
         this.imgUpdated = this.imgUpdated.bind(this);
         onWillStart(async () => {
-            this.state.altAttributes = await this.getAltAttributes();
+            const { altAttributes, translationRecords } = await this.getAltAttributes();
+            this.state.altAttributes = altAttributes;
+            this.seoContext.translationRecords = translationRecords;
             this.seoContext.updatedAlts = [];
         });
         onMounted(() => {
@@ -788,11 +791,20 @@ export class SeoChecks extends Component {
         this.seoContext.updatedAlts = this.state.altAttributes.filter((img) => img.updated);
     }
 
+    get showDecorativeOption() {
+        const { langName, defaultLangName } = this.website.currentWebsite.metadata;
+        if (langName !== undefined) {
+            return langName === defaultLangName;
+        }
+        return true;
+    }
+
     async getAltAttributes() {
         const uniqueRecords = new Set();
 
         // Select all relevant <img> elements in the editable page.
-        const imgEls = this.website.pageDocument.documentElement.querySelectorAll("#wrapwrap img");
+        const documentEl = this.website.pageDocument.documentElement;
+        const imgEls = documentEl.querySelectorAll("#wrapwrap img");
 
         imgEls.forEach((el) => {
             // Find the closest ancestor element containing Odoo metadata.
@@ -815,6 +827,15 @@ export class SeoChecks extends Component {
             uniqueRecords.add(`${model}||${id}||${field}||${type}`);
         });
 
+        // Fallback for translated pages
+        const { editable, translatable, viewid } = documentEl.dataset;
+        if (!(uniqueRecords.size || editable) && translatable) {
+            const viewId = parseInt(viewid, 10);
+            if (viewId) {
+                uniqueRecords.add(`ir.ui.view||${viewId}||arch||html`);
+            }
+        }
+
         // Transform the Set of unique strings back into structured objects.
         const models = Array.from(uniqueRecords).map((entry) => {
             const [model, id, field, type] = entry.split("||");
@@ -823,7 +844,10 @@ export class SeoChecks extends Component {
 
         const results = await rpc("/website/get_alt_images", { models });
 
-        return JSON.parse(results);
+        return {
+            altAttributes: JSON.parse(results),
+            translationRecords: models,
+        };
     }
 
     async getBrokenLinks() {
@@ -1095,7 +1119,48 @@ export class OptimizeSEODialog extends Component {
                 })
             );
         }
-        if (seoContext.updatedAlts?.length) {
+        const { langName, defaultLangName } = this.website.currentWebsite.metadata;
+        const isTranslatedPage = langName !== undefined && langName !== defaultLangName;
+        if (isTranslatedPage) {
+            const currentLang = this.website.currentWebsite.metadata.lang;
+            const translationsByRecord = new Map();
+            const getFieldName = (field) => (field === "arch" ? "arch_db" : field);
+
+            const addTranslationRecord = (model, id, field) => {
+                const fieldName = getFieldName(field);
+                const recordKey = `${model}||${id}||${fieldName}`;
+                if (translationsByRecord.has(recordKey)) {
+                    return translationsByRecord.get(recordKey);
+                }
+                translationsByRecord.set(recordKey, {
+                    model,
+                    id,
+                    fieldName,
+                    translations: {},
+                });
+                return translationsByRecord.get(recordKey);
+            };
+
+            for (const record of seoContext.translationRecords) {
+                addTranslationRecord(record.model, record.id, record.field);
+            }
+            for (const img of seoContext.updatedAlts || []) {
+                const record = addTranslationRecord(img.res_model, img.res_id, img.field);
+                record.translations[img.source_sha] = img.alt;
+            }
+            for (const record of translationsByRecord.values()) {
+                rpcCalls.push(
+                    rpc("/website/field/translation/update", {
+                        model: record.model,
+                        record_id: [record.id],
+                        field_name: record.fieldName,
+                        translations: {
+                            [currentLang]: record.translations,
+                        },
+                    })
+                );
+            }
+        } else if (seoContext.updatedAlts?.length) {
             rpcCalls.push(
                 rpc("/website/update_alt_images", {
                     imgs: seoContext.updatedAlts,
