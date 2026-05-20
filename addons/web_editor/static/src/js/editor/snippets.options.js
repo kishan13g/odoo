@@ -4926,7 +4926,7 @@ registry.sizing = SnippetOptionWidget.extend({
      * @override
      */
     async _notifyResizeChange() {
-        this.$target.trigger('content_changed');
+        this.$bsTarget.trigger('content_changed');
     },
 });
 
