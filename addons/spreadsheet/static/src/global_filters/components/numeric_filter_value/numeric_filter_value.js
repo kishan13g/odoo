@@ -10,6 +10,7 @@ export class NumericFilterValue extends Component {
     static props = {
         onValueChanged: Function,
         value: { type: [Number, String], optional: true },
+        placeholder: { type: String, optional: true },
     };
 
     setup() {
@@ -17,7 +18,11 @@ export class NumericFilterValue extends Component {
         this.inputRef = useRef("numpadDecimal");
         onWillUpdateProps((newProps) => {
             if (document.activeElement !== this.inputRef.el && this.inputRef.el) {
-                this.inputRef.el.value = newProps.value || "";
+                if (newProps.value === undefined) {
+                    this.inputRef.el.value = "";
+                } else {
+                    this.inputRef.el.value = newProps.value;
+                }
             }
         });
         onMounted(() => {
