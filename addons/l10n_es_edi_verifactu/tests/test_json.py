@@ -1,7 +1,7 @@
 import datetime
-import json
 
 from freezegun import freeze_time
+from lxml import etree
 
 from odoo import Command
 from odoo.tests import tagged
@@ -385,12 +385,13 @@ class TestL10nEsEdiVerifactuJson(TestL10nEsEdiVerifactuCommon):
             'company_id': self.company.id,
             'document_type': 'submission',
         }])
-        dummy_start_document.sudo().json_attachment_id = self.env['ir.attachment'].sudo().create({
-            'raw': json.dumps(dummy_start_document_dict, indent=4).encode(),
-            'name': dummy_start_document.json_attachment_filename,
+        xml_root = self._make_xml_from_batch(None, [dummy_start_document_dict])
+        dummy_start_document.sudo().xml_attachment_id = self.env['ir.attachment'].sudo().create({
+            'raw': etree.tostring(xml_root, encoding='utf-8', xml_declaration=True),
+            'name': 'verifactu_registro_dummy.xml',
             'res_id': dummy_start_document.id,
             'res_model': dummy_start_document._name,
-            'mimetype': 'application/json',
+            'mimetype': 'application/xml',
         })
         with self._mock_last_document(dummy_start_document):
             document1_reversed = invoices[0]._l10n_es_edi_verifactu_create_documents()[invoices[0]]

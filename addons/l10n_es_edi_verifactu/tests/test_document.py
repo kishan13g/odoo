@@ -140,7 +140,7 @@ class TestL10nEsEdiVerifactuDocument(TestL10nEsEdiVerifactuCommon):
         with self._mock_zeep_registration_operation_certificate_issue():
             wizard.action_send_and_print()
 
-        self.assertTrue(substitution_move.l10n_es_edi_verifactu_document_ids.json_attachment_id)
+        self.assertTrue(substitution_move.l10n_es_edi_verifactu_document_ids.xml_attachment_id)
 
     def test_certificate_issue(self):
         invoice = self._create_dummy_invoice()

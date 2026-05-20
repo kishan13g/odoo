@@ -1,11 +1,11 @@
 import hashlib
-import json
 import logging
 import math
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import requests.exceptions
+from lxml import etree
 from psycopg2 import OperationalError
 from werkzeug.urls import url_quote_plus, url_encode
 
@@ -25,6 +25,9 @@ EUSKADI_CIPHERS = "DEFAULT:!DH"
 VERIFACTU_VERSION = "1.0"
 
 BATCH_LIMIT = 1000
+
+# XML element names that are always lists (even when a single item appears in the XML)
+_XML_LIST_ELEMENTS = frozenset({'DetalleDesglose', 'IDDestinatario', 'FacturasRectificadas', 'FacturasSustituidas'})
 
 
 def _sha256(string):
@@ -75,7 +78,7 @@ class L10nEsEdiVerifactuDocument(models.Model):
     """Veri*Factu Document
     It represents a billing record with the necessary data specified by the AEAT.
     It i.e. ...
-      * stores the data as JSON
+      * stores the data as XML
       * handles the sending of the data as XML to the AEAT
       * stores information extracted from the received response
 
@@ -125,20 +128,21 @@ class L10nEsEdiVerifactuDocument(models.Model):
         required=True,
     )
     # Note: Noone has write access of any kind to the model 'verifactu.document' (see ir.model.access.csv)
-    json_attachment_id = fields.Many2one(
-        string="JSON Attachment",
+    xml_attachment_id = fields.Many2one(
+        string="XML Attachment",
         comodel_name='ir.attachment',
         readonly=True,
         copy=False,
     )
     # To use the binary widget in the form view to download the attachment
-    json_attachment_raw = fields.Binary(
-        string="JSON",
-        related='json_attachment_id.raw',
+    xml_attachment_raw = fields.Binary(
+        string="XML",
+        compute="_compute_xml_attachment_raw",
+        readonly=True,
     )
-    json_attachment_filename = fields.Char(
-        string="JSON Filename",
-        compute='_compute_json_attachment_filename',
+    xml_attachment_filename = fields.Char(
+        string="XML Filename",
+        compute='_compute_xml_attachment_filename',
     )
     errors = fields.Html(
         string="Errors",
@@ -170,12 +174,15 @@ class L10nEsEdiVerifactuDocument(models.Model):
         for document in self:
             document.display_name = _("Veri*Factu Document %s", document.id)
 
-    @api.depends('chain_index', 'document_type')
-    def _compute_json_attachment_filename(self):
+    def _compute_attachment_filename(self, extension):
         for document in self:
             document_type = 'anulacion' if document.document_type == 'cancellation' else 'alta'
-            name = f"verifactu_registro_{document.chain_index}_{document_type}.json"
-            document.json_attachment_filename = name
+            document[
+                f'{extension}_attachment_filename'] = f'verifactu_registro_{document.chain_index}_{document_type}.{extension}'
+
+    @api.depends('chain_index', 'document_type')
+    def _compute_xml_attachment_filename(self):
+        self._compute_attachment_filename('xml')
 
     @api.ondelete(at_uninstall=False)
     def _never_unlink_chained_documents(self):
@@ -185,10 +192,56 @@ class L10nEsEdiVerifactuDocument(models.Model):
 
     def _get_document_dict(self):
         self.ensure_one()
-        if not self.json_attachment_id:
+        if not self.xml_attachment_id:
             return {}
-        json_data = self.json_attachment_id.raw
-        return json.loads(json_data.content)
+        root = etree.fromstring(bytes(self.xml_attachment_id.raw))
+        for record_type in ('RegistroAlta', 'RegistroAnulacion'):
+            elements = root.xpath(f'//*[local-name()="{record_type}"]')
+            if elements:
+                return {record_type: self._xml_to_dict(elements[0])}
+        return {}
+
+    @api.model
+    def _xml_to_dict(self, element):
+        children = list(element)
+        if not children:
+            return element.text or ''
+        result = {}
+        for child in children:
+            key = etree.QName(child).localname
+            value = self._xml_to_dict(child)
+            if key in result:
+                if not isinstance(result[key], list):
+                    result[key] = [result[key]]
+                result[key].append(value)
+            elif key in _XML_LIST_ELEMENTS:
+                result[key] = [value]
+            else:
+                result[key] = value
+        return result
+
+    @api.model
+    def _document_dict_to_xml(self, document_dict):
+        """Serialize a document dict to XML bytes without requiring zeep."""
+        root = etree.Element('SuministroFacturas')
+        for record_type, record_vals in document_dict.items():
+            record_elem = etree.SubElement(root, record_type)
+            self._fill_xml_from_dict(record_elem, record_vals)
+        return etree.tostring(root, encoding='utf-8', xml_declaration=True)
+
+    @api.model
+    def _fill_xml_from_dict(self, parent, data):
+        if isinstance(data, dict):
+            for key, value in data.items():
+                if isinstance(value, list):
+                    for item in value:
+                        child = etree.SubElement(parent, key)
+                        self._fill_xml_from_dict(child, item)
+                else:
+                    child = etree.SubElement(parent, key)
+                    self._fill_xml_from_dict(child, value)
+        elif data is not None and data is not False:
+            parent.text = str(data)
 
     def _get_record_identifier(self):
         if not self:
@@ -271,10 +324,10 @@ class L10nEsEdiVerifactuDocument(models.Model):
         }
 
     def _filter_waiting(self):
-        return self.filtered(lambda doc: not doc.state and doc.json_attachment_id)
+        return self.filtered(lambda doc: not doc.state and doc.xml_attachment_id)
 
     def _get_last(self, document_type):
-        return self.filtered(lambda doc: doc.document_type == document_type and doc.json_attachment_id).sorted()[:1]
+        return self.filtered(lambda doc: doc.document_type == document_type and doc.xml_attachment_id).sorted()[:1]
 
     def _get_state(self):
         # Helper method to get the most recent state from a set of documents.
@@ -420,13 +473,15 @@ class L10nEsEdiVerifactuDocument(models.Model):
     def _create_for_record(self, record_values):
         """Create Veri*Factu documents for input `record_values`.
         Return the created document.
-        The documents are also created in case the JSON generation fails; to inspect the errors.
-        Such documents are deleted in case the JSON generation succeeds for a record at a later time.
-        (In case we succesfully create a JSON we delete all linked documents that failed the JSON creation.)
+        The documents are also created in case the XML generation fails; to inspect the errors.
+        Such documents are deleted in case the XML generation succeeds for a record at a later time.
+        (In case we successfully create an XML we delete all linked documents that failed the XML creation.)
         :param list record_values: record values dictionary
         """
         document_vals = record_values['document_vals']
         error_title = _("The Veri*Factu document could not be created")
+        xml_content = None
+        document_dict = None
 
         if not record_values['errors']:
             record_values['errors'] = self._check_record_values(record_values)
@@ -445,7 +500,7 @@ class L10nEsEdiVerifactuDocument(models.Model):
             # Otherwise this may happen at sending. But then the issue may be hard to resolve:
             # - Each generated document should also be sent to the AEAT.
             # - Documents must not be altered after generation.
-            # The created XML (`create_message`) is just discarded.
+            # The created XML (`create_message`) is stored in an attachment.
             create_message = None
             try:
                 # We only generate the XML; nothing is sent at this point.
@@ -454,20 +509,22 @@ class L10nEsEdiVerifactuDocument(models.Model):
                 # The zeep client creation may cause a networking error
                 errors = [_("Networking error: %s", error)]
                 document_vals['errors'] = self._format_errors(error_title, errors)
-                _logger.error("%s\n%s\n%s", error_title, errors[0], json.dumps(document_dict, indent=4))
+                _logger.error("%s\n%s", error_title, errors[0])
 
             if create_message:
                 batch_dict = self.with_company(record_values['company'])._get_batch_dict([document_dict])
                 try:
-                    _xml_node = create_message(batch_dict['Cabecera'], batch_dict['RegistroFactura'])
+                    xml_node = create_message(batch_dict['Cabecera'], batch_dict['RegistroFactura'])
+                    # Serialize the XML node to bytes
+                    xml_content = etree.tostring(xml_node, encoding='utf-8', xml_declaration=True, pretty_print=True)
                 except zeep.exceptions.ValidationError as error:
                     errors = [_("Validation error: %s", error)]
                     document_vals['errors'] = self._format_errors(error_title, errors)
-                    _logger.error("%s\n%s\n%s", error_title, errors[0], json.dumps(batch_dict, indent=4))
+                    _logger.error("%s\n%s", error_title, errors[0])
                 except zeep.exceptions.Error as error:
                     errors = [error]
                     document_vals['errors'] = self._format_errors(error_title, errors)
-                    _logger.error("%s\n%s\n%s", error_title, errors[0], json.dumps(batch_dict, indent=4))
+                    _logger.error("%s\n%s", error_title, errors[0])
 
             if not document_vals.get('errors'):
                 chain_sequence = record_values['company'].sudo()._l10n_es_edi_verifactu_get_chain_sequence()
@@ -481,26 +538,26 @@ class L10nEsEdiVerifactuDocument(models.Model):
                     # to prevent different transactions from chaining documents at the same time.
                     errors = [_("Error while chaining the document: %s", e)]
                     document_vals['errors'] = self._format_errors(error_title, errors)
-                    _logger.error("%s\n%s\n%s", error_title, errors[0], json.dumps(batch_dict, indent=4))
+                    _logger.error("%s\n%s", error_title, errors[0])
 
         document = self.sudo().create(document_vals)
 
         if document.chain_index:
-            attachment = self.env['ir.attachment'].sudo().create({
-                'raw': json.dumps(document_dict, indent=4).encode(),
-                'name': document.json_attachment_filename,
+            xml_attachment = self.env['ir.attachment'].sudo().create({
+                'raw': xml_content or self._document_dict_to_xml(document_dict),
+                'name': document.xml_attachment_filename,
                 'res_id': document.id,
                 'res_model': document._name,
-                'mimetype': 'application/json',
+                'mimetype': 'application/xml',
             })
-            document.sudo().json_attachment_id = attachment
-            # Remove (previously generated) documents that failed to generate a (valid) JSON
-            record_values['documents'].filtered(lambda rd: not rd.json_attachment_id).sudo().unlink()
+            document.sudo().xml_attachment_id = xml_attachment
+            # Remove previously generated documents that failed to generate a valid XML
+            record_values['documents'].filtered(lambda rd: not rd.xml_attachment_id).sudo().unlink()
 
         return document
 
     #################
-    # JSON Creation #
+    # XML Helpers   #
     #################
 
     @api.model
@@ -888,7 +945,7 @@ class L10nEsEdiVerifactuDocument(models.Model):
         2. Trigger the cron again at a later date to send the documents we could not send
         """
         unsent_domain = [
-            ('json_attachment_id', '!=', False),
+            ('xml_attachment_id', '!=', False),
             ('state', '=', False),
         ]
         documents_per_company = self.sudo()._read_group(
@@ -1211,3 +1268,9 @@ class L10nEsEdiVerifactuDocument(models.Model):
                 except UserError as error:
                     _logger.error("Error while canceling journal entry %(name)s (id %(record_id)s) after Veri*Factu cancellation:\n%(error)s",
                                   record_id=invoice.id, name=invoice.name, error=error)
+
+    def _compute_xml_attachment_raw(self):
+        for record in self:
+            record.xml_attachment_raw = (
+                record.xml_attachment_id.raw if record.xml_attachment_id else False
+            )

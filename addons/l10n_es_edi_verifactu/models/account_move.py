@@ -163,7 +163,7 @@ class AccountMove(models.Model):
             state = move.l10n_es_edi_verifactu_document_ids._get_state()
             move.l10n_es_edi_verifactu_state = state
 
-    @api.depends('l10n_es_edi_verifactu_document_ids', 'l10n_es_edi_verifactu_document_ids.json_attachment_id')
+    @api.depends('l10n_es_edi_verifactu_document_ids', 'l10n_es_edi_verifactu_document_ids.xml_attachment_id')
     def _compute_l10n_es_edi_verifactu_qr_code(self):
         for move in self:
             last_submission = move.l10n_es_edi_verifactu_document_ids._get_last('submission')
@@ -201,7 +201,7 @@ class AccountMove(models.Model):
             move.l10n_es_edi_verifactu_warning_level = warning_level
 
     @api.depends('l10n_es_edi_verifactu_state', 'l10n_es_edi_verifactu_document_ids',
-                 'l10n_es_edi_verifactu_document_ids.state', 'l10n_es_edi_verifactu_document_ids.json_attachment_id')
+                 'l10n_es_edi_verifactu_document_ids.state', 'l10n_es_edi_verifactu_document_ids.xml_attachment_id')
     def _compute_show_reset_to_draft_button(self):
         """
         Disallow resetting to draft in the following cases:

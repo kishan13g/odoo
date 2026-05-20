@@ -3,9 +3,25 @@ import requests
 
 from unittest import mock
 
+from lxml import etree
+
 from odoo import _, release, Command
 from odoo.tools import html_sanitize, zeep
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
+
+
+def _fill_xml_element(parent, data):
+    if isinstance(data, dict):
+        for key, value in data.items():
+            if isinstance(value, list):
+                for item in value:
+                    child = etree.SubElement(parent, key)
+                    _fill_xml_element(child, item)
+            else:
+                child = etree.SubElement(parent, key)
+                _fill_xml_element(child, value)
+    elif data is not None and data is not False:
+        parent.text = str(data)
 
 
 class TestL10nEsEdiVerifactuCommon(AccountTestInvoicingCommon):
@@ -80,8 +96,9 @@ class TestL10nEsEdiVerifactuCommon(AccountTestInvoicingCommon):
         cls.user.group_ids = [Command.unlink(cls.env.ref('base.group_system').id)]
 
         # Do not do any zeep operations by default.
-        # I.e. do not do xml / xsd validation during tests (needs network connection to create the client).
-        cls.startClassPatcher(cls._mock_get_zeep_operation(None, None, None))
+        # For registration_xml: generate a simple XML from the batch dict (no network needed).
+        # For registration: leave as None (sending is mocked individually per test).
+        cls.startClassPatcher(cls._mock_get_zeep_operation(None, None, cls._make_xml_from_batch))
 
         # Do avoid updating the test files for every version we just assume that we are in 17.0
         cls.startClassPatcher(mock.patch.object(release, 'version', '17.0+e'))
@@ -104,6 +121,15 @@ class TestL10nEsEdiVerifactuCommon(AccountTestInvoicingCommon):
     def _mock_request(self, mock_response):
         request_function_path = 'odoo.addons.l10n_es_edi_verifactu.models.verifactu_document.L10nEsEdiVerifactuDocument._soap_request'
         return mock.patch(request_function_path, return_value=mock_response)
+
+    @staticmethod
+    def _make_xml_from_batch(cabecera, registro_factura):
+        root = etree.Element('SuministroFacturas')
+        for registro in registro_factura:
+            for record_type, vals in registro.items():
+                record_elem = etree.SubElement(root, record_type)
+                _fill_xml_element(record_elem, vals)
+        return root
 
     def _mock_get_zeep_operation(self, registration_return_value=None, registration_xml_return_value=None):
         request_function_path = 'odoo.addons.l10n_es_edi_verifactu.models.verifactu_document._get_zeep_operation'
