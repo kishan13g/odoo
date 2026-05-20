@@ -118,9 +118,6 @@ class TestWebsiteAllPerformance(TestWebsitePerformanceCommon, TestWebsitePriceLi
         }, {
             'name': 'Variant image',
             'image_1920': red_image,
-            'attribute_value_ids': [
-                Command.link(value) for value in cls.productC.product_template_variant_value_ids.ids
-            ],
             'product_tmpl_id': cls.productC.product_tmpl_id.id,
         }])
 
@@ -154,7 +151,7 @@ class TestWebsiteAllPerformance(TestWebsitePerformanceCommon, TestWebsitePriceLi
                     'name': 'Variant image',
                     'image_1920': red_image,
                     'attribute_value_ids': [
-                        Command.link(value) for value in variant.product_template_variant_value_ids.ids
+                        Command.link(value) for value in variant.product_template_attribute_value_ids.ids
                     ],
                     'product_tmpl_id': template.id,
                 })

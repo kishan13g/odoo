@@ -289,17 +289,11 @@ class ProductTemplate(models.Model):
         records = super().create(vals_list)
         # Compute the suggest_x fields based on the m2m x now correctly saved
         for record, vals in zip(records, vals_list):
-            update_vals = {
+            record.write({
                 "suggest_optional_products": not vals.get("optional_product_ids"),
                 "suggest_accessory_products": not vals.get("accessory_product_ids"),
                 "suggest_alternative_products": not vals.get("alternative_product_ids"),
-            }
-            if record.product_template_image_ids and not vals.get("image_1920"):
-                update_vals["image_1920"] = record.product_template_image_ids.sorted("sequence")[
-                    0
-                ].image_1920
-            record.write(update_vals)
-
+            })
         return records
 
     def write(self, vals):
@@ -315,20 +309,23 @@ class ProductTemplate(models.Model):
                     else v
                 ),
             )
-        images_before_update = {template: template.image_1920 for template in self}
+        images_before_update = {template: template.image_1920.content for template in self}
         res = super().write(vals)
 
         for template in self:
             if "image_1920" in vals and not vals["image_1920"]:
-                product_images = template.product_template_image_ids
-                if template.image_1920 in product_images.mapped("image_1920"):
-                    # If user remove one of extra image from main image remove extra image with
-                    # main image.
-                    product_images.filtered(
-                        lambda image: image.image_1920 == images_before_update[template]
-                    ).unlink()
+                removed_image = template.product_template_image_ids.filtered(
+                    lambda image: (
+                        image.image_1920
+                        and image.image_1920.content == images_before_update[template]
+                    )
+                )
+                if removed_image:
+                    removed_image.unlink()
+                else:
+                    template._update_images_type()
 
-        if "product_template_image_ids" in vals:
+        if vals.get("image_1920"):
             self._update_images_type()
 
         return res
@@ -381,18 +378,31 @@ class ProductTemplate(models.Model):
     def _update_images_type(self):
         for template in self:
             template_images = template.product_template_image_ids
-            template_images_with_no_attributes = template_images.filtered(
+            template_images.image_type = False
+
+            non_attribute_images = template_images.filtered(
                 lambda image: not image.attribute_value_ids
-            ).sorted(key=lambda image: image.sequence)[:2]
-            (template_images - template_images_with_no_attributes).image_type = False
+            ).sorted("sequence")
 
-            if not template_images_with_no_attributes:
-                template_images.image_type = False
-                continue
+            template_images_content = [image.image_1920.content for image in template_images]
 
-            template_images_with_no_attributes[0].image_type = "primary"
-            if len(template_images_with_no_attributes) == 2:
-                template_images_with_no_attributes[1].image_type = "secondary"
+            if not template.image_1920 or template.image_1920.content in template_images_content:
+                images_to_assign = non_attribute_images[:2]
+
+                if not images_to_assign:
+                    images_to_assign = (
+                        template
+                        ._create_first_product_variant()
+                        .variant_image_ids.filtered(lambda img: img.attribute_value_ids)
+                        .sorted("sequence")[:1]
+                    )
+
+                if images_to_assign:
+                    images_to_assign[0].image_type = "primary"
+                    images_to_assign[1:2].image_type = "secondary"
+
+            elif non_attribute_images:
+                non_attribute_images[0].image_type = "secondary"
 
     def _update_suggested_products(self):
         """Update the current product templates' optional, accessory, and alternative products.

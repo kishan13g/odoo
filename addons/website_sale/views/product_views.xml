@@ -182,8 +182,6 @@
                             </div>
                             <field name="out_of_stock_message" placeholder="e.g. 'Will be back soon'"/>
                         </group>
-                    </group>
-                    <group>
                         <group string="Long Description" name="ecom_description">
                             <field
                                 colspan="2"
@@ -232,6 +230,7 @@
                                 'default_product_variant_ids': [id],
                                 'default_attribute_value_ids': product_template_attribute_value_ids,
                                 'default_product_tmpl_id': product_tmpl_id,
+                                'variant_image_ids': variant_image_ids,
                             }"
                             mode="kanban"
                             add-label="Add Media"

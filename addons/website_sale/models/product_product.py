@@ -22,7 +22,9 @@ class ProductProduct(models.Model):
         string="Variant Extra Images",
         comodel_name="product.image",
         compute="_compute_variant_image_ids",
+        store=True,
     )
+    image_variant_1920 = fields.Image(compute="_compute_image_variant_1920", store=True)
 
     website_url = fields.Char(
         string="Website URL",
@@ -41,11 +43,34 @@ class ProductProduct(models.Model):
     @api.depends("product_template_image_ids", "product_template_image_ids.attribute_value_ids")
     def _compute_variant_image_ids(self):
         for product in self:
+            variant_ptavs = product.product_template_attribute_value_ids
             product.variant_image_ids = product.product_template_image_ids.filtered(
                 lambda image: (
-                    product.product_template_variant_value_ids in image.attribute_value_ids
+                    not image.attribute_value_ids
+                    or all(
+                        variant_ptavs.filtered(lambda v: v.attribute_line_id == attribute_line)
+                        & image.attribute_value_ids.filtered(
+                            lambda v: v.attribute_line_id == attribute_line
+                        )
+                        for attribute_line in image.attribute_value_ids.attribute_line_id
+                    )
                 )
             )
+
+    @api.depends("variant_image_ids")
+    def _compute_image_variant_1920(self):
+        for product in self:
+            product_images = product.variant_image_ids.filtered(
+                lambda image: image.attribute_value_ids
+            ).sorted("sequence")
+            product_images_content = [image.image_1920.content for image in product_images]
+            if (
+                not product.image_variant_1920
+                or product.image_variant_1920.content in product_images_content
+            ):
+                product.image_variant_1920 = (
+                    product_images[0].image_1920 if product_images else False
+                )
 
     @api.depends_context("lang")
     @api.depends("product_tmpl_id.website_url", "product_template_attribute_value_ids")
@@ -57,11 +82,6 @@ class ProductProduct(models.Model):
                 url = f"{url}?attribute_values={','.join(pav_ids)}"
             product.website_url = url
 
-    def _get_image_1920(self):
-        if images := self._get_images():
-            return images[0].image_1920
-        return super()._get_image_1920()
-
     # === CRUD METHODS === #
 
     def write(self, vals):
@@ -72,7 +92,20 @@ class ProductProduct(models.Model):
                 ("product_id", "in", self.ids),
                 ("order_id", "any", [("website_id", "!=", False)]),
             ]).unlink()
-        return super().write(vals)
+
+        images_before_update = {product: product.image_variant_1920.content for product in self}
+        res = super().write(vals)
+
+        for product in self:
+            if "image_1920" in vals and not vals["image_1920"]:
+                product.variant_image_ids.filtered(
+                    lambda image: (
+                        image.image_1920
+                        and image.attribute_value_ids
+                        and image.image_1920.content == images_before_update[product]
+                    )
+                ).unlink()
+        return res
 
     # === BUSINESS METHODS ===#
 
@@ -101,7 +134,13 @@ class ProductProduct(models.Model):
         extra image of variant, if unset), the Variant Extra Images.
         """
         self.ensure_one()
-        return list({self} | set(self.variant_image_ids))
+        variant_images = self.variant_image_ids
+
+        duplicate_image = variant_images.filtered(
+            lambda image: image.image_1920.content == self.image_1920.content
+        )[:1]
+
+        return [self, *(variant_images - duplicate_image)]
 
     def _get_combination_info_variant(self, **kwargs):
         """Return the variant info based on its combination.

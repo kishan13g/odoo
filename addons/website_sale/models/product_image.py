@@ -82,9 +82,14 @@ class ProductImage(models.Model):
 
     # === CRUD METHODS ===#
 
+    def create(self, vals):
+        images = super().create(vals)
+        images.product_tmpl_id._update_images_type()
+        return images
+
     def write(self, vals):
         res = super().write(vals)
 
-        if "sequence" in vals or "attribute_value_ids" in vals:
+        if {"sequence", "attribute_value_ids", "image_1920", "video_url"} & vals.keys():
             self.product_tmpl_id._update_images_type()
         return res

@@ -50,13 +50,9 @@
                 <field name="product_tmpl_id"/>
                 <templates>
                     <t t-name="card" class="p-0 border-0">
-                        <t t-set="currentVariant" t-value="context.default_product_variant_ids?.[0]"/>
                         <t
                             t-set="isApplicable"
-                            t-value="(
-                                !record.attribute_value_ids.raw_value.length
-                                || (!currentVariant || currentVariant?.variant_image_ids?.includes(record.raw_value))
-                            )"
+                            t-value="(!context.variant_image_ids || context.variant_image_ids?.includes(record.id.raw_value))"
                         />
                         <div t-attf-class="card flex-row h-100 border rounded-0 #{!isApplicable ? 'opacity-50' : ''}">
                             <div class="o_website_sale_image_list_card_image ratio ratio-1x1">
