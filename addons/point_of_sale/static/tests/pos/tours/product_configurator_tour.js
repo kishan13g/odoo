@@ -202,6 +202,53 @@ registry.category("web_tour.tours").add("test_cross_exclusion_attribute_values",
         ].flat(),
 });
 
+<<<<<<< 2ef5375edb061c978144becde2677c6bef4e60df
+||||||| 27cc9b920ad6818563b471dd3391548913790ef3
+registry.category("web_tour.tours").add("test_exclusion_attribute_values", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Configurable Chair"),
+            ProductConfigurator.pickColor("Red"),
+            ProductConfigurator.pickSelect("Metal"),
+            ProductConfigurator.isUnavailable("Other"),
+            ProductConfigurator.isUnavailable("Wool"),
+            Chrome.endTour(),
+        ].flat(),
+});
+
+=======
+registry.category("web_tour.tours").add("test_exclusion_attribute_values", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Configurable Chair"),
+            ProductConfigurator.pickColor("Red"),
+            ProductConfigurator.pickSelect("Metal"),
+            ProductConfigurator.isUnavailable("Other"),
+            ProductConfigurator.isUnavailable("Wool"),
+            Chrome.endTour(),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("test_product_with_single_value_dynamic_attribute", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+
+            ProductScreen.clickDisplayedProduct("Single Dynamic Product"),
+            ProductScreen.selectedOrderlineHas("Single Dynamic Product", "1", "5.0"),
+
+            ProductScreen.clickDisplayedProduct("Mixed Attribute Product"),
+            ProductScreen.selectedOrderlineHas("Mixed Attribute Product", "1", "7.0"),
+            Chrome.endTour(),
+        ].flat(),
+});
+
+>>>>>>> 3fe40f666d3913e357e58715b165f62f527da0c1
 registry.category("web_tour.tours").add("test_custom_attribute_alone_displayed", {
     steps: () =>
         [
