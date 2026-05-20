@@ -17,6 +17,7 @@ export class TableDragDrop extends Component {
         close: Function,
         moveRow: Function,
         moveColumn: Function,
+        addStep: Function,
         tableGrid: Object,
     };
 
@@ -197,8 +198,10 @@ export class TableDragDrop extends Component {
             }
             if (this.props.type === "row") {
                 this.props.moveRow(targetIndex, this.props.target.parentElement);
+                this.props.addStep();
             } else {
                 this.props.moveColumn(targetIndex, this.props.target);
+                this.props.addStep();
             }
         }
         // Close overlay after drop
