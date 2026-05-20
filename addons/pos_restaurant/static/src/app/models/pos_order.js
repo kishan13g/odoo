@@ -40,6 +40,9 @@ patch(PosOrder.prototype, {
     },
     getName() {
         if (this.config.module_pos_restaurant) {
+            if (this.floating_order_name) {
+                return super.getName(...arguments);
+            }
             if (this.isDirectSale) {
                 return _t("Direct Sale");
             }
