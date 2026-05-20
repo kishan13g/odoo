@@ -973,8 +973,7 @@ class Website(models.Model):
         if not all_abandoned_carts:
             return
 
-        if self.env.context.get("ir_cron_progress_id"):
-            self.env["ir.cron"]._commit_progress(remaining=len(all_abandoned_carts))
+        self.env["ir.cron"]._commit_progress(remaining=len(all_abandoned_carts))
 
         # `_filter_can_send_abandoned_cart_mail` has to be called by `website_id`
         for cart_group in all_abandoned_carts.grouped("website_id").values():
@@ -983,9 +982,7 @@ class Website(models.Model):
                 self._send_filtered_abandoned_cart_followup(abandoned_carts)
                 # Mark even abandoned carts that failed the filter as sent to avoid rechecking them
                 # more than once.
-                carts_batch.write({field: True for field in followup_sent_fields})
-                if self.env.context.get("ir_cron_progress_id"):
-                    self.env["ir.cron"]._commit_progress(len(carts_batch))
+                self.env["ir.cron"]._commit_progress(len(carts_batch))
 
     def _get_abandoned_cart_followup_template_fields(self):
         return ["cart_recovery_mail_template_id"]
