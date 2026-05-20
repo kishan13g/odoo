@@ -19,3 +19,24 @@
         max-width: 75px;
     }
 }
+
+@media print {
+    @page { 
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+    
+    body{
+        padding-top: 1.6cm;
+        padding-bottom: 1.6cm;
+    }
+    
+    .o_bom_overview_control_panel{
+        .o_control_panel_breadcrumbs{
+            max-width: 100%;
+        }
+    }
+    .hide_in_print{
+        display: none !important;
+    }
+}

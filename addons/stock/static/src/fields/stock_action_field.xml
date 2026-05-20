@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <templates>
     <t t-name="stock.actionField" owl="1">
-        <a t-if="! this.disabled" href="#" t-on-click="this._onClick" class="btn-link">
+        <a t-if="! this.disabled" href="#" t-on-click="this._onClick" class="btn-link" t-att-class="{'text-muted': props.muteZero &amp;&amp; props.record.data.qty_available === 0}">
             <t t-call="stock.actionFieldContent"/>
         </a>
         <t t-else="">

@@ -8,7 +8,6 @@
             </t>
 
             <t t-set-slot="control-panel-buttons">
-                <button class="btn btn-primary" t-on-click="this.onPrint">Print</button>
                 <button class="btn btn-primary" t-on-click="this.onUnfold">Unfold</button>
             </t>
 
