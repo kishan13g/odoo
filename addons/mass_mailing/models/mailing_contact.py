@@ -120,7 +120,7 @@ class MailingContact(models.Model):
         grouped_contacts_mailing_count = dict(self.env['mailing.trace']._read_group(
             domain=[
                 ('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids),
-                ('sent_datetime', '!=', False), ('trace_type', '=', 'mail')],
+                ('sent_datetime', '!=', False)],
             groupby=['res_id'],
             aggregates=['__count']))
         for contact in self:
@@ -263,7 +263,7 @@ class MailingContact(models.Model):
 
     def action_view_mailings(self):
         self.ensure_one()
-        traces = self.env['mailing.trace'].search([('trace_type', '=', 'mail'), ('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids)])
+        traces = self.env['mailing.trace'].search([('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids)])
         action = self.env["ir.actions.actions"]._for_xml_id('mass_mailing.mailing_mailing_action_mail')
         action['domain'] = [('id', 'in', traces.mapped('mass_mailing_id').ids)]
         return action
