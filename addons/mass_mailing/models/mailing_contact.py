@@ -263,7 +263,9 @@ class MailingContact(models.Model):
 
     def action_view_mailings(self):
         self.ensure_one()
-        traces = self.env['mailing.trace'].search([('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids)])
+        traces = self.env['mailing.trace'].search([
+            ('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids),
+            ('sent_datetime', '!=', False)])
         action = self.env["ir.actions.actions"]._for_xml_id('mass_mailing.mailing_mailing_action_mail')
         action['domain'] = [('id', 'in', traces.mapped('mass_mailing_id').ids)]
         return action
