@@ -111,14 +111,16 @@ function handleMatrixKeyNavigation(ev, { matrix, activeMatrixEl, focusableChildS
  * to use for the navigation logic (i.e. the elements whose siblings make up the
  * masonry layout). The selector will be queried both up
  * (`ev.currentTarget.closest`) and down (`containerEl.querySelectorAll`).
- * @param {string} [focusableChildSelector] - selector used if the actual
+ * @param {string} [options.focusableChildSelector] - selector used if the
  * actual focusable element is a child of `matrixSiblingSelector`
+ * @param {() => any} [options.differentiator] - arbitrary function for an
+ * alternative to differentiate an old DOM from an updated DOM.
  * @returns {(ev: KeyboardEvent) => void} keydown event handler
  */
 export function useMatrixKeyNavigation(
     getContainerEls,
     matrixSiblingSelector,
-    focusableChildSelector
+    { focusableChildSelector, differentiator }
 ) {
     const matrices = new WeakMap();
 
@@ -128,6 +130,9 @@ export function useMatrixKeyNavigation(
                 continue;
             }
             const matrix = makeElementsPositionMatrix(containerEl, matrixSiblingSelector);
+            if (differentiator) {
+                matrix.differentiator = differentiator();
+            }
             matrices.set(containerEl, matrix);
         }
     });
@@ -139,11 +144,15 @@ export function useMatrixKeyNavigation(
             }
             if (
                 !matrices.has(containerEl) ||
-                !matrices.get(containerEl).flat().length !==
+                matrices.get(containerEl).flat().length !==
                     containerEl.querySelectorAll(matrixSiblingSelector).length ||
-                !matrices.get(containerEl)[0][0].isConnected
+                !matrices.get(containerEl)[0][0].isConnected ||
+                (differentiator && differentiator() !== matrices.get(containerEl).differentiator)
             ) {
                 const matrix = makeElementsPositionMatrix(containerEl, matrixSiblingSelector);
+                if (differentiator) {
+                    matrix.differentiator = differentiator();
+                }
                 matrices.set(containerEl, matrix);
             }
         }

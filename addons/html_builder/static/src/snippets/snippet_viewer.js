@@ -28,7 +28,12 @@ export class SnippetViewer extends Component {
 
         this.handleMatrixKeyNavigation = useMatrixKeyNavigation(
             () => [this.content.el],
-            ".o_snippet_preview_wrap"
+            ".o_snippet_preview_wrap",
+            {
+                // Needed when toggling the mobile preview.
+                differentiator: () =>
+                    this.content.el.querySelectorAll(".o_snippets_preview_row > div").length,
+            }
         );
     }
 

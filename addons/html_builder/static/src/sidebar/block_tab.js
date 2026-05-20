@@ -28,7 +28,7 @@ export class BlockTab extends Component {
     static components = { Snippet, CustomInnerSnippet };
     static props = {
         snippetsName: String,
-        newInstalledModule: { type: String, optional: true }
+        newInstalledModule: { type: String, optional: true },
     };
 
     setup() {
@@ -45,13 +45,13 @@ export class BlockTab extends Component {
         this.onSnippetKeydown = useMatrixKeyNavigation(
             () => [this.groupSnippetsContainer.el, this.innerSnippetsContainer.el],
             ".o_snippet",
-            ".o_snippet_thumbnail_area, .o_install_btn"
+            { focusableChildSelector: ".o_snippet_thumbnail_area, .o_install_btn" }
         );
 
         onMounted(() => {
             this.makeSnippetDraggable();
             if (this.props.newInstalledModule) {
-                this.handlePostModuleInstall(this.props.newInstalledModule)
+                this.handlePostModuleInstall(this.props.newInstalledModule);
             }
         });
 
@@ -456,9 +456,7 @@ export class BlockTab extends Component {
      * the snippet group to open.
      */
     async handlePostModuleInstall(newInstalledModule) {
-        const { snippetTitle } = JSON.parse(
-            decodeURIComponent(newInstalledModule)
-        );
+        const { snippetTitle } = JSON.parse(decodeURIComponent(newInstalledModule));
         if (snippetTitle) {
             const snippet = this.snippetModel.snippetGroups.find(
                 (snippetEl) => snippetEl.title === snippetTitle

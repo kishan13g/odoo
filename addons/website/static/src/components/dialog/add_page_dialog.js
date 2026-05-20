@@ -317,11 +317,9 @@ class AddPageTemplatePreviews extends Component {
         super.setup();
         this.container = useRef("previews-container");
 
-        this.onPageKeydown = useMatrixKeyNavigation(
-            () => [this.container.el],
-            ".o_page_template",
-            ".o_button_area"
-        );
+        this.onPageKeydown = useMatrixKeyNavigation(() => [this.container.el], ".o_page_template", {
+            focusableChildSelector: ".o_button_area",
+        });
     }
 
     get columns() {
