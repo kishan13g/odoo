@@ -3,6 +3,7 @@ import { TimeOffCard } from "./time_off_card";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { DateTimeInput } from "@web/core/datetime/datetime_input";
 import { Component, onWillStart } from "@odoo/owl";
+import { useNewAllocationRequest } from "@hr_holidays/views/hooks";
 
 export class TimeOffDashboard extends Component {
     static components = { TimeOffCard, DateTimeInput };
@@ -12,11 +13,12 @@ export class TimeOffDashboard extends Component {
     setup() {
         this.orm = useService("orm");
         this.actionService = useService("action");
+        this.newAllocRequest = useNewAllocationRequest();
         this.state = useState({
             date: luxon.DateTime.now(),
             today: luxon.DateTime.now(),
             holidays: [],
-            allocationRequests: 0,
+            allocationRequestDaysHours: "",
         });
         useBus(this.env.timeOffBus, "update_dashboard", async () => {
             await this.loadDashboardData();
@@ -47,7 +49,7 @@ export class TimeOffDashboard extends Component {
             { context }
         )
         this.state.holidays = dashboardData['allocation_data'];
-        this.state.allocationRequests = dashboardData['allocation_request_amount'];
+        this.state.allocationRequestDaysHours = dashboardData['allocation_request_days_hours'];
         this.hasAccrualAllocation = dashboardData['has_accrual_allocation'];
         this.hasFutureAllocation = dashboardData['has_future_allocation'];
     }
@@ -57,13 +59,9 @@ export class TimeOffDashboard extends Component {
         this.loadDashboardData();
     }
 
-    async openPendingRequests() {
-        if (!this.state.allocationRequests) {
-            return;
-        }
-        const action = await this.orm.call("hr.leave", "open_pending_requests", [], {
-            context: this.getContext(),
+    openNewAllocation() {
+        this.newAllocRequest({
+            employeeId: this.props.employeeId,
         });
-        this.actionService.doAction(action);
     }
 }
