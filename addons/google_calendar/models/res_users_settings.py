@@ -25,12 +25,13 @@ class ResUsersSettings(models.Model):
     def _get_fields_blacklist(self):
         """ Get list of google fields that won't be formatted in session_info. """
         google_fields_blacklist = [
+            'google_account_email',
             'google_calendar_rtoken',
             'google_calendar_token',
             'google_calendar_token_validity',
             'google_calendar_sync_token',
             'google_calendar_cal_id',
-            'google_synchronization_stopped'
+            'google_synchronization_stopped',
         ]
         return super()._get_fields_blacklist() + google_fields_blacklist
 
