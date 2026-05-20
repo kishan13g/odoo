@@ -18,17 +18,18 @@
                 <t t-out="this.props.productTemplate.productDescriptionMarkup" />
             </div>
             <div class="section-inventory mt-3 mb-4 pb-4 border-bottom text-start">
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center justify-content-between gap-2">
                     <div class="d-flex flex-column">
                         <h3 class="section-title">Inventory</h3>
                         <div class="section-inventory-body">
                             <div>
+                                <span t-attf-class="fa fa-circle small #{this.props.info.productInfo.free_qty > 0 ? 'text-success' : 'text-danger'}"/>
                                 On hand: <span class="me-1 fw-bolder"><t t-out="this.props.info.productInfo.free_qty"/></span>
                                 <t t-out="this.props.info.productInfo.uom"/>
                             </div>
                         </div>
                     </div>
-                    <button class="btn btn-lg lh-lg ms-auto text-nowrap" t-on-click="this.openSnoozeDialog" t-attf-class="{{this.state.activeSnooze ? 'btn-warning' : 'btn-secondary'}}">
+                    <button class="btn btn-lg lh-lg text-nowrap" t-on-click="this.openSnoozeDialog" t-attf-class="{{this.state.activeSnooze ? 'btn-warning' : 'btn-secondary'}}">
                         <i class="fa fa-clock-o me-1" t-if="!(this.state.activeSnooze and this.ui.isSmall)" aria-hidden="true"></i>
                         <span t-if="!this.state.activeSnooze and !this.ui.isSmall">Snooze</span>
                         <span class="m-0" t-if="this.state.activeSnooze" style="font-variant-numeric: tabular-nums;">

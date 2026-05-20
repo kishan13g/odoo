@@ -7,23 +7,28 @@
         <div class="section-inventory-body" position="replace">
             <div class="section-inventory-body">
                 <t t-foreach="this.props.info.productInfo.warehouses" t-as="warehouse" t-key="warehouse.name">
-                    <div class="d-flex flex-column flex-md-row gap-2">
-                        <div>
+                    <div class="d-flex flex-column flex-md-row column-gap-md-2">
+                        <div class="flex-shrink-0" style="width: 15rem;">
                             <t t-out="warehouse.name" class="table-name"/>
                             :
                         </div>
-                        <div>
-                            <span class="me-1 fw-bolder"><t t-out="warehouse.free_qty" class="table-name"/></span>
-                            <t t-out="warehouse.uom"/> available,
+                        <div class="d-flex flex-column">
+                            <div class="d-flex flex-row">
+                                <div>
+                                    <span class="me-1 fw-bolder"><t t-out="warehouse.free_qty" class="table-name"/></span>
+                                    <t t-out="warehouse.uom"/> available,
+                                </div>
+                                <div>
+                                    <span class="me-1 fw-bolder"><t t-out="warehouse.forecasted_quantity"/></span>
+                                    forecasted
+                                </div>
+                            </div>
+                            <div class="mt-1">
+                                <span t-attf-class="fa fa-circle small #{warehouse.available_quantity > 0 ? 'text-success' : 'text-danger'}"/>
+                                On hand: <span class="me-1 fw-bolder"><t t-out="warehouse.available_quantity"/></span>
+                                <t t-out="warehouse.uom"/>
+                            </div>
                         </div>
-                        <div>
-                            <span class="me-1 fw-bolder"><t t-out="warehouse.forecasted_quantity"/></span>
-                            forecasted
-                        </div>
-                    </div>
-                    <div>
-                        On hand: <span class="me-1 fw-bolder"><t t-out="warehouse.available_quantity"/></span>
-                        <t t-out="warehouse.uom"/>
                     </div>
                 </t>
             </div>
