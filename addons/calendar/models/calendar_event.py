@@ -168,6 +168,7 @@ class CalendarEvent(models.Model):
         help="""When synchronization with an external calendar is active, this description is synchronized \
         with the one of the associated meeting in that external calendar. Any update will be propagated there \
         and vice versa.""")
+    is_draft = fields.Boolean()
     user_id = fields.Many2one('res.users', 'Organizer', default=lambda self: self.env.user, index='btree_not_null')
     partner_id = fields.Many2one(
         'res.partner', string='Scheduled by', related='user_id.partner_id', readonly=True)
@@ -191,7 +192,7 @@ class CalendarEvent(models.Model):
     )
     show_as = fields.Selection(
         [('free', 'Available'),
-         ('busy', 'Busy')], 'Show as', default='busy', required=True,
+         ('busy', 'Busy')], 'Show as', compute='_compute_show_as', readonly=False, store=True,
         help="If the time is shown as 'busy', this event will be visible to other people with either the full \
         information or simply 'busy' written depending on its privacy. Use this option to let other people know \
         that you are unavailable during that period of time. \n If the event is shown as 'free', other users know \
@@ -308,10 +309,10 @@ class CalendarEvent(models.Model):
     awaiting_count = fields.Integer(compute="_compute_attendees_count")
     user_can_edit = fields.Boolean(compute='_compute_user_can_edit')
 
-    @api.onchange("allday")
-    def _onchange_allday(self):
+    @api.depends('allday', 'is_draft')
+    def _compute_show_as(self):
         for event in self:
-            event.show_as = 'free' if event.allday else 'busy'
+            event.show_as = 'free' if event.allday or event.is_draft else 'busy'
 
     @api.depends("attendee_ids")
     def _compute_should_show_status(self):
@@ -723,6 +724,7 @@ class CalendarEvent(models.Model):
                 'meeting_activity_ids': vals.get('meeting_activity_ids', defaults.get('meeting_activity_ids')),
                 'allday': vals.get('allday', defaults.get('allday')),
                 'description': vals.get('description', defaults.get('description')),
+                'is_draft': vals.get('is_draft', defaults.get('is_draft')),
                 'name': vals.get('name', defaults.get('name')),
                 # when res_id is not defined or vals['res_id'] == 0, fallback on default
                 'res_id': vals.get('res_id') or defaults.get('res_id'),
@@ -775,8 +777,8 @@ class CalendarEvent(models.Model):
                 }
                 if values['description']:
                     activity_vals['note'] = values['description']
-                if values['name']:
-                    activity_vals['summary'] = values['name']
+                if values['name'] or values['is_draft']:
+                    activity_vals['summary'] = f'{'[Draft] ' if values['is_draft'] else ''}{values['name']}'
                 if values['start']:
                     activity_vals['date_deadline'] = self._get_activity_deadline_from_start(fields.Datetime.from_string(values['start']), values['allday'])
                 if values['user_id']:
@@ -838,8 +840,6 @@ class CalendarEvent(models.Model):
             if vals.get('recurrency'):
                 detached_events = event.with_context(skip_contact_description=True)._apply_recurrence_values(recurrence_values)
                 detached_events.active = False
-
-        events.filtered(lambda event: event.start > fields.Datetime.now()).attendee_ids._send_invitation_emails()
 
         # update activities based on calendar event data, unless already prepared
         # above manually. Heuristic: a new command (0, 0, vals) is considered as
@@ -975,20 +975,11 @@ class CalendarEvent(models.Model):
             # the base event of a recurrence is accepted by the organizer but not the following events
             attendee_update_events.attendee_ids.filtered(lambda att: self.user_id.partner_id == att.partner_id).write({'state': 'needsAction'})
 
-        current_attendees = self.filtered('active').attendee_ids
-        skip_attendee_notification = self.env.context.get('skip_attendee_notification')
-        if not skip_attendee_notification and 'partner_ids' in values:
-            ignore_past_event_attendees = current_attendees.filtered(lambda attendee: attendee.event_id.start < fields.Datetime.now())
-            # we send to all partners and not only the new ones
-            (current_attendees - previous_attendees - ignore_past_event_attendees)._notify_attendees(
-                self.env.ref('calendar.calendar_template_meeting_invitation', raise_if_not_found=False),
-                force_send=True,
-            )
-        if not skip_attendee_notification and not self.env.context.get('is_calendar_event_new') and 'start' in values:
+        if not self.env.context.get('skip_attendee_notification') and not self.env.context.get('is_calendar_event_new') and 'start' in values:
             start_date = fields.Datetime.to_datetime(values.get('start'))
             # Only notify on future events
             if start_date and start_date >= fields.Datetime.now():
-                (current_attendees & previous_attendees).with_context(
+                (self.filtered('active').attendee_ids & previous_attendees).with_context(
                     calendar_template_ignore_recurrence=not update_recurrence
                 )._notify_attendees(
                     self.env.ref('calendar.calendar_template_meeting_changedate', raise_if_not_found=False),
@@ -1073,6 +1064,7 @@ class CalendarEvent(models.Model):
         recurrences = self.env["calendar.recurrence"].search([
             ('base_event_id', 'in', [e.id for e in self])
         ])
+        recurrences.filtered(lambda recurrence: set(recurrence.calendar_event_ids).issubset(self)).unlink()
 
         result = super().unlink()
 
@@ -1096,46 +1088,128 @@ class CalendarEvent(models.Model):
             new_event.write({'partner_ids': [(Command.set(old_event.partner_ids.ids))]})
         return new_events
 
-    def action_unlink_event(self, attendee_id=None, recurrence=False):
-        """
-        Delete the event after displaying the delete wizard if necessary.
+    def _action_confirm(self):
+        self.ensure_one()
+        self.is_draft = False
 
-        :param attendee_id: The ID of the attendee for the event
-        :param recurrence: Boolean indicating if the event is recurring
-        :return: Action to delete the event
-        """
-        if self.user_id._has_any_active_synchronization() or len(self.ids) > 1:
-            self.unlink()
-            return {
-                'type': 'ir.actions.act_url',
-                'target': 'self',
-                'url': '/odoo/calendar'
-            }
+    def action_open_confirm_wizard(self):
+        self.ensure_one()
+        action_open_confirm_wizard = self.action_open_invite_wizard(self.partner_ids, True) if self.start >= fields.Datetime.now() else {}
+        if not action_open_confirm_wizard:
+            self._action_confirm()
+        return action_open_confirm_wizard
 
-        template = self.env.ref('calendar.calendar_template_delete_event', raise_if_not_found=False)
-        if not template:
-            self.unlink()
-            _logger.warning('Template "calendar.calendar_template_delete_event" was not found. Cannot send delete notifications.')
+    def action_open_invite_wizard(self, partner_ids, is_confirmation_required=False):
+        self.ensure_one()
+        if not self.partner_ids or self.partner_ids == self.user_id.partner_id or self.user_id._has_any_active_synchronization():
             return {}
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': 'calendar.attendee.invite.wizard',
+            'views': [(False, 'form')],
+            'target': 'new',
+            'name': _('Notify Attendees'),
+            'context': {
+                'default_calendar_attendee_ids': self.attendee_ids.filtered_domain([('partner_id', 'in', partner_ids)]).ids,
+                'default_is_confirmation_required': is_confirmation_required,
+                'dialog_size': 'small',
+            },
+        }
 
-        if self.ids and (lang := template._render_lang(self.ids)[self.id]):
-            context = {
-                'default_use_template': bool(template),
-                'default_template_id': template.id,
-                'default_attendee_id': attendee_id,
-                'default_calendar_event_id': self.id,
-                'default_recurrence': recurrence,
-                'model_description': self.with_context(lang=lang),
-            }
-            return {
-                'name': _('Delete Event'),
-                'res_model': 'calendar.popover.delete.wizard',
-                'view_id': self.env.ref('calendar.view_event_delete_wizard_form').id,
-                'type': 'ir.actions.act_window',
-                'context': context,
-                'target': 'new',
-                'views': [(False, 'form')],
-            }
+    def action_open_delete_wizard(self, attendee_id=None, next_action=None, recurrence_choice=None, send_email=True):
+        return self._action_open_cancel_wizard(
+            'delete',
+            attendee_id=attendee_id,
+            next_action=next_action,
+            recurrence_choice=recurrence_choice,
+            send_email=send_email
+        )
+
+    def _action_open_cancel_wizard(self, requested_action=None, attendee_id=None, next_action=None, recurrence_choice=None, send_email=True):
+        """
+        If needed, it displays a modal to edit the cancellation template email and send it to the attendees otherwise it preforms directly
+        the action requested from the interface as deletion.
+
+        :param requested_action: The action requested from the interface triggering the method.
+        :param attendee_id: The ID of the attendee for the event
+        :param next_action: The action to perform once the events are deleted
+        :param recurrence_choice: The value specifying which events of a recurrence must be deleted
+        :param send_email: If false, the method performs directly the action requested from the interface and do not offer to send cancellation emails
+        :return: Action to delete the event(s)
+        """
+        if not next_action:
+            next_action = {'type': 'ir.actions.client', 'tag': 'soft_reload'}
+
+        if not self.ids:
+            return next_action
+
+        template_xml_id = self._get_cancellation_template_xml_id()
+        template = self.env.ref(template_xml_id, raise_if_not_found=False)
+        if (
+            self.user_id._has_any_active_synchronization()
+            and not (len(self.ids) == 1 and self.recurrency and not recurrence_choice)  # To display the "Delete Recurring Events" form for recurring events.
+            or not template
+            or not send_email
+        ):
+            if not template:
+                _logger.warning('Template "%s" was not found. Cannot send cancel notifications.', template_xml_id)
+            if requested_action == 'delete':
+                self.unlink()
+            elif requested_action == 'cancel':
+                self.action_cancel_meeting(self.env.user.partner_id.ids)
+            return next_action
+
+        action_open_cancel_wizard = {
+            'type': 'ir.actions.act_window',
+            'views': [(False, 'form')],
+            'target': 'new',
+        }
+        if len(self.ids) > 1:
+            action_open_cancel_wizard.update({
+                'name': _('Notify attendees'),
+                'res_model': 'calendar.event.multi.cancel.wizard',
+                'context': {
+                    'active_ids': self.ids,
+                    'active_model': 'calendar.event',
+                    'dialog_size': 'small',
+                    'next_action': next_action,
+                    'template_id': template.id,
+                },
+            })
+        else:
+            if self.recurrency and not recurrence_choice:
+                action_open_cancel_wizard.update({
+                    'name': _('Select Recurring Event'),
+                    'res_model': 'calendar.event.cancel.wizard',
+                    'context': {
+                        'default_attendee_id': attendee_id,
+                        'default_calendar_event_id': self.id,
+                        'default_requested_action': requested_action,
+                        'form_view_ref': 'calendar.recurring_calendar_event_cancel_wizard_view_form',
+                        'next_action': next_action,
+                    },
+                })
+            else:
+                action_open_cancel_wizard.update({
+                    'name': _('Notify attendees'),
+                    'res_model': 'calendar.event.cancel.wizard',
+                    'context': {
+                        'default_attendee_id': attendee_id,
+                        'default_calendar_event_id': self.id,
+                        'default_recurrence_choice': recurrence_choice,
+                        'default_requested_action': requested_action,
+                        'default_template_id': template.id,
+                        'default_use_template': bool(template),
+                        'form_view_ref': 'calendar.calendar_event_cancel_wizard_view_form',
+                        'model_description': self.with_context(lang=template._render_lang(self.ids)[self.id]),
+                        'next_action': next_action,
+                    },
+                })
+        return action_open_cancel_wizard
+
+    def _get_cancellation_template_xml_id(self):
+        """This method is meant to be overridden to get the xml id of the cancellation email template."""
+        return 'calendar.calendar_template_cancel_event'
 
     def _mail_get_operation_for_mail_message_operation(self, message_operation):
         # reading messages on private events requires write access, not just read access
@@ -1304,16 +1378,6 @@ class CalendarEvent(models.Model):
         if partner not in self.partner_ids:
             self.write({'partner_ids': [(4, partner.id)]})
 
-    def action_mass_deletion(self, recurrence_update_setting):
-        self.ensure_one()
-        if recurrence_update_setting == 'all_events':
-            events = self.recurrence_id.calendar_event_ids
-            self.recurrence_id.unlink()
-            events.unlink()
-        elif recurrence_update_setting == 'future_events':
-            future_events = self.recurrence_id.calendar_event_ids.filtered(lambda ev: ev.start >= self.start)
-            future_events.unlink()
-
     def action_mass_archive(self, recurrence_update_setting):
         """
         The aim of this action purpose is to be called from sync calendar module when mass deletion is not possible.
@@ -1333,6 +1397,8 @@ class CalendarEvent(models.Model):
                 self.recurrence_id.unlink()
             elif self == self.recurrence_id.base_event_id:
                 self.recurrence_id._select_new_base_event()
+        elif not recurrence_update_setting:
+            self.write({'active': False})
 
     # ------------------------------------------------------------
     # MAILING
@@ -1351,8 +1417,8 @@ class CalendarEvent(models.Model):
         for event in self:
             if event.meeting_activity_ids:
                 activity_values = {}
-                if 'name' in fields:
-                    activity_values['summary'] = event.name
+                if 'name' in fields or 'is_draft' in fields:
+                    activity_values['summary'] = f'{'[Draft] ' if event.is_draft else ''}{event.name}'
                 if 'description' in fields:
                     activity_values['note'] = event.description
                 # protect against loops in case of ill-managed timezones
