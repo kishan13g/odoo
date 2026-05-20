@@ -18,7 +18,12 @@ class ResUsers(models.Model):
         - add a welcome message
         - add suggestion preference
     """
-    _inherit = 'res.users'
+    _inherit = ['mail.thread', 'mail.activity.mixin', 'res.users']
+    _mail_post_access = 'read'
+
+    name = fields.Char(tracking=True)
+    email = fields.Char(tracking=True)
+    phone = fields.Char(tracking=True)
 
     role_ids = fields.Many2many(
         "res.role",
