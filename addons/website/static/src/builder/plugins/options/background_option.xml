@@ -27,13 +27,13 @@
         </BuilderContext>
     </xpath>
     <xpath expr="//ImageFilterOption" position="replace">
-        <BuilderContext applyTo="this.websiteBgOptionDomState.applyTo">
-            <ImageFilterOption level="2"/>
+        <BuilderContext applyTo="this.websiteBgOptionDomState.applyTo" level="'auto'">
+            <ImageFilterOption/>
         </BuilderContext>
     </xpath>
     <xpath expr="//ImageFormatOption" position="replace">
-        <BuilderContext applyTo="this.websiteBgOptionDomState.applyTo">
-            <ImageFormatOption level="2" computeMaxDisplayWidth="this.computeMaxDisplayWidth"/>
+        <BuilderContext applyTo="this.websiteBgOptionDomState.applyTo" level="'auto'">
+            <ImageFormatOption computeMaxDisplayWidth="this.computeMaxDisplayWidth"/>
         </BuilderContext>
     </xpath>
     <xpath expr="//BuilderButton[@action=&quot;'toggleBgImage'&quot;]" position="attributes">

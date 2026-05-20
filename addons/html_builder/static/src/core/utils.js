@@ -1313,3 +1313,14 @@ export function convertParamToObject(param) {
     }
     return param;
 }
+export function resolveBuilderLevel(env, level) {
+    const parentLevel = env.builderLevel ?? 0;
+
+    if (typeof level === "number") {
+        return level;
+    }
+    if (typeof level === "string" && level === "auto") {
+        return parentLevel + 1;
+    }
+    return parentLevel;
+}
