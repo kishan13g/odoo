@@ -70,6 +70,7 @@ export class TourService {
         this.orm = services["orm"];
         this.effect = services["effect"];
         this.overlay = services["overlay"];
+        this.notification = services["notification"];
         this.toursEnabled = session?.tour_enabled;
         this.removePointer = () => {};
         this.removeTourRecorder = () => {};
@@ -163,7 +164,7 @@ export class TourService {
         if (options.mode === "manual") {
             const tour = await this.orm.call("web_tour.tour", "get_tour_json_by_name", [name]);
             if (!tour) {
-                throw new Error(`Tour '${name}' is not found in the database.`);
+                return;
             }
             if (!tour.steps.length && tourRegistry.contains(tour.name)) {
                 tour.steps = tourRegistry.get(tour.name).steps;
@@ -174,8 +175,8 @@ export class TourService {
                     typeof tour.steps === "function"
                         ? tour.steps()
                         : Array.isArray(tour.steps)
-                        ? tour.steps
-                        : [],
+                          ? tour.steps
+                          : [],
             };
         }
         // Automatic tour (come from registry)
@@ -297,6 +298,11 @@ export class TourService {
         this.removePointer();
         this.removeTourRecorder();
         const tour = await this.getTour(name, options);
+        if (!tour) {
+            this.notification.add(_t(`Tour '%s' is not found in the database.`, name), {
+                type: "danger",
+            });
+        }
 
         if (!session.is_public && !this.toursEnabled && options.mode === "manual") {
             this.toursEnabled = await this.orm.call("res.users", "switch_tour_enabled", [
@@ -350,7 +356,7 @@ export class TourService {
 
 registry.category("services").add("tour_service", {
     // localization dependency to make sure translations used by tours are loaded
-    dependencies: ["orm", "effect", "overlay", "localization"],
+    dependencies: ["orm", "effect", "overlay", "localization", "notification"],
     async start(env, services) {
         await whenReady();
         const service = new TourService(env, services);
