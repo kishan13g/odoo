@@ -1,4 +1,5 @@
 import { PosOrder } from "@point_of_sale/app/models/pos_order";
+import { formatDuration } from "@pos_restaurant/app/services/floor_plan/utils/utils";
 import { patch } from "@web/core/utils/patch";
 import { _t } from "@web/core/l10n/translation";
 
@@ -40,6 +41,9 @@ patch(PosOrder.prototype, {
     },
     getName() {
         if (this.config.module_pos_restaurant) {
+            if (this.floating_order_name) {
+                return super.getName(...arguments);
+            }
             if (this.isDirectSale) {
                 return _t("Direct Sale");
             }
@@ -59,6 +63,16 @@ patch(PosOrder.prototype, {
             }
         }
         return super.getName(...arguments);
+    },
+    getLinkedTable() {
+        return this.table_id;
+    },
+    get tableDuration() {
+        if (!this.getLinkedTable()) {
+            return null;
+        }
+        const endTime = this.state === "draft" ? luxon.DateTime.now() : this.date_order;
+        return formatDuration(this.create_date, endTime);
     },
     get isDirectSale() {
         return Boolean(
