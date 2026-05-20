@@ -32,11 +32,15 @@ class PaymentTransaction(models.Model):
         try:
             payment_data = self._send_api_request("POST", "/payments", json=payload)
         except ValidationError as error:
-            self._set_error(str(error))
+            self.with_context(
+                payment_safe_write=True  # API request failed; no concurrent write is possible
+            )._set_error(str(error))
             return {}
 
         # The provider reference is set now to allow fetching the payment status after redirection
-        self.provider_reference = payment_data.get("id")
+        self.with_context(
+            payment_safe_write=True  # No concurrent write is possible at payment initiation
+        ).provider_reference = payment_data.get("id")
 
         checkout_url = payment_data["_links"]["checkout"]["href"]
         return {
@@ -141,7 +145,7 @@ class PaymentTransaction(models.Model):
 
         payload = self._mollie_prepare_payment_request_payload()
         payment_data = self._send_api_request("POST", "/payments", json=payload)
-        self._process("mollie", payment_data)
+        self._record(payment_data)
 
     @api.model
     def _extract_reference(self, provider_code, payment_data):

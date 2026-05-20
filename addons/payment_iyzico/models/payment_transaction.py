@@ -36,7 +36,9 @@ class PaymentTransaction(models.Model):
                 "POST", "payment/iyzipos/checkoutform/initialize/auth/ecom", json=payload
             )
         except ValidationError as error:
-            self._set_error(str(error))
+            self.with_context(
+                payment_safe_write=True  # API request failed; no concurrent write is possible
+            )._set_error(str(error))
             return {}
 
         # Extract the payment link URL and params and embed them in the redirect form.

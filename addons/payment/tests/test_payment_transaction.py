@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 from odoo.tools import mute_logger
 
@@ -20,6 +20,14 @@ class TestPaymentTransaction(PaymentCommon):
         self.provider.state = "test"  # Will work with anything other than 'enabled'
         tx = self._create_transaction("redirect")
         self.assertFalse(tx.is_live)
+
+    def test_write_guard_prevents_writing_on_transactions(self):
+        tx = self._create_transaction("redirect")
+        self.assertRaises(UserError, tx.write, {})
+
+    def test_write_guard_can_be_bypassed(self):
+        tx = self._create_transaction("redirect")
+        self._assert_does_not_raise(UserError, tx.with_context(payment_safe_write=True).write, {})
 
     def test_capture_allowed_for_authorized_users(self):
         """Test that users who have access to a transaction can capture it."""
@@ -209,7 +217,7 @@ class TestPaymentTransaction(PaymentCommon):
             "odoo.addons.payment.models.payment_transaction.PaymentTransaction"
             "._update_source_transaction_state"
         ) as patched:
-            child_tx_1._set_done()
+            child_tx_1.with_context(payment_safe_write=True)._set_done()
             patched.assert_called_once()
 
     def test_voiding_child_tx_triggers_source_tx_state_update(self):
@@ -217,13 +225,13 @@ class TestPaymentTransaction(PaymentCommon):
         self.provider.capture_manually = True
         source_tx = self._create_transaction(flow="direct", state="authorized")
         child_tx_1 = source_tx._create_child_transaction(100)
-        child_tx_1._set_done()
+        self._update_transaction(child_tx_1, state="done")
         child_tx_2 = source_tx._create_child_transaction(source_tx.amount - 100)
         with patch(
             "odoo.addons.payment.models.payment_transaction.PaymentTransaction"
             "._update_source_transaction_state"
         ) as patched:
-            child_tx_2._set_canceled()
+            child_tx_2.with_context(payment_safe_write=True)._set_canceled()
             patched.assert_called_once()
 
     def test_capturing_partial_amount_leaves_source_tx_authorized(self):
@@ -231,7 +239,7 @@ class TestPaymentTransaction(PaymentCommon):
         self.provider.capture_manually = True
         source_tx = self._create_transaction(flow="direct", state="authorized")
         child_tx_1 = source_tx._create_child_transaction(100)
-        child_tx_1._set_done()
+        child_tx_1.with_context(payment_safe_write=True)._set_done()
         self.assertEqual(
             source_tx.state,
             "authorized",
@@ -244,15 +252,30 @@ class TestPaymentTransaction(PaymentCommon):
         self.provider.capture_manually = True
         source_tx = self._create_transaction(flow="direct", state="authorized")
         child_tx_1 = source_tx._create_child_transaction(100)
-        child_tx_1._set_done()
+        child_tx_1.with_context(payment_safe_write=True)._set_done()
         child_tx_2 = source_tx._create_child_transaction(source_tx.amount - 100)
-        child_tx_2._set_canceled()
+        child_tx_2.with_context(payment_safe_write=True)._set_canceled()
         self.assertEqual(
             source_tx.state,
             "done",
             msg="The whole amount of the source transaction has been processed, it's state is now "
             "'done'.",
         )
+
+    def test_recording_payment_data_registers_payload(self):
+        tx = self._create_transaction("redirect")
+        payload = {"key": "value"}
+        tx._record(payload)
+        payment_data = self.env["payment.data"].search([("transaction_id", "=", tx.id)])
+        self.assertEqual(len(payment_data), 1)
+        self.assertDictEqual(payment_data.payload, payload)
+
+    def test_recording_payment_data_triggers_processing_cron(self):
+        tx = self._create_transaction("redirect")
+        IrCron = self.registry["ir.cron"]
+        with patch.object(IrCron, "_trigger") as trigger_mock:
+            tx._record({"key", "value"})
+        self.assertEqual(trigger_mock.call_count, 1)
 
     def test_validate_amount_skips_validation_transactions(self):
         """Test that the amount validation is skipped for validation transactions."""
@@ -275,7 +298,7 @@ class TestPaymentTransaction(PaymentCommon):
                 "odoo.addons.payment.models.payment_transaction.PaymentTransaction._apply_updates"
             ) as apply_updates_mock,
         ):
-            tx._process("test", {})
+            tx._process({})
         self.assertEqual(apply_updates_mock.call_count, 1)
 
     def test_processing_sets_authorized_and_done_tx_to_error_on_invalid_amount(self):
@@ -284,24 +307,21 @@ class TestPaymentTransaction(PaymentCommon):
             tx = self._create_transaction(
                 "redirect", reference=f"Test {state}", state=state, amount=100
             )
-            with (
-                patch(
-                    "odoo.addons.payment.models.payment_transaction.PaymentTransaction"
-                    "._extract_amount_data",
-                    return_value={"amount": 10, "currency_code": "USD"},
-                ),
+            with patch(
+                "odoo.addons.payment.models.payment_transaction.PaymentTransaction"
+                "._extract_amount_data",
+                return_value={"amount": 10, "currency_code": "USD"},
             ):
-                tx._process("test", {})
+                tx.with_context(payment_safe_write=True)._process({})
             self.assertEqual(tx.state, "error")
 
     def test_processing_skips_amount_validation_for_non_authorized_and_done_states(self):
         for state in ["draft", "pending", "error", "cancel"]:
             tx = self._create_transaction("redirect", reference=f"Test {state}", state=state)
             with patch(
-                "odoo.addons.payment.models.payment_transaction.PaymentTransaction"
-                "._validate_amount",
+                "odoo.addons.payment.models.payment_transaction.PaymentTransaction._validate_amount"
             ) as validate_amount_mock:
-                tx._process("test", {})
+                tx._process({})
             self.assertEqual(validate_amount_mock.call_count, 0)
 
     def test_processing_tokenizes_validated_transaction(self):
@@ -324,7 +344,7 @@ class TestPaymentTransaction(PaymentCommon):
                     return_value={"provider_ref": "test"},
                 ),
             ):
-                tx._process("test", {})
+                tx.with_context(payment_safe_write=True)._process({})
             self.assertTrue(tx.token_id)
 
     def test_processing_only_tokenizes_when_requested(self):
@@ -340,18 +360,22 @@ class TestPaymentTransaction(PaymentCommon):
                 "odoo.addons.payment.models.payment_transaction.PaymentTransaction._tokenize"
             ) as tokenize_mock,
         ):
-            tx._process("test", {})
+            tx._process({})
         self.assertEqual(tokenize_mock.call_count, 0)
 
     @mute_logger("odoo.addons.payment.models.payment_transaction")
     def test_update_state_to_illegal_target_state(self):
         tx = self._create_transaction("redirect", state="done")
-        tx._update_state(["draft", "pending", "authorized"], "cancel", None)
+        tx.with_context(payment_safe_write=True)._update_state(
+            ["draft", "pending", "authorized"], "cancel", None
+        )
         self.assertEqual(tx.state, "done")
 
     def test_update_state_to_extra_allowed_state(self):
         tx = self._create_transaction("redirect", state="done")
-        tx._update_state(["draft", "pending", "authorized", "done"], "cancel", None)
+        tx.with_context(payment_safe_write=True)._update_state(
+            ["draft", "pending", "authorized", "done"], "cancel", None
+        )
         self.assertEqual(tx.state, "cancel")
 
     def test_updating_state_resets_post_processing_status(self):
@@ -359,12 +383,12 @@ class TestPaymentTransaction(PaymentCommon):
             self.skipTest("This test should not be run after account_payment is installed.")
 
         tx = self._create_transaction("redirect", state="draft")
-        tx._set_pending()
+        tx.with_context(payment_safe_write=True)._set_pending()
         self.assertFalse(tx.is_post_processed)
         tx._post_process()
         self.assertTrue(tx.is_post_processed)
 
-        tx._set_done()
+        tx.with_context(payment_safe_write=True)._set_done()
         self.assertFalse(tx.is_post_processed)
 
     def test_validate_amount_uses_payment_minor_unit(self):

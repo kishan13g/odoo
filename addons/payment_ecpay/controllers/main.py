@@ -44,7 +44,7 @@ class EcpayController(http.Controller):
             tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("ecpay", data)
             if tx_sudo:
                 self._verify_signature(data, tx_sudo)
-                tx_sudo._process("ecpay", data)
+                tx_sudo._record(data)
         return request.redirect("/payment/status")
 
     @http.route(
@@ -70,7 +70,7 @@ class EcpayController(http.Controller):
             tx_sudo = request.env["payment.transaction"].sudo()._search_by_reference("ecpay", data)
             if tx_sudo:
                 self._verify_signature(data, tx_sudo)
-                tx_sudo._process("ecpay", data)
+                tx_sudo._record(data)
         else:
             _logger.info(
                 "Received payment simulation notification from ECPay, skipping processing of the"

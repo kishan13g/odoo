@@ -99,7 +99,9 @@ class PaymentTransaction(models.Model):
         try:
             payment_link_data = self._send_api_request("POST", "payments", json=payload)
         except ValidationError as error:
-            self._set_error(str(error))
+            self.with_context(
+                payment_safe_write=True  # API request failed; no concurrent write is possible
+            )._set_error(str(error))
             return {}
 
         api_url = payment_link_data["link"]
@@ -125,12 +127,8 @@ class PaymentTransaction(models.Model):
             "redirect_url": urls.urljoin(base_url, FlutterwaveController._auth_return_url),
         }
 
-        try:
-            response_content = self._send_api_request("POST", "tokenized-charges", json=data)
-        except ValidationError as error:
-            self._set_error(str(error))
-        else:
-            self._process("flutterwave", response_content)
+        response_content = self._send_api_request("POST", "tokenized-charges", json=data)
+        self._record(response_content)
 
     @api.model
     def _extract_reference(self, provider_code, payment_data):

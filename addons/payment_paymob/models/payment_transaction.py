@@ -57,11 +57,15 @@ class PaymentTransaction(models.Model):
                 "POST", "/v1/intention/", json=payload, is_client_request=True
             )
         except ValidationError as error:
-            self._set_error(str(error))
+            self.with_context(
+                payment_safe_write=True  # API request failed; no concurrent write is possible
+            )._set_error(str(error))
             return {}
 
         # The provider reference is set to allow fetching the payment status after redirection.
-        self.provider_reference = payment_data.get("id")
+        self.with_context(
+            payment_safe_write=True  # No concurrent write is possible at payment initiation
+        ).provider_reference = payment_data.get("id")
         paymob_client_secret = payment_data.get("client_secret")
 
         paymob_url = self.provider_id._paymob_get_api_url()

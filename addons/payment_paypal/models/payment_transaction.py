@@ -41,7 +41,9 @@ class PaymentTransaction(models.Model):
                 "POST", "/v2/checkout/orders", json=payload, idempotency_key=idempotency_key
             )
         except ValidationError as e:
-            self._set_error(str(e))
+            self.with_context(
+                payment_safe_write=True  # API request failed; no concurrent write is possible
+            )._set_error(str(e))
             return {}
 
         return {"order_id": order_data["id"]}

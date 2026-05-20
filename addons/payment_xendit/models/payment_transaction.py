@@ -53,7 +53,9 @@ class PaymentTransaction(models.Model):
         try:
             invoice_data = self._send_api_request("POST", "v2/invoices", json=payload)
         except ValidationError as error:
-            self._set_error(str(error))
+            self.with_context(
+                payment_safe_write=True  # API request failed; no concurrent write is possible
+            )._set_error(str(error))
             return {}
 
         return {"api_url": invoice_data.get("invoice_url"), "http_method": "get"}
@@ -141,9 +143,11 @@ class PaymentTransaction(models.Model):
                 "POST", "credit_card_charges", json=payload
             )
         except ValidationError as error:
-            self._set_error(str(error))
+            self.with_context(
+                payment_safe_write=True  # API request failed; no concurrent write is possible
+            )._set_error(str(error))
         else:
-            self._process("xendit", charge_payment_data)
+            self._record(charge_payment_data)
 
     def _get_rounded_amount(self):
         decimal_places = const.CURRENCY_DECIMALS.get(
@@ -164,7 +168,8 @@ class PaymentTransaction(models.Model):
             return super()._apply_updates(payment_data)
 
         # Update the provider reference.
-        self.provider_reference = payment_data.get("id")
+        if provider_reference := payment_data.get("id"):
+            self.provider_reference = provider_reference
 
         # Update payment method.
         # If it's one of FPX Methods, assign the payment method as FPX automatically
