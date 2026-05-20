@@ -1,7 +1,6 @@
 import io
 import logging
 import sys
-import threading
 import time
 import typing
 from contextlib import suppress
@@ -19,10 +18,9 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import odoo
 import odoo.release
 from odoo.tools import config
-from odoo.tools.misc import real_time
 
 from .router import root
-from .server_log import http_log
+from .server_log import http_log, reset_thread_info
 
 if typing.TYPE_CHECKING:
     from collections.abc import Buffer
@@ -176,14 +174,7 @@ class HTTPSocket:
         return environ
 
     def process_request(self):
-        t0 = real_time()
-        current_thread = threading.current_thread()
-        current_thread.query_count = 0
-        current_thread.query_time = 0
-        current_thread.perf_t0 = t0
-        current_thread.cursor_mode = None
-        current_thread.rpc_model_method = None
-        current_thread.sess_id = None
+        reset_thread_info()
 
         # Receive the HTTP request
         try:

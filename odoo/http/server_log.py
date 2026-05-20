@@ -31,6 +31,7 @@ from .requestlib import DEFAULT_MAX_CONTENT_LENGTH, MAX_FORM_SIZE
 
 __all__ = (
     'http_log',
+    'reset_thread_info',
 )
 
 _HTTP_FORMAT = '%(remote_addr)s %(ident)s %(http_auth)s [%(date)s] "%(http_request_line)s" %(http_response_status)s %(http_response_body)s %(query_count)s %(query_time)s %(remaining_time)s %(cursor_mode)s'
@@ -64,31 +65,43 @@ _NO_BODY_STATUS = {
 }
 
 
+def reset_thread_info():
+    t0 = real_time()
+    current_thread = threading.current_thread()
+    current_thread.query_count = 0
+    current_thread.query_time = 0
+    current_thread.perf_t0 = t0
+    current_thread.cursor_mode = None
+    current_thread.rpc_model_method = None
+    current_thread.sess_id = None
+
+
 def http_log(
     level,
     msg,
     *args,
     req: h11.Request | None,
     res: h11.Response | None,
-    extra=frozendict(),
     **kwargs,
 ):
     if not _logger.isEnabledFor(level):
         return
 
+    extra = dict(_HTTP_EXTRA)
+
     now = time.time()
     real_now = real_time()
 
-    ct = threading.current_thread()
+    current_thread = threading.current_thread()
     thread_extra = {
-        'query_count': ct.query_count,
-        'query_time': ct.query_time,
-        'remaining_time': real_now - ct.perf_t0 - ct.query_time,
+        'query_count': current_thread.query_count,
+        'query_time': current_thread.query_time,
+        'remaining_time': real_now - current_thread.perf_t0 - current_thread.query_time,
         'date': format_date_time(now),
     }
-    if th_cursor_mode := ct.cursor_mode:
+    if th_cursor_mode := current_thread.cursor_mode:
         thread_extra['cursor_mode'] = th_cursor_mode
-    if th_sess_id := ct.sess_id:
+    if th_sess_id := current_thread.sess_id:
         thread_extra['ident'] = th_sess_id
 
     req_extra = {}
@@ -96,12 +109,12 @@ def http_log(
         req_extra['headers'] = req.headers
         req_extra['http_request_line'] = ((
             b'%(method)s %(target)s#%(rpc)s HTTP/%(version)s'
-            if ct.rpc_model_method else
+            if current_thread.rpc_model_method else
             b'%(method)s %(target)s HTTP/%(version)s'
         ) % {
             b'method': req.method if req else b'-',
             b'target': req.target if req else b'-',
-            b'rpc': ct.rpc_model_method,
+            b'rpc': current_thread.rpc_model_method,
             b'version': req.http_version if req else b'-',
         }).decode()
 
