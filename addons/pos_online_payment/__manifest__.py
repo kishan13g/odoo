@@ -7,7 +7,6 @@
     'data': [
         'views/res_config_settings_views.xml',
         'views/payment_transaction_views.xml',
-        'views/pos_payment_views.xml',
         'views/pos_payment_method_views.xml',
         'views/payment_portal_templates.xml',
         'views/account_payment_views.xml',

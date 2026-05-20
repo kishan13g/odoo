@@ -14,7 +14,7 @@ describe("delete button", () => {
         const paymentline = createPaymentLine(store, order, card);
 
         order.uiState.selected_paymentline_uuid = paymentline.uuid;
-        paymentline.online_account_payment_id = 1;
+        paymentline.account_payment_id = 1;
 
         await mountWithCleanup(PaymentScreenPaymentLines, {
             props: {
@@ -39,7 +39,7 @@ describe("delete button", () => {
         const paymentline = createPaymentLine(store, order, card);
 
         order.uiState.selected_paymentline_uuid = paymentline.uuid;
-        paymentline.online_account_payment_id = false;
+        paymentline.account_payment_id = false;
 
         await mountWithCleanup(PaymentScreenPaymentLines, {
             props: {

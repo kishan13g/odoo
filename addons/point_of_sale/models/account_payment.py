@@ -5,7 +5,8 @@ from odoo import models, fields, api
 
 
 class AccountPayment(models.Model):
-    _inherit = 'account.payment'
+    _name = 'account.payment'
+    _inherit = ['account.payment', 'pos.load.mixin']
 
     pos_payment_method_id = fields.Many2one('pos.payment.method', "POS Payment Method")
     force_outstanding_account_id = fields.Many2one("account.account", "Forced Outstanding Account", check_company=True)
@@ -33,3 +34,13 @@ class AccountPayment(models.Model):
             if sepa_ct and 'pos_payment' in self.env.context and sepa_ct.code not in res:
                 res.append(sepa_ct.code)
         return res
+
+    @api.model
+    def _load_pos_data_domain(self, data, config):
+        # No account.payments loaded by default.
+        # pos_sale overrides this to load payments linked to imported SOs.
+        return fields.Domain.FALSE
+
+    @api.model
+    def _load_pos_data_fields(self, config):
+        return ['name', 'move_id']

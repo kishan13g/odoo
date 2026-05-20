@@ -48,10 +48,18 @@ class PosOrder(models.Model):
 
     def action_pos_order_paid(self):
         res = super().action_pos_order_paid()
-        if any(p.payment_method_id._is_online_payment() for p in self.payment_ids):
+        payments = self.payment_ids
+        if any(p.payment_method_id._is_online_payment() for p in payments):
             sale_orders = self.lines.mapped('sale_order_origin_id')
             for so in sale_orders.filtered(lambda s: s.state in ('draft', 'sent')):
                 so.action_confirm()
+
+        sale_order_pm = self.config_id.sale_order_payment_method_id
+        # Link POS payment method on pre-paid account payments for sale order settlement payments.
+        payments.filtered(
+            lambda p: p.payment_method_id == sale_order_pm
+            and not p.account_payment_id.pos_payment_method_id
+        ).account_payment_id.pos_payment_method_id = sale_order_pm
         return res
 
     @api.model

@@ -7,6 +7,7 @@ from odoo.tools import format_date
 from odoo.addons.payment.tests.common import PaymentCommon
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
 import uuid
+from odoo.addons.pos_online_payment.tests.test_frontend import TestUi as TestPosOnlinePayment
 
 
 class TestPoSSale(TestPointOfSaleHttpCommon):
@@ -16,6 +17,7 @@ class TestPoSSale(TestPointOfSaleHttpCommon):
         cls.pos_user.write({
             'group_ids': [
                 (4, cls.env.ref('sales_team.group_sale_salesman_all_leads').id),
+                (4, cls.env.ref('account.group_account_invoice').id),
             ]
         })
 
@@ -1147,48 +1149,6 @@ class TestPoSSale(TestPointOfSaleHttpCommon):
         self.main_pos_config.open_ui()
         self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_selected_partner_quotation_loading', login="accountman")
 
-    def test_ecommerce_paid_order_is_hidden_in_pos(self):
-        """
-        Tests that a Sale Order fully paid via a payment.transaction (eCommerce)
-        does not appear in the list of orders fetched by the Point of Sale.
-        """
-        self.env.user.group_ids += self.quick_ref('sales_team.group_sale_salesman')
-        partner_1 = self.env['res.partner'].create({'name': 'A Test Partner 1'})
-        product_a = self.env['product.product'].create({
-            'name': 'Product A',
-            'available_in_pos': True,
-            'lst_price': 10.0,
-        })
-        sale_order = self.env['sale.order'].create({
-            'partner_id': partner_1.id,
-            'order_line': [(0, 0, {
-                'product_id': product_a.id,
-                'product_uom_qty': 2,
-                'price_unit': product_a.lst_price
-            })]
-        })
-        provider = self.env['payment.provider'].create({
-            'name': 'Test',
-            'code': 'none',
-        })
-        transaction = self.env['payment.transaction'].create({
-            'provider_id': provider.id,
-            'payment_method_id': self.env.ref('payment.payment_method_unknown').id,
-            'amount': sale_order.amount_total,
-            'currency_id': sale_order.currency_id.id,
-            'partner_id': sale_order.partner_id.id,
-            'sale_order_ids': [(6, 0, [sale_order.id])],
-        })
-        transaction._set_done()
-        sale_order.invalidate_recordset(['transaction_ids'])
-
-        self.assertEqual(
-            sale_order.amount_unpaid, 0.0,
-            "The amount_unpaid for the SO should be 0 after a successful transaction."
-        )
-        self.main_pos_config.open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_ecommerce_paid_order_is_hidden_in_pos', login="accountman")
-
     def test_ecommerce_unpaid_order_is_shown_in_pos(self):
         """
         Tests that a Sale Order fully paid via a payment.transaction (eCommerce)
@@ -1405,6 +1365,15 @@ class TestPoSSale(TestPointOfSaleHttpCommon):
 
 @tagged('post_install', '-at_install')
 class TestPoSSalePayment(TestPointOfSaleHttpCommon, PaymentCommon):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.pos_user.write({
+            'group_ids': [
+                (4, cls.env.ref('account.group_account_invoice').id),
+            ]
+        })
+        cls.enable_post_process_patcher = False
 
     def test_pos_settle_so_with_downpayment(self):
         """Ensure that the POS correctly handles Sale Orders where a down payment was processed
@@ -1495,3 +1464,39 @@ class TestPoSSalePayment(TestPointOfSaleHttpCommon, PaymentCommon):
         so_downpayment_lines = invoice.invoice_line_ids.filtered('is_downpayment')
         self.assertTrue(so_downpayment_lines.is_downpayment)
         self.assertEqual(so_downpayment_lines.account_id.id, account.id)
+
+
+@tagged('post_install', '-at_install')
+class TestPoSSaleOnlinePayment(TestPosOnlinePayment):
+    def test_pos_settle_pre_paid_so(self):
+        """Ensure that the POS correctly handles Sale Orders when it was already been paid."""
+        self.product_a.available_in_pos = True
+        sale_order = self.env['sale.order'].sudo().create({
+            'partner_id': self.partner_a.id,
+            'order_line': [(0, 0, {
+                'product_id': self.product_a.id,
+                'product_uom_qty': 1,
+                'price_unit': self.product_a.lst_price,
+            })],
+            'require_payment': True,
+            'prepayment_percent': 0.3,
+        })
+        # Online payment transaction
+        tx = self._create_transaction(
+            flow='direct',
+            amount=sale_order.amount_total,
+            sale_order_ids=[sale_order.id],
+            state='done',
+            reference='Test Transaction',
+        )
+        tx._post_process()
+        self.main_pos_config.open_ui()
+        self.assertEqual(sale_order.amount_unpaid, 0.0)
+        self.start_pos_tour('test_pos_settle_pre_paid_so', login='accountman')
+
+        pos_order = self.env['pos.order'].search([])
+        payment = pos_order.payment_ids
+        self.assertEqual(len(payment), 1)
+        self.assertTrue(payment.payment_method_id.use_sale_order_payment)
+        self.assertEqual(payment.payment_method_id.id, self.main_pos_config.sale_order_payment_method_id.id)
+        self.assertTrue(payment.account_payment_id.ids, sale_order.transaction_ids.payment_id.ids)
