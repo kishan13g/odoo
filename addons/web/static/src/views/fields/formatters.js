@@ -425,10 +425,19 @@ export function formatPercentage(value, options = {}) {
     const formatted = formatFloatNumber(value * 100, options);
     return `${formatted}${options.noSymbol ? "" : "%"}`;
 }
+<<<<<<< d31eb4b7659c6308042d2d28206115eb42858e60
 formatPercentage.extractOptions = ({ attrs, options }) => ({
     ...formatFloat.extractOptions({ attrs, options }),
     noSymbol: options.no_symbol,
 });
+||||||| c3adffa936cdb0c8314ea3ea95e1cd7b2dcc86b2
+formatPercentage.extractOptions = formatFloat.extractOptions;
+=======
+formatPercentage.extractOptions = ({options}) => ({
+    ...formatFloat.extractOptions,
+    trailingZeros: !(options.hide_trailing_zeros ?? true),
+});
+>>>>>>> e4be285c89c471dcf8ca7c10f4f1c92e97b89bce
 
 /**
  * Returns a string representing the value of the python properties field
