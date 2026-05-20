@@ -6,13 +6,20 @@ import {
 import { ProductNameAndDescriptionListRendererMixin } from "@product/product_name_and_description/product_name_and_description";
 import { registry } from "@web/core/registry";
 import { patch } from "@web/core/utils/patch";
+import { useSubEnv } from "@web/owl2/utils";
 
 export class ProductLabelSectionAndNoteListRender extends SectionAndNoteListRenderer {
     setup() {
         super.setup();
         this.descriptionColumn = "name";
-        this.productColumns = ["product_id", "product_template_id"];
+        this.productColumns = ["product_id"];
         this.conditionalColumns = ["product_id", "quantity", "product_uom_id"];
+
+        useSubEnv({
+            // super because we want to see actually enabled Columns, not the ones from our
+            // Product and Description logic
+            getActiveColumns: super.getActiveColumns.bind(this),
+        });
     }
 
     processAllColumn(allColumns, list) {
@@ -32,9 +39,8 @@ export class ProductLabelSectionAndNoteListRender extends SectionAndNoteListRend
                 column["optional"] = "show";
                 if (isBill && column["name"] === "product_id" && !isSelfBilling) {
                     column["optional"] = "hide";
-                }
-                else if (isInvoice && !isSaleInstalled) {
-                    column["optional"] =  "hide";
+                } else if (isInvoice && !isSaleInstalled) {
+                    column["optional"] = "hide";
                 }
             }
             return column;
@@ -48,7 +54,7 @@ export class ProductLabelSectionAndNoteListRender extends SectionAndNoteListRend
         }
         // The isCellReadonly method from the ListRenderer is used to determine the classes to apply to the cell.
         // We need this override to make sure some readonly classes are not applied to the cell if it is still editable.
-        let isReadonly = super.isCellReadonly(column, record);
+        const isReadonly = super.isCellReadonly(column, record);
         return (
             isReadonly
             && (["cancel", "posted"].includes(record.evalContext.parent.state)

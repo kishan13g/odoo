@@ -1235,6 +1235,7 @@
                                            'default_currency_id': currency_id or company_currency_id,
                                            'default_display_type': 'product',
                                            'quick_encoding_vals': quick_encoding_vals,
+                                           'from_invoice_tab': True,
                                        }" readonly="state != 'draft'"
                                        aggregated_fields="price_subtotal,price_total"
                                        options="{'hide_composition': True, 'hide_prices': True, 'subsections': True}">
@@ -1256,7 +1257,13 @@
                                                     and [('sale_ok', '=', True)]
                                                     or [('purchase_ok', '=', True)]
                                                "/>
-                                        <field name="name" widget="section_and_note_text" optional="show"/>
+                                        <field
+                                            name="name"
+                                            widget="account_label_text"
+                                            rows="1"
+                                            optional="show"
+                                            width="350px"
+                                        />
                                         <field name="account_id"
                                                context="{
                                                     'partner_id': partner_id,
@@ -1281,7 +1288,15 @@
                                                options="{'product_field': 'product_id', 'account_field': 'account_id', 'amount_field': 'price_subtotal'}"
                                                business_domain_compute="parent.move_type in ['out_invoice', 'out_refund', 'out_receipt'] and 'invoice' or parent.move_type in ['in_invoice', 'in_refund', 'in_receipt'] and 'bill' or 'general'"/>
                                         <field name="quantity" optional="conditional"/>
-                                        <field name="product_uom_id" groups="uom.group_uom" optional="conditional" width="92px" options="{'no_create': True, 'quantity_field': 'quantity'}" widget="many2one_uom"/>
+                                        <field
+                                            name="product_uom_id"
+                                            groups="uom.group_uom"
+                                            optional="conditional"
+                                            width="92px"
+                                            options="{'no_create': True, 'quantity_field': 'quantity'}"
+                                            domain="[('id', 'in', allowed_uom_ids)] if allowed_uom_ids else []"
+                                            widget="many2one_uom"
+                                        />
                                         <!-- /l10n_in_edi.test_edi_json -->
                                         <!-- required for @api.onchange('product_id') -->
                                         <field name="product_uom_id" column_invisible="True"/>
@@ -1351,7 +1366,12 @@
                                                                 <div class="text-muted">
                                                                     Quantity:
                                                                     <field name="quantity"/>
-                                                                    <field name="product_uom_id" groups="uom.group_uom" widget="many2one_uom"/>
+                                                                    <field
+                                                                        name="product_uom_id"
+                                                                        groups="uom.group_uom"
+                                                                        domain="[('id', 'in', allowed_uom_ids)] if allowed_uom_ids else []"
+                                                                        widget="many2one_uom"
+                                                                    />
                                                                 </div>
                                                                 <div class="text-muted">
                                                                     Unit Price:
@@ -1396,7 +1416,12 @@
                                                 <label for="name" string="Note" invisible="display_type != 'line_note'"/>
                                                 <field name="name" widget="text" nolabel="1"/>
                                                 <field name="quantity"/>
-                                                <field name="product_uom_id" groups="uom.group_uom" widget="many2one_uom"/>
+                                                <field
+                                                    name="product_uom_id"
+                                                    groups="uom.group_uom"
+                                                    domain="[('id', 'in', allowed_uom_ids)] if allowed_uom_ids else []"
+                                                    widget="many2one_uom"
+                                                />
                                                 <field name="price_unit"/>
                                                 <field name="discount" string="Disc.%"/>
                                             </group>
