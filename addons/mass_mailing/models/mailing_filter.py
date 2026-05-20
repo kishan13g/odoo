@@ -25,6 +25,7 @@ class MailingFilter(models.Model):
     mailing_model_id = fields.Many2one('ir.model', string='Recipients Model', required=True, ondelete='cascade', domain=[('is_mailing_enabled', '=', True)])
     mailing_model_name = fields.Char(string='Recipients Model Name', related='mailing_model_id.model')
     mailing_count = fields.Integer(string="Number of Mailing", compute="_compute_mailing_count")
+    recipient_count = fields.Integer(compute='_compute_recipient_count', string="Recipient Count")
 
     @api.constrains('mailing_domain', 'mailing_model_id')
     def _check_mailing_domain(self):
@@ -37,6 +38,25 @@ class MailingFilter(models.Model):
                     raise ValidationError(
                         _("The filter domain is not valid for this recipients.")
                     )
+
+    # ------------------------------------------------------
+    # COMPUTE
+    # ------------------------------------------------------
+
+    @api.depends('mailing_model_id', 'mailing_domain')
+    def _compute_recipient_count(self):
+        for record in self:
+            model = self.env[record.mailing_model_id.model]
+            record.recipient_count = model.search_count(literal_eval(record.mailing_domain))
+
+    @api.depends('recipient_count')
+    @api.depends_context('formatted_display_name')
+    def _compute_display_name(self):
+        for filter in self:
+            if self.env.context.get('formatted_display_name'):
+                filter.display_name = f"{filter.name}\t --{filter.recipient_count} {_('Recipients')}--"
+            else:
+                filter.display_name = filter.name
 
     def _compute_mailing_count(self):
         if self.ids:
