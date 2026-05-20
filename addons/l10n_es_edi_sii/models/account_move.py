@@ -2,10 +2,12 @@
 from collections import defaultdict, Counter
 import math
 
-from odoo import api, fields, models
+from odoo import api, fields, models, modules, tools
 from odoo.exceptions import LockError, UserError
 from odoo.tools.float_utils import float_round
 from markupsafe import Markup
+
+L10N_ES_SII_MAX_BATCH_SIZE = 1000
 
 
 class AccountMove(models.Model):
@@ -143,47 +145,91 @@ class AccountMove(models.Model):
             'tag': 'soft_reload',
         }
 
+    def action_l10n_es_sii_send_in_batch(self):
+        """ Groups selected invoices, chunks them, and sends them to SII via batched payloads. """
+        moves_to_process = self.filtered(lambda m: m.l10n_es_edi_is_required and m.state == 'posted')
+        batches = moves_to_process.grouped(lambda m: (m.company_id, m.is_sale_document(), bool(m.l10n_es_edi_csv)))
+
+        result = True
+        for batch_moves in batches.values():
+            for i in range(0, len(batch_moves), L10N_ES_SII_MAX_BATCH_SIZE):
+                chunk = batch_moves[i:i + L10N_ES_SII_MAX_BATCH_SIZE]
+                result = chunk._send_l10n_es_sii_document_batch(allow_raising_lock=False) and result
+
+                if not tools.config['test_enable'] and not modules.module.current_test:
+                    self.env.cr.commit()
+        return result
+
     # -------------------------------------------------------------------------
     # BUSINESS LOGIC
     # -------------------------------------------------------------------------
 
     def _send_l10n_es_sii_document(self, cancel=False):
-        """ Creates doc, calls webservice and updates states. """
-        self.ensure_one()
+        """ Groups moves and passes them to the batch engine. """
+        if not self:
+            return True
 
-        # Avoid the move to be sent if it is being modified by a parallel transaction (for example reset to draft)
-        # It will also avoid the move to be sent by different parallel transactions
+        batches = self.grouped(lambda m: (m.company_id, m.is_sale_document(), not cancel and m.l10n_es_edi_csv))
         self._l10n_es_sii_lock_move()
 
+        result = True
+        for moves in batches.values():
+            result = moves._send_l10n_es_sii_document_batch(cancel=cancel) and result
+        return result
+
+    def _send_l10n_es_sii_document_batch(self, cancel=False, allow_raising_lock=True):
+        """ Creates docs, calls webservice, updates states, and retries 1117 errors. """
         target_state = 'to_cancel' if cancel else 'to_send'
+        document_ids = set()
+        move_ids_to_send = set()
 
-        document = self.l10n_es_edi_sii_document_ids.filtered(lambda d: d.state == target_state)[:1]
-        if not document:
-            document = self.env['l10n_es_edi_sii.document'].sudo().create({
-                'move_id': self.id,
-                'state': target_state,
-            })
+        if allow_raising_lock:
+            self._l10n_es_sii_lock_move()
+            locked_moves = self
+        else:
+            locked_moves = self.try_lock_for_update()
+            if not locked_moves:
+                return False
 
-        errors = self._l10n_es_sii_check_move_configuration()
-        if errors:
-            document.sudo().write({
-                'response_message': Markup("%s<br/>%s") % (
-                    self.env._("Invalid invoice configuration:"),
-                    Markup("<br/>").join(errors)
-                )
-            })
+        for move in locked_moves:
+            document = move.l10n_es_edi_sii_document_ids.filtered(lambda d: d.state == target_state)[:1]
+            if not document:
+                document = self.env['l10n_es_edi_sii.document'].sudo().create({
+                    'move_id': move.id,
+                    'state': target_state,
+                })
+            errors = move._l10n_es_sii_check_move_configuration()
+            if errors:
+                document.sudo().write({
+                    'response_message': Markup("%s<br/>%s") % (
+                        self.env._("Invalid invoice configuration:"),
+                        Markup("<br/>").join(errors)
+                    )
+                })
+                continue
+            document_ids.add(document.id)
+            move_ids_to_send.add(move.id)
+
+        moves_to_send = locked_moves.filtered(lambda m: m.id in move_ids_to_send)
+        documents = moves_to_send.l10n_es_edi_sii_document_ids.filtered(lambda d: d.id in document_ids)
+
+        if not documents:
             return False
 
-        communication_type = self.l10n_es_edi_csv and not cancel and 'A1' or 'A0'
-        info_list = self._l10n_es_edi_get_invoices_info()
+        communication_type = moves_to_send[:1].l10n_es_edi_csv and not cancel and 'A1' or 'A0'
+        info_list = moves_to_send._l10n_es_edi_get_invoices_info()
 
-        # Trigger the document model to handle the actual sending
-        result = document._post_to_web_service(info_list, communication_type)
+        results = documents._post_to_web_service(info_list, communication_type)
 
-        # Retry logic for 1117
-        if result and result.get('error_1117') and not self.env.context.get('error_1117'):
-            document.sudo().unlink()
-            return self.with_context(error_1117=True)._send_l10n_es_sii_document(cancel=cancel)
+        docs_ids_to_retry_1117 = [
+            doc.id for doc, res in results.items() if res.get('error_1117')
+        ]
+
+        if docs_ids_to_retry_1117 and not self.env.context.get('error_1117'):
+            docs_to_retry_1117 = self.env['l10n_es_edi_sii.document'].browse(docs_ids_to_retry_1117)
+            moves_to_retry = docs_to_retry_1117.move_id
+
+            return moves_to_retry.with_context(error_1117=True)._send_l10n_es_sii_document_batch(cancel=cancel, allow_raising_lock=allow_raising_lock)
 
         return True
 
@@ -231,9 +277,6 @@ class AccountMove(models.Model):
         all_taxes = lines.tax_ids.flatten_taxes_hierarchy()
         is_foreign = self.commercial_partner_id._l10n_es_is_foreign()
 
-        all_taxes = lines.tax_ids.flatten_taxes_hierarchy()
-        is_foreign = self.commercial_partner_id._l10n_es_is_foreign()
-
         if self.is_outbound() and is_foreign and all_taxes and not any(t.tax_scope for t in all_taxes):
             errors.append(
                 self.env._(
@@ -245,12 +288,12 @@ class AccountMove(models.Model):
         return errors
 
     def _l10n_es_edi_get_invoices_info(self):
+        return [move._l10n_es_edi_get_invoice_info() for move in self]
+
+    def _l10n_es_edi_get_invoice_info(self):
+        self.ensure_one()
         if not self.l10n_es_registration_date:
             self.l10n_es_registration_date = fields.Date.context_today(self)
-
-        info_list = []
-        com_partner = self.commercial_partner_id
-        is_simplified = self.l10n_es_is_simplified
 
         info = {
             'PeriodoLiquidacion': {
@@ -261,6 +304,9 @@ class AccountMove(models.Model):
                 'FechaExpedicionFacturaEmisor': self.invoice_date.strftime('%d-%m-%Y'),
             },
         }
+
+        com_partner = self.commercial_partner_id
+        is_simplified = self.l10n_es_is_simplified
 
         if self.is_sale_document():
             invoice_node = info['FacturaExpedida'] = {}
@@ -422,8 +468,7 @@ class AccountMove(models.Model):
             )
             invoice_node['CuotaDeducible'] = float_round(sign * total_deductible, 2)
 
-        info_list.append(info)
-        return info_list
+        return info
 
     def _l10n_es_edi_get_invoices_tax_details_info(self, filter_invl_to_apply=None):
         def grouping_key_generator(base_line, tax_data):
