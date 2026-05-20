@@ -1071,6 +1071,17 @@ class HrLeaveAllocation(models.Model):
     # Messaging methods
     ####################################################
 
+    def _track_template_parameters(self, tracked_fields):
+        res = super()._track_template_parameters(tracked_fields)
+        allocation = self[0]
+        if 'state' in tracked_fields and allocation.state == 'validate':
+            res['state'] = (self.env.ref('hr_holidays.mail_template_allocation_confirmed'), {
+                'auto_delete_keep_log': False,
+                'subtype_id': self.env['ir.model.data']._xmlid_to_res_id('mail.mt_note'),
+                'email_layout_xmlid': 'mail.mail_notification_light',
+            })
+        return res
+
     def _track_log_get_default_subtype(self, track_init_values):
         if 'state' in track_init_values and self.state == 'validate':
             allocation_notif_subtype_id = self.work_entry_type_id.allocation_notif_subtype_id
