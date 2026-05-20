@@ -2,10 +2,24 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import json
+import operator as py_operator
+from collections import defaultdict
 
 from odoo import _, api, fields, models, tools
 from odoo.exceptions import UserError
 from odoo.fields import Domain
+from odoo.tools.float_utils import float_round
+
+PY_OPERATORS = {
+    '>': py_operator.gt,
+    '<': py_operator.lt,
+    '>=': py_operator.ge,
+    '<=': py_operator.le,
+    '=': py_operator.eq,
+    '!=': py_operator.ne,
+    'in': lambda elem, container: elem in container,
+    'not in': lambda elem, container: elem not in container,
+}
 
 
 class MailingContact(models.Model):
@@ -49,6 +63,15 @@ class MailingContact(models.Model):
         compute='_compute_opt_out', search='_search_opt_out',
         help='Opt out flag for a specific mailing list. '
              'This field should not be used in a view without a unique and active mailing list context.')
+    mailing_count = fields.Integer(string="Number of Mailing", compute="_compute_mailing_count")
+    received_ratio = fields.Float(compute="_compute_statistics", string='Received Ratio')
+    opened_ratio = fields.Float(compute="_compute_statistics", string='Opened Ratio')
+    replied_ratio = fields.Float(compute="_compute_statistics", string='Replied Ratio')
+    clicks_ratio = fields.Float(compute="_compute_clicks_ratio", string="Clicks Ratio")
+    # Traces dates
+    last_opened_datetime = fields.Datetime('Last Opened On')
+    last_clicked_datetime = fields.Datetime('Last Clicked On')
+    last_replied_datetime = fields.Datetime('Last Replied On')
 
     @api.model
     def fields_get(self, allfields=None, attributes=None):
@@ -92,6 +115,53 @@ class MailingContact(models.Model):
         else:
             for record in self:
                 record.opt_out = False
+
+    def _compute_mailing_count(self):
+        grouped_contacts_mailing_count = dict(self.env['mailing.trace']._read_group(
+            domain=[
+                ('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids),
+                ('sent_datetime', '!=', False)],
+            groupby=['res_id'],
+            aggregates=['__count']))
+        for contact in self:
+            contact.mailing_count = grouped_contacts_mailing_count.get(contact.id, 0)
+
+    def _compute_clicks_ratio(self):
+        grouped_mailings = dict(self.env['mailing.trace']._read_group(
+            domain=[('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids)],
+            groupby=[('res_id')],
+            aggregates=[('id:count_distinct')]
+        ))
+        grouped_clicks = dict(self.env['link.tracker.click']._read_group(
+            domain=[('mailing_trace_id.model', '=', 'mailing.contact'), ('mailing_trace_id.res_id', 'in', self.ids)],
+            groupby=[('mailing_trace_id.res_id')],
+            aggregates=[('id:count_distinct')]
+        ))
+        for contact in self:
+            contact.clicks_ratio = float_round(100 * grouped_clicks.get(contact.id, 0) / grouped_mailings.get(contact.id, 1), precision_digits=2)
+
+    def _compute_statistics(self):
+        """ Compute the mailing statistics for the mailing contact """
+        result = self.env["mailing.trace"].sudo()._read_group(
+            [('res_id', 'in', self.ids)],
+            ['email', 'trace_status'],
+            ['__count'])
+
+        result_per_contact = defaultdict(lambda: defaultdict(int))
+        for email, trace_status, count in result:
+            result_per_contact[email][trace_status] = count
+
+        for contact in self:
+            line = result_per_contact[contact.email]
+            expected = sum(line.values())
+            delivered = line['sent'] + line['open'] + line['reply']
+            opened = line['open'] + line['reply']
+            failed = line['error'] + line['bounce']
+            total = (expected - line['cancel']) or 1
+            total_no_error = (expected - line['cancel'] - failed) or 1
+            contact.received_ratio = float_round(100.0 * delivered / total, precision_digits=2)
+            contact.opened_ratio = float_round(100.0 * opened / total_no_error, precision_digits=2)
+            contact.replied_ratio = float_round(100.0 * line['reply'] / total_no_error, precision_digits=2)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -179,7 +249,7 @@ class MailingContact(models.Model):
         return action
 
     def action_open_base_import(self):
-        """Open the base import wizard to import mailing list contacts with a xlsx file."""
+        """Open the base import wizard to import mailing contacts with a xlsx file."""
 
         return {
             'type': 'ir.actions.client',
@@ -191,10 +261,66 @@ class MailingContact(models.Model):
             },
         }
 
+    def action_view_mailings(self):
+        self.ensure_one()
+        traces = self.env['mailing.trace'].search([
+            ('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids),
+            ('sent_datetime', '!=', False)])
+        action = self.env["ir.actions.actions"]._for_xml_id('mass_mailing.mailing_mailing_action_mail')
+        action['domain'] = [('id', 'in', traces.mapped('mass_mailing_id').ids)]
+        return action
+
+    def action_view_received(self):
+        self.ensure_one()
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('res_id', '=', self.id), 'delivered')
+
+    def action_view_opened(self):
+        self.ensure_one()
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('res_id', '=', self.id), 'open')
+
+    def action_view_replied(self):
+        self.ensure_one()
+        return self.env['mailing.trace']._action_view_mailing_statistics_filtered(Domain('res_id', '=', self.id), 'reply')
+
+    def action_view_clicked(self):
+        self.ensure_one()
+        return self.env['link.tracker.click']._action_view_mailing_statistics(Domain('mailing_trace_id.res_id', '=', self.id))
+
+    # ------------------------------------------------------------
+    # TRACKING
+    # ------------------------------------------------------------
+
+    def set_replied(self, trace_domain):
+        """Update both the last_replied_datetime and the last_opened_datetime, as
+        a click implies open."""
+        res_ids = self.env['mailing.trace'].search(trace_domain).mapped('res_id')
+        contacts = self.env['mailing.contact'].search([('id', 'in', res_ids)])
+        contacts.write({
+            'last_replied_datetime': fields.Datetime.now(),
+            'last_opened_datetime': fields.Datetime.now()}
+        )
+
+    def set_opened(self, trace_domain):
+        res_ids = self.env['mailing.trace'].search(trace_domain).mapped('res_id')
+        contacts = self.env['mailing.contact'].search([('id', 'in', res_ids)])
+        contacts.write({
+            'last_opened_datetime': fields.Datetime.now()}
+        )
+
+    def set_clicked(self, trace_domain):
+        """Update both the last_clicked_datetime and the last_opened_datetime, as
+        a click implies open."""
+        res_ids = self.env['mailing.trace'].search(trace_domain).mapped('res_id')
+        contacts = self.env['mailing.contact'].search([('id', 'in', res_ids)])
+        contacts.write({
+            'last_clicked_datetime': fields.Datetime.now(),
+            'last_opened_datetime': fields.Datetime.now()}
+        )
+
     @api.model
     def get_import_templates(self):
         return [{
-            'label': _('Template for Mailing List Contacts'),
+            'label': _('Template for Mailing Contacts'),
             'template': '/mass_mailing/static/xls/mailing_contact.xls'
         }]
 
