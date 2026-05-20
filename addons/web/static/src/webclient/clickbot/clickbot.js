@@ -50,6 +50,7 @@ function setup(light, currentState) {
     document.body.appendChild(stopButton);
 
     env.bus.addEventListener("ACTION_MANAGER:UI-UPDATED", uiUpdate);
+    env.bus.addEventListener("ACTION_MANAGER:UPDATE-UI", updateUI);
     rpcBus.addEventListener("RPC:REQUEST", onRPCRequest);
     rpcBus.addEventListener("RPC:RESPONSE", onRPCResponse);
     isEnterprise = odoo.info && odoo.info.isEnterprise;
@@ -91,9 +92,14 @@ function uiUpdate() {
     actionCount++;
 }
 
+function updateUI() {
+    actionCount++;
+}
+
 function cleanup() {
     browser.localStorage.removeItem("running.clickbot");
     env.bus.removeEventListener("ACTION_MANAGER:UI-UPDATED", uiUpdate);
+    env.bus.removeEventListener("ACTION_MANAGER:UPDATE-UI", updateUI);
     rpcBus.removeEventListener("RPC:REQUEST", onRPCRequest);
     rpcBus.removeEventListener("RPC:RESPONSE", onRPCResponse);
     const stopButton = document.getElementById("stop-clickbot");
@@ -146,6 +152,9 @@ async function waitForCondition(stopCondition) {
     function hasPendingRPC() {
         return Object.keys(calledRPC).length > 0;
     }
+    function hasPendingUIUpdate() {
+        return actionCount > 0;
+    }
     function hasScheduledTask() {
         let size = 0;
         for (const app of App.apps) {
@@ -168,7 +177,13 @@ async function waitForCondition(stopCondition) {
         return false;
     }
 
-    while (errorDialog() || !stopCondition() || hasPendingRPC() || hasScheduledTask()) {
+    while (
+        errorDialog() ||
+        !stopCondition() ||
+        hasPendingRPC() ||
+        hasScheduledTask() ||
+        hasPendingUIUpdate()
+    ) {
         if (timeLimit <= 0) {
             let msg = `Timeout, the clicked element took more than ${
                 initialTime / 1000
@@ -413,7 +428,6 @@ async function testMenuItem(element) {
     }
     browser.console.log(`Testing menu ${menuDescription}`);
     state.testedMenus.push(menu);
-    const startActionCount = actionCount;
     await triggerClick(element, `menu item "${element.innerText.trim()}"`);
     try {
         let isModal = false;
@@ -424,7 +438,7 @@ async function testMenuItem(element) {
                 state.testedModals++;
                 return true;
             } else {
-                return startActionCount !== actionCount;
+                return true;
             }
         });
         if (isModal) {
