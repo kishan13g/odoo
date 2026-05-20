@@ -2,9 +2,36 @@
 
 from odoo import http
 from odoo.http import request
+from odoo.exceptions import AccessError
+from odoo.addons.web.controllers.webclient import WebClient
 
 
-class WebsiteBackend(http.Controller):
+def _request_update_context_website_id(env, website_id):
+    if not website_id:
+        return
+
+    error_msg = env._("You do not have access to that website.")
+    try:
+        website_id = int(website_id)
+    except (TypeError, ValueError):
+        raise AccessError(error_msg)
+
+    if website_id not in env['website'].get_all().ids:
+        raise AccessError(error_msg)
+
+    if (website_id not in (env.context.get('website_id'), env.context.get('fallback_website_id'))
+        and not (
+            (user := env.user or env['res.users'].sudo().browse(request.session.uid))
+            and user.has_group('website.group_multi_website')
+            and user.has_group('website.group_website_restricted_editor')
+        )
+    ):
+        raise AccessError(error_msg)
+
+    request.update_context(website_id=website_id)
+
+
+class WebsiteBackend(WebClient):
 
     @http.route('/website/fetch_dashboard_data', type="jsonrpc", auth='user', readonly=True)
     def fetch_dashboard_data(self, website_id):
@@ -32,5 +59,12 @@ class WebsiteBackend(http.Controller):
         return dashboard_data
 
     @http.route('/website/iframefallback', type="http", auth='user', website=True, readonly=True)
-    def get_iframe_fallback(self):
+    def get_iframe_fallback(self, website_id=None):
+        _request_update_context_website_id(self.env, website_id)
         return request.render('website.iframefallback')
+
+    @http.route()
+    def bundle(self, bundle_name, website_id=None, **bundle_params):
+        if website_id and int(website_id) in request.env['website'].get_all().ids:
+            request.update_context(website_id=int(website_id))
+        return super().bundle(bundle_name, **bundle_params)

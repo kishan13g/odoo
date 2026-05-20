@@ -261,10 +261,6 @@ class AssetsBundle(object):
 
         attachment_id = [r[0] for r in self.env.cr.fetchall()]
 
-        print('')
-        print('   ', attachment_id)
-        print('')
-
         if not attachment_id and not ignore_version:
             fallback_url_pattern = self.get_asset_url(
                 unique=unique,
@@ -338,10 +334,6 @@ class AssetsBundle(object):
         if website_id := self.env.context.get('website_id'):
             values['website_id'] = website_id
         attachment = ira.with_user(SUPERUSER_ID).create(values)
-
-        print('')
-        print('   save_attachment', url)
-        print('')
 
         _logger.info('Generating a new asset bundle attachment %s (id:%s)', attachment.url, attachment.id)
 
