@@ -232,15 +232,21 @@ class PurchaseOrderLine(models.Model):
         move_dests = self.move_dest_ids or self.move_ids.move_dest_ids
         move_dests = move_dests.filtered(lambda m: m.state != 'cancel' and not m._is_purchase_return())
 
+        qty_to_push = self.product_qty - qty
+        move_dests_initial_demand = self._get_move_dests_initial_demand(move_dests)
         if not move_dests:
             qty_to_attach = 0
-            qty_to_push = self.product_qty - qty
         else:
-            move_dests_initial_demand = self._get_move_dests_initial_demand(move_dests)
             qty_to_attach = move_dests_initial_demand - qty
-            qty_to_push = self.product_qty - move_dests_initial_demand
 
+<<<<<<< 3b1f39c5a309090dec42a2ef7d5f3aab32d8fcb5
         if self.product_uom_id.compare(qty_to_attach, 0.0) > 0:
+||||||| c58e451ac39ca85192377611f3f55dd12d2e15b4
+        if float_compare(qty_to_attach, 0.0, precision_rounding=self.product_uom_id.rounding) > 0:
+=======
+        if float_compare(qty_to_attach, 0.0, precision_rounding=self.product_uom_id.rounding) > 0:
+            qty_to_push = self.product_qty - move_dests_initial_demand
+>>>>>>> fbf368201d38ac109003a522592d85328db0c388
             product_uom_qty, product_uom = self.product_uom_id._adjust_uom_quantities(qty_to_attach, self.product_id.uom_id)
             res.append(self._prepare_stock_move_vals(picking, price_unit, product_uom_qty, product_uom))
         if not self.product_uom_id.is_zero(qty_to_push):
