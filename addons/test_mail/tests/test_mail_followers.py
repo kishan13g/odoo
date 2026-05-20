@@ -295,7 +295,7 @@ class AdvancedFollowersTest(MailCommon):
 
         # mail.test.track subtypes (aka: task records)
         cls.sub_track_1 = Subtype.create({
-            'name': 'Track (with child relation) 1', 'default': False,
+            'name': 'Track (with child relation) 1', 'default': False, 'internal': False,
             'res_model': 'mail.test.track'
         })
         cls.sub_track_2 = Subtype.create({
@@ -321,7 +321,7 @@ class AdvancedFollowersTest(MailCommon):
             'res_model': 'mail.test.container'
         })
         cls.umb_def = Subtype.create({
-            'name': 'Container Default', 'default': True,
+            'name': 'Container Default', 'default': True, 'internal': False,
             'res_model': 'mail.test.container'
         })
         cls.umb_def_int = Subtype.create({
@@ -330,7 +330,8 @@ class AdvancedFollowersTest(MailCommon):
         })
         # -> subtypes for auto subscription from container to sub records
         cls.umb_autosub_def = Subtype.create({
-            'name': 'Container AutoSub (default)', 'default': True, 'res_model': 'mail.test.container',
+            'name': 'Container AutoSub (default)', 'default': True, 'internal': False,
+            'res_model': 'mail.test.container',
             'parent_id': cls.sub_track_1.id, 'relation_field': 'container_id'
         })
         cls.umb_autosub_nodef = Subtype.create({
