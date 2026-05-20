@@ -143,10 +143,9 @@ class StockPickingBatch(models.Model):
     @api.depends('state', 'move_ids', 'picking_type_id')
     def _compute_show_allocation(self):
         self.show_allocation = False
-        if not self.env.user.has_group('stock.group_reception_report'):
-            return
         for batch in self:
-            batch.show_allocation = batch.picking_ids._get_show_allocation(batch.picking_type_id)
+            if batch.picking_type_id.auto_show_reception_report:
+                batch.show_allocation = batch.picking_ids._get_show_allocation(batch.picking_type_id)
 
     @api.depends('picking_ids', 'picking_ids.state')
     def _compute_state(self):
@@ -298,6 +297,9 @@ class StockPickingBatch(models.Model):
         self.ensure_one()
         if self.state not in ('done', 'cancel'):
             return self.move_line_ids.action_put_in_pack(package_id=package_id, package_type_id=package_type_id, package_name=package_name)
+
+    def action_view_allocation_report(self):
+        return self.env["ir.actions.actions"]._for_xml_id("stock.allocation_report_action")
 
     def action_view_reception_report(self):
         action = self.picking_ids[0].action_view_reception_report()

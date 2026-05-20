@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="stock.AllocationReport.ProductLine">
+        <t t-set="rowspan" t-value="this.needs.length"/>
+        <t t-set="outLine" t-value="rowspan >= 1 ? this.needs[0] : false"/>
+        <tr class="border">
+            <td class="border-end py-4" t-att-rowspan="rowspan or false">
+                <div class="fs-3 mb-2 w-100 text-center">
+                    <t t-out="name"/>
+                    <button class="btn btn-link fa fa-area-chart"
+                            t-on-click="() => this.onClickForecast()"
+                            name="forecasted_report_link"/>
+                </div>
+                <div class="fs-2 fw-bold w-100 text-center">
+                    <t t-out="totalQty"/> <t t-if="props.showUom" t-out="uom.display_name"/>
+                </div>
+            </td>
+            <t t-if="outLine">
+                <OutLine t-props="getOutLineProps(outLine)"/>
+            </t>
+            <t t-else="">
+                <td class="p-3" colspan="5">No allocation need found.</td>
+            </t>
+        </tr>
+        <t t-foreach="this.needs" t-as="outLine" t-key="outLine_index">
+            <tr t-if="outLine_index > 0" class="border">
+                <OutLine t-props="getOutLineProps(outLine)"/>
+            </tr>
+        </t>
+        <tr style="height: 2em;"/>
+    </t>
+</templates>
