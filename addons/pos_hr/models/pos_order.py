@@ -18,4 +18,5 @@ class PosOrder(models.Model):
                 order.cashier = order.user_id.name
 
     def _prepare_pos_log(self, body):
-        return super()._prepare_pos_log(body) + Markup("<br/>") + _("Cashier %s", self.cashier)
+        cashier = self.session_id.employee_id.name if self.session_id.employee_id else self.cashier
+        return super()._prepare_pos_log(body) + Markup("<br/>") + _("Cashier %s", cashier)
