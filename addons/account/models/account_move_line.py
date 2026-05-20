@@ -1696,12 +1696,12 @@ class AccountMoveLine(models.Model):
                 if account_type == 'liability_payable':
                     raise UserError(_("Account %s is of payable type, but is used in a sale operation.", line.account_id.code))
                 if (line.display_type == 'payment_term') ^ (account_type == 'asset_receivable'):
-                    raise UserError(_("Any journal item on a receivable account must have a due date and vice versa."))
+                    raise UserError(_("Any journal item on a receivable account must have a due date and vice versa. Account: %s", line.account_id.display_name))
             if line.move_id.is_purchase_document(include_receipts=True):
                 if account_type == 'asset_receivable':
                     raise UserError(_("Account %s is of receivable type, but is used in a purchase operation.", line.account_id.code))
                 if (line.display_type == 'payment_term') ^ (account_type == 'liability_payable'):
-                    raise UserError(_("Any journal item on a payable account must have a due date and vice versa."))
+                    raise UserError(_("Any journal item on a payable account must have a due date and vice versa. Account: %s", line.account_id.display_name))
 
     def _affect_tax_report(self):
         self.ensure_one()
