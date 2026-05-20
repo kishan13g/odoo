@@ -11,6 +11,13 @@
         </BuilderSelect>
     </BuilderRow>
     <FormActionFieldsOption activeForm="this.state.activeForm"/>
+    <BuilderRow label.translate="Sharable">
+        <BuilderCheckbox action="'toggleSharable'" preview="false"/>
+    </BuilderRow>
+    <BuilderRow t-if="this.state.sharable" label.translate="Sharable Link">
+        <input type="text" class="o-hb-input-base" readonly="readonly" t-att-value="this.state.sharableUrl"/>
+        <BuilderButton action="'copySharableLink'" icon="'fa-clipboard'" title.translate="Copy Link" preview="false"/>
+    </BuilderRow>
     <BuilderRow label.translate="Marked Fields" tooltip.translate="Add an icon to the labels of required or optional fields">
         <BuilderSelect id="'field_mark_select'" action="'updateLabelsMark'">
             <BuilderSelectItem classAction="''">None</BuilderSelectItem>
@@ -138,6 +145,10 @@
                 </t>
             </t>
         </BuilderSelect>
+    </BuilderRow>
+    <BuilderRow label.translate="Field Name">
+        <input type="text" class="o-hb-input-base" readonly="readonly" t-att-value="this.domState.fieldName"/>
+        <BuilderButton action="'copyFieldName'" icon="'fa-clipboard'" title.translate="Copy Field Name" preview="false"/>
     </BuilderRow>
     <BuilderRow label.translate="Input Type">
         <BuilderSelect t-if="!this.domState.elClassList.includes('s_website_form_custom') and ['char', 'email', 'tel', 'url'].includes(this.domState.elDataset.type) and !this.domState.elClassList.includes('s_website_form_model_required')"
