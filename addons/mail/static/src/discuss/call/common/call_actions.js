@@ -42,7 +42,7 @@ export const muteAction = {
                 : CALL_ICON_MUTED
             : "fa fa-microphone",
     hotkey: "shift+m",
-    onSelected: ({ store }) => store.rtc.toggleMicrophone(),
+    onSelected: ({ owner, store }) => store.rtc.toggleMicrophone({ context: owner }),
     sequence: 10,
     sequenceGroup: 100,
     tags: ({ action, store }) => {
@@ -103,7 +103,8 @@ export const cameraOnAction = {
             : _t("Turn camera on"),
     isActive: ({ store }) => store.rtc.selfSession?.is_camera_on,
     icon: "fa fa-video-camera",
-    onSelected: ({ owner, store }) => store.rtc.toggleVideo("camera", { env: owner.env }),
+    onSelected: ({ owner, store }) =>
+        store.rtc.toggleVideo("camera", { context: owner, env: owner.env }),
     sequence: 10,
     sequenceGroup: 120,
     tags: ({ action, store, channel }) => {

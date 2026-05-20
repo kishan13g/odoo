@@ -168,7 +168,11 @@ registerComposerAction("start-poll", {
         return ["channel", "group"].includes(composer.targetThread?.channel?.channel_type);
     },
     onSelected: ({ composer, owner }) =>
-        owner.dialogService.add(CreatePollDialog, { thread: composer.targetThread }),
+        owner.dialogService.add(
+            CreatePollDialog,
+            { thread: composer.targetThread },
+            { context: owner }
+        ),
     setup: ({ owner }) => {
         owner.dialogService = useService("dialog");
     },

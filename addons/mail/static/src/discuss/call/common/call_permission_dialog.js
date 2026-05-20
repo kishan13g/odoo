@@ -1,4 +1,5 @@
 import { Component } from "@odoo/owl";
+import { useRef } from "@web/owl2/utils";
 import { _t } from "@web/core/l10n/translation";
 import { PermissionPromptDialog } from "@web/core/permission_prompt_dialog/permission_prompt_dialog";
 import { useService } from "@web/core/utils/hooks";
@@ -28,26 +29,29 @@ export class CallPermissionDialog extends Component {
     static template = "discuss.CallPermissionDialog";
 
     setup() {
+        this.root = useRef("root");
         this.rtc = useService("discuss.rtc");
         this.ui = useService("ui");
     }
 
     async onClickUseMicrophone() {
-        if (await this.rtc.askForBrowserPermission({ audio: true })) {
+        if (await this.rtc.askForBrowserPermission({ audio: true }, { context: this })) {
             await this.props.useMicrophone();
         }
         this.props.close();
     }
 
     async onClickUseCamera() {
-        if (await this.rtc.askForBrowserPermission({ video: true })) {
+        if (await this.rtc.askForBrowserPermission({ video: true }, { context: this })) {
             await this.props.useCamera();
         }
         this.props.close();
     }
 
     async onClickUseMicAndCamera() {
-        if (await this.rtc.askForBrowserPermission({ audio: true, video: true })) {
+        if (
+            await this.rtc.askForBrowserPermission({ audio: true, video: true }, { context: this })
+        ) {
             await Promise.all([this.props.useMicrophone(), this.props.useCamera()]);
         }
         this.props.close();
