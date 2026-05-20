@@ -275,6 +275,23 @@ export const WebsiteSale = publicWidget.Widget.extend(VariantMixin, cartHandlerM
     _getProductImageContainer: function () {
         return document.querySelector(this._getProductImageContainerSelector());
     },
+    /**
+     * Returns product images in their visual order.
+     *
+     * Reorders grid layout images based on their rendered position to ensure
+     * navigation matches the visual layout.
+     *
+     * @private
+     * @param {HTMLElement} salePage
+     * @returns {HTMLImageElement[]}
+     */
+    _getVisuallyOrderedProductImages(salePage) {
+        return [...salePage.querySelectorAll(".product_detail_img")].sort((a, b) => {
+            const rectA = a.getBoundingClientRect();
+            const rectB = b.getBoundingClientRect();
+            return rectA.top - rectB.top;
+        });
+    },
     _isEditorEnabled() {
         return document.body.classList.contains("editor_enable");
     },
@@ -319,7 +336,7 @@ export const WebsiteSale = publicWidget.Widget.extend(VariantMixin, cartHandlerM
         // Zoom on click
         if (salePage.dataset.ecomZoomClick) {
             // In this case we want all the images not just the ones that are "zoomables"
-            const images = salePage.querySelectorAll(".product_detail_img");
+            const images = this._getVisuallyOrderedProductImages(salePage);
             for (const image of images ) {
                 const handler = () => {
                     if (salePage.dataset.ecomZoomAuto) {
@@ -330,7 +347,7 @@ export const WebsiteSale = publicWidget.Widget.extend(VariantMixin, cartHandlerM
                         }
                     }
                     this.call("dialog", "add", ProductImageViewer, {
-                        selectedImageIdx: [...images].indexOf(image),
+                        selectedImageIdx: images.indexOf(image),
                         images,
                     });
                 };
