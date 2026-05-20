@@ -19,7 +19,6 @@
     <BuilderRow label.translate="Your URL" level = "1" t-if="isActiveItem('media_link_opt')">
         <BuilderUrlPicker title.translate="Your URL"
         action="'setUrl'"
-        inputClasses="'o_we_large'"
         placeholder.translate="www.example.com"/>
     </BuilderRow>
     <BuilderRow label.translate="Open in New Window" level = "1" t-if="state.hasHref">
