@@ -4,6 +4,7 @@
 from unittest.mock import patch
 
 from odoo import Command, fields
+from odoo.exceptions import UserError
 from odoo.tests import Form, tagged
 from odoo.tools import float_is_zero
 
@@ -2084,3 +2085,184 @@ class TestSaleToInvoice(TestSaleCommon):
                 },
             ],
         )
+
+    def test_charge_overages_flow(self):
+        so = self._create_sale_order(
+            order_line=[
+                Command.create({"product_id": self.company_data["product_service_order"].id})
+            ]
+        )
+        prepaid_line = so.order_line
+        InvoiceWizard = self.env["sale.advance.payment.inv"].with_context(active_ids=so.ids)
+
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 0,
+            "qty_invoiced": 0,
+            "qty_to_invoice": 1,
+            "invoice_status": "to invoice",
+        }])  # fmt: skip
+
+        # 1. Invoice the prepaid quantity
+        wizard = InvoiceWizard.create({})
+        self.assertFalse(wizard.allow_charge_overages)
+        self.assertFalse(wizard.charge_overages)
+        wizard.create_invoices()
+
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 0,
+            "qty_invoiced": 1,
+            "qty_to_invoice": 0,
+            "invoice_status": "invoiced",
+        }])  # fmt: skip
+
+        # 2. Deliver the prepaid quantity
+        prepaid_line.qty_delivered = 1
+
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 1,
+            "qty_invoiced": 1,
+            "qty_to_invoice": 0,
+            "invoice_status": "invoiced",
+        }])  # fmt: skip
+
+        # 3. Deliver more than the prepaid quantity
+        prepaid_line.qty_delivered = 2
+
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 2,
+            "qty_invoiced": 1,
+            "qty_to_invoice": 0,
+            "invoice_status": "upselling",
+        }])  # fmt: skip
+
+        # 4. Invoice for the overage
+        wizard = InvoiceWizard.create({})
+        self.assertTrue(wizard.allow_charge_overages)
+        self.assertTrue(wizard.charge_overages)
+
+        # 4.1 Try to invoice without charging for the overage
+        with self.assertRaisesRegex(UserError, "No items are available to invoice."):
+            wizard.charge_overages = False
+            self.assertRecordValues(prepaid_line, [{
+                "product_uom_qty": 1,
+                "qty_delivered": 2,
+                "qty_invoiced": 1,
+                "qty_to_invoice": 0,
+                "invoice_status": "upselling",
+            }])  # fmt: skip
+
+            wizard.create_invoices()
+
+        # 4.2 Invoice the overage
+        wizard.charge_overages = True
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 2,
+            "qty_invoiced": 1,
+            "qty_to_invoice": 1,
+            "invoice_status": "to invoice",
+        }])  # fmt: skip
+
+        wizard.create_invoices()
+
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 2,
+            "qty_invoiced": 2,
+            "qty_to_invoice": 0,
+            "invoice_status": "invoiced",
+        }])  # fmt: skip
+
+        # 5. Deliver even more and invoice for the added overage quantity
+        prepaid_line.qty_delivered = 3
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 3,
+            "qty_invoiced": 2,
+            "qty_to_invoice": 1,
+            "invoice_status": "to invoice",
+        }])  # fmt: skip
+
+        InvoiceWizard.create({}).create_invoices()
+
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 3,
+            "qty_invoiced": 3,
+            "qty_to_invoice": 0,
+            "invoice_status": "invoiced",
+        }])  # fmt: skip
+
+        # 6. Rectify the delivered quantity and create a refund
+        prepaid_line.qty_delivered = 2
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 2,
+            "qty_invoiced": 3,
+            "qty_to_invoice": -1,
+            "invoice_status": "to invoice",
+        }])  # fmt: skip
+
+        InvoiceWizard.create({}).create_invoices()
+
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 2,
+            "qty_invoiced": 2,
+            "qty_to_invoice": 0,
+            "invoice_status": "invoiced",
+        }])  # fmt: skip
+
+        # 7. Rectify again the delivered quantity to the prepaid quantity and refund
+        prepaid_line.qty_delivered = 1
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 1,
+            "qty_invoiced": 2,
+            "qty_to_invoice": -1,
+            "invoice_status": "to invoice",
+        }])  # fmt: skip
+
+        wizard = InvoiceWizard.create({})
+        self.assertFalse(wizard.allow_charge_overages)
+        self.assertFalse(wizard.charge_overages)
+        wizard.create_invoices()
+
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 1,
+            "qty_invoiced": 1,
+            "qty_to_invoice": 0,
+            "invoice_status": "invoiced",
+        }])  # fmt: skip
+
+        # 8. Special case where we rectify but keep the delivered quantity higher than the prepaid
+        # quantity and don't charge for overages.
+
+        # Go back to end of step 5
+        prepaid_line.qty_delivered = 3
+        InvoiceWizard.create({}).create_invoices()
+        prepaid_line.qty_delivered = 2
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 2,
+            "qty_invoiced": 3,
+            "qty_to_invoice": -1,
+            "invoice_status": "to invoice",
+        }])  # fmt: skip
+
+        wizard = InvoiceWizard.create({})
+        wizard.charge_overages = False
+        wizard.create_invoices()
+
+        self.assertRecordValues(prepaid_line, [{
+            "product_uom_qty": 1,
+            "qty_delivered": 2,
+            "qty_invoiced": 1,
+            "qty_to_invoice": 0,
+            "invoice_status": "upselling",
+        }])  # fmt: skip
