@@ -115,6 +115,7 @@ DYNAMIC_SNIPPET_SHARED_ASSETS_CONFIG = [
 
 class Website(models.CachedModel):
     _name = 'website'
+    _inherit = ['website.structured_data.mixin']
     _description = "Website"
     _order = "sequence, id"
 
@@ -2491,3 +2492,19 @@ class Website(models.CachedModel):
 
     def _is_tag_classes_watchlisted(self, tagName, atts):
         return self._get_blocked_iframe_containers_classes().intersection((atts.get('class') or '').split(' '))
+
+    # ----------------------------------------------------------------------
+    # Structured Data (JSON-LD)
+    # ----------------------------------------------------------------------
+
+    def _prepare_jsonld_vals(self):
+        """Base Organization payload for the website."""
+        self.ensure_one()
+        base_url = self.get_base_url()
+        return {
+            '@type': "Organization",
+            '@id': f"{base_url}/#organization",
+            'name': self.name,
+            'url': base_url,
+            'logo': f"{base_url}/logo.png?company={self.company_id.id}",
+        }

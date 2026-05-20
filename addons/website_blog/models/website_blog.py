@@ -5,7 +5,7 @@ from datetime import datetime
 import random
 
 from odoo import api, models, fields, _
-from odoo.addons.website.tools import text_from_html
+from odoo.addons.website.tools import images_from_html, text_from_html
 from odoo.tools.json import scriptsafe as json_scriptsafe
 from odoo.tools.translate import html_translate
 from odoo.tools import html_escape
@@ -21,6 +21,7 @@ class BlogBlog(models.Model):
         'website.located.mixin',
         'website.cover_properties.mixin',
         'website.searchable.mixin',
+        'website.structured_data.mixin',
     ]
     _order = 'name'
 
@@ -104,6 +105,29 @@ class BlogBlog(models.Model):
 
         return tag_by_blog
 
+    def _prepare_jsonld_vals(self):
+        self.ensure_one()
+        base_url = self.get_base_url()
+        blog_slug = self.env['ir.http']._slug(self)
+        blog_url = f"{base_url}/blog/{blog_slug}"
+        vals = {
+            "@type": "Blog",
+            "@id": f"{blog_url}/#blog",
+            "name": self.name,
+            "url": blog_url,
+            "publisher": {"@id": f"{base_url}/#organization"},
+        }
+        if self.subtitle:
+            vals["description"] = self.subtitle
+        return vals
+
+    def _get_breadcrumb_items(self, is_detail_page=False):
+        items = super()._get_breadcrumb_items(is_detail_page)
+        items.append((self.env._('Blog Posts'), '/blog'))
+        if is_detail_page:
+            items.append((self.name, self.website_url))
+        return items
+
 
 class BlogTagCategory(models.Model):
     _name = 'blog.tag.category'
@@ -141,7 +165,8 @@ class BlogPost(models.Model):
     _description = "Blog Post"
     _inherit = ['mail.thread', 'website.seo.metadata', 'website.published.multi.mixin',
         'website.page_visibility_options.mixin',
-        'website.cover_properties.mixin', 'website.searchable.mixin']
+        'website.cover_properties.mixin', 'website.searchable.mixin',
+        'website.structured_data.mixin']
     _order = 'id DESC'
     _mail_post_access = 'read'
 
@@ -331,3 +356,102 @@ class BlogPost(models.Model):
             data['tag_ids'] = post.tag_ids.read(['name'])
             data['image_url'] = post._get_image_url()
         return results_data
+
+    def _prepare_jsonld_vals(self):
+        self.ensure_one()
+        website = self.env['website'].get_current_website()
+        base_url = self.get_base_url()
+        post_url = f"{base_url}{self.website_url}"
+        organization = {"@id": f"{base_url}/#organization"}
+        blog_slug = self.env['ir.http']._slug(self.blog_id)
+        vals = {
+            "@type": "BlogPosting",
+            "@id": f"{post_url}/#blogpost",
+            "headline": self.name,
+            "url": post_url,
+            "datePublished": self._to_iso_datetime(self.published_date),
+            "dateModified": self._to_iso_datetime(self.write_date),
+            "publisher": {"@id": f"{base_url}/#organization"},
+            "isPartOf": {"@id": f"{base_url}/blog/{blog_slug}/#blog"},
+        }
+        if tags := self.tag_ids.mapped('name'):
+            vals["keywords"] = ", ".join(tags)
+        if website.is_view_active('website_blog.opt_posts_loop_show_teaser') and self.teaser:
+            vals["description"] = self.teaser
+        if website.is_view_active('website_blog.opt_posts_loop_show_stats') and self.website_message_ids:
+            vals["commentCount"] = len(self.website_message_ids)
+        if (
+            website.is_view_active('website_blog.opt_posts_loop_show_cover')
+            and (image_url := self._get_image_url())
+        ):
+            vals["image"] = {"@type": "ImageObject", "url": base_url + image_url}
+        author_sudo = self.author_id.sudo()
+        if author_sudo.is_company:
+            vals["author"] = organization
+        else:
+            vals["author"] = {"@type": "Person", "name": author_sudo.display_name}
+        return vals
+
+    def _get_breadcrumb_items(self, is_detail_page=False):
+        if is_detail_page:
+            blog = self.blog_id
+        else:
+            blog = self.blog_id.browse(self.env.context.get('blog_id'))
+        items = blog._get_breadcrumb_items(bool(blog))
+        if is_detail_page:
+            items.append((self.name, self.website_url))
+        return items
+
+    def _build_detail_jsonld_vals(self):
+        self.ensure_one()
+        website = self.env['website'].get_current_website()
+        base_url = website.get_base_url()
+        vals = self._prepare_jsonld_vals()
+        image_urls = []
+        if "image" not in vals:
+            if image_url := self._get_image_url():
+                image_urls.append(f"{base_url}{image_url}")
+        if html_images := images_from_html(self.content, base_url):
+            image_urls.extend(dict.fromkeys(html_images))
+        if image_urls:
+            existing = vals.get("image")
+            existing_list = existing if isinstance(existing, list) else ([existing] if existing else [])
+            vals["image"] = existing_list + [
+                {"@type": "ImageObject", "url": url} for url in image_urls
+            ]
+        if (
+            "commentCount" not in vals
+            and website.is_view_active('website_blog.opt_blog_post_comment')
+        ):
+            vals["commentCount"] = len(self.website_message_ids)
+        if self.env.lang:
+            vals["inLanguage"] = self.env.lang.replace("_", "-")
+        if self.content and (content_text := text_from_html(self.content, True)):
+            vals["wordCount"] = len(content_text.split())
+        return vals
+
+    def _build_collectionpage_jsonld_vals(self, blog=None):
+        website = self.env['website'].get_current_website()
+        base_url = website.get_base_url()
+        name = blog.name if blog else self.env._('Blog Posts')
+        return {
+            "@type": "CollectionPage",
+            "name": name,
+            "url": f"{base_url}/blog",
+            "hasPart": [post._prepare_jsonld_vals() for post in self],
+            "publisher": {"@id": f"{base_url}/#organization"},
+        }
+
+    def _get_jsonld_dict(self, is_detail_page=False):
+        schemas = super()._get_jsonld_dict(is_detail_page)
+        if is_detail_page:
+            self.ensure_one()
+            schemas.append(self.blog_id._prepare_jsonld_vals())
+            schemas.append(self._build_detail_jsonld_vals())
+            return schemas
+        current_blog = self.env['blog.blog'].browse(self.env.context.get('blog_id')).exists()
+        blogs = current_blog or self.mapped('blog_id')
+        for blog_record in blogs:
+            schemas.append(blog_record._prepare_jsonld_vals())
+        schemas.append(self._build_collectionpage_jsonld_vals(blog=current_blog))
+        return schemas

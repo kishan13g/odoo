@@ -9,6 +9,7 @@ from dateutil.relativedelta import relativedelta
 from markupsafe import Markup
 
 from odoo import api, fields, models, tools, _
+from odoo.addons.website.tools import text_from_html
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 from odoo.tools import is_html_empty
@@ -29,6 +30,7 @@ class SlideChannel(models.Model):
         'website.seo.metadata',
         'website.published.multi.mixin',
         'website.searchable.mixin',
+        'website.structured_data.mixin',
     ]
     _order = 'sequence, id'
     _partner_unfollow_enabled = True
@@ -1119,3 +1121,76 @@ class SlideChannel(models.Model):
     @api.model
     def _allow_publish_rating_stats(self):
         return True
+
+    def _prepare_jsonld_vals(self):
+        self.ensure_one()
+        website = self.env['website'].get_current_website()
+        base_url = website.get_base_url()
+        description = self.description_short and text_from_html(self.description_short, True)
+        if not description and self.description:
+            description = text_from_html(self.description, True)
+        vals = {
+            "@type": "Course",
+            "name": self.name,
+            "description": description or self.name,
+            "provider": {"@id": f"{base_url}/#organization"},
+        }
+        if self.website_url:
+            vals["url"] = f"{base_url}{self.website_url}"
+        if image_url := self.env['website'].image_url(self, 'image_1024'):
+            full_url = image_url if image_url.startswith('http') else f"{base_url}{image_url}"
+            vals["image"] = {"@type": "ImageObject", "url": full_url}
+        return vals
+
+    def _build_course_detail_jsonld_vals(self):
+        self.ensure_one()
+        vals = self._prepare_jsonld_vals()
+        vals["dateModified"] = self._to_iso_datetime(self.slide_last_update)
+        if self.rating_count:
+            vals["aggregateRating"] = {
+                "@type": "AggregateRating",
+                "ratingValue": self.rating_avg_stars,
+                "reviewCount": self.rating_count,
+            }
+        if self.user_id:
+            vals["editor"] = {"@type": "Person", "name": self.user_id.name}
+        return vals
+
+    def _get_breadcrumb_items(self, is_detail_page=False):
+        items = super()._get_breadcrumb_items(is_detail_page)
+        items.append((self.env._('Courses'), '/slides'))
+        if is_detail_page:
+            items.append((self.name, self.website_url))
+        return items
+
+    def _build_collectionpage_jsonld_vals(self):
+        base_url = self.env['website'].get_current_website().get_base_url()
+        vals = {
+            "@type": "CollectionPage",
+            "name": self.env._('Courses'),
+            "url": f"{base_url}/slides",
+            "publisher": {"@id": f"{base_url}/#organization"},
+        }
+        channel_jsonlds = [channel._prepare_jsonld_vals() for channel in self]
+        if channel_jsonlds:
+            vals["mainEntity"] = {
+                "@type": "ItemList",
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": index + 1,
+                        "item": channel_jsonld,
+                    }
+                    for index, channel_jsonld in enumerate(channel_jsonlds)
+                ],
+            }
+        return vals
+
+    def _get_jsonld_dict(self, is_detail_page=False):
+        schemas = super()._get_jsonld_dict(is_detail_page)
+        if is_detail_page:
+            self.ensure_one()
+            schemas.append(self._build_course_detail_jsonld_vals())
+            return schemas
+        schemas.append(self._build_collectionpage_jsonld_vals())
+        return schemas
