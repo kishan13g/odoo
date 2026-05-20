@@ -746,9 +746,14 @@ class Website(models.CachedModel):
         company = website.company_id
         if logo_attachment_id:
             attachment = self.env['ir.attachment'].browse(logo_attachment_id)
+            website.logo = attachment.raw
+            # Keep the uploaded file as a standalone website attachment so it
+            # stays available in the media manager. Setting `website.logo`
+            # above already creates the bound `res_field='logo'` copy (hidden
+            # from the media manager), so this does not produce a duplicate.
             attachment.write({
                 'res_model': 'website',
-                'res_field': 'logo',
+                'res_field': False,
                 'res_id': website.id,
             })
         elif not logo_attachment_id and not company.uses_default_logo:
