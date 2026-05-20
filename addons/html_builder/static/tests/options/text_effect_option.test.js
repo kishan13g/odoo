@@ -105,7 +105,6 @@ describe("nesting", () => {
         await waitFor(":iframe span[data-text-effect]");
         await contains(".o-select-text-effect").click();
         await waitForNone(".o_text_effect_popover");
-
         // Apply font size
         await contains(":iframe input").click();
         await press("5");
