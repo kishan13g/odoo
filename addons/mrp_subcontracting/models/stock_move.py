@@ -180,7 +180,7 @@ class StockMove(models.Model):
             picking_type=self.picking_type_id,
             company_id=self.company_id.id,
             bom_type='subcontract',
-            subcontractor=self.env.context.get('move_picking_partner_id') or self.picking_id.partner_id,
+            subcontractor=self.env.context.get('default_move_picking_partner_id') or self.picking_id.partner_id,
         )
         return bom
 
