@@ -203,6 +203,20 @@ class SmsSms(models.Model):
         } for body, body_sms_records in self.grouped('body').items()]
 
         delivery_reports_url = url_join(self[0].get_base_url(), '/sms/status')
+
+        # Write to the tracking rows now so we hold the row lock during the
+        # provider call. The provider's delivery webhook (Twilio sends one
+        # per message) may try to update the same rows while the call is in
+        # flight; if it commits first, our post-call write fails with a
+        # serialization error, the whole batch is rolled back, and the SMS
+        # is queued again, and sent twice. Same trick as mail.mail._send.
+        self.sudo().with_context(sms_skip_msg_notification=True).sms_tracker_id._action_update_from_sms_state('process')
+        # mailing.trace is already flushed inside _update_sms_mailings;
+        # mail.notification is not, so flush it here.
+        self.sudo().sms_tracker_id.mail_notification_id.flush_recordset(
+            ['notification_status', 'failure_type', 'failure_reason']
+        )
+
         try:
             results = sms_api._send_sms_batch(messages, delivery_reports_url=delivery_reports_url)
         except Exception as e:
