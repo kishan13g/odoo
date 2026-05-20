@@ -438,6 +438,7 @@ class StockMove(models.Model):
                 move.quantity = sum_qty[move.id]
 
     def _set_quantity(self):
+
         def _process_decrease(move, quantity):
             mls_to_unlink = set()
             # Since the move lines might have been created in a certain order to respect
@@ -610,41 +611,75 @@ Please change the quantity done or the rounding precision in your settings.""",
             move.lot_ids = lots_by_move_id.get(move._origin.id, [])
 
     def _set_lot_ids(self):
+        """
+        Setting the lot_ids of a stock move should adapt the reservation following these rules:
+
+        1. Removing a lot should remove its reference from sml but not the reserved quantity.
+        2. Additional lots should be handled sequentially assigning the macimum between the
+           remaining demand and the available quantity of the lot if none is available.
+        """
         for move in self:
+            if move.product_id.tracking == 'none':
+                continue
             if move.state == 'assigned' and all(ml.lot_id in move.lot_ids for ml in move.move_line_ids):
                 continue
+            product = move.product_id
+            uom = product.uom_id if product.tracking == 'serial' else move.product_uom
             move_lines_commands = []
-            mls = move.move_line_ids
-            mls_with_lots = mls.filtered(lambda ml: ml.lot_id)
-            mls_without_lots = (mls - mls_with_lots)
-            for ml in mls_with_lots:
-                if ml.quantity and ml.lot_id not in move.lot_ids:
-                    move_lines_commands.append((2, ml.id))
-            ls = move.move_line_ids.lot_id
-            for lot in move.lot_ids:
-                if lot not in ls:
-                    if mls_without_lots[:1]:  # Updates an existing line without serial number.
-                        move_line = mls_without_lots[:1]
-                        move_lines_commands.append(Command.update(move_line.id, {
-                            'lot_id': lot.id,
-                            'product_uom_id': move.product_id.uom_id.id if move.product_id.tracking == 'serial' else move.product_uom.id,
-                            'quantity': 1 if move.product_id.tracking == 'serial' else move.quantity,
-                        }))
-                        mls_without_lots -= move_line
-                    else:  # No line without serial number, creates a new one.
-                        reserved_quants = self.env['stock.quant'].with_context(packaging_uom_id=move.packaging_uom_id)._get_reserve_quantity(move.product_id, move.location_id, 1.0, lot_id=lot)
-                        if reserved_quants and reserved_quants[0][0].lot_id:
-                            move_line_vals = self._prepare_move_line_vals(quantity=0, reserved_quant=reserved_quants[0][0])
-                        else:
-                            move_line_vals = self._prepare_move_line_vals(quantity=0)
-                            move_line_vals['lot_id'] = lot.id
-                        move_line_vals['product_uom_id'] = move.product_id.uom_id.id
-                        move_line_vals['quantity'] = 1
-                        move_lines_commands.append((0, 0, move_line_vals))
+            lot_id_by_name = {lot.name: lot.id for lot in move.lot_ids}
+            available_move_line_ids = []
+            free_qty = move.quantity
+            assigned_lot_ids = set()
+            for ml in move.move_line_ids:
+                lot_name = ml.lot_id.name or ml.lot_name
+                if ml.product_uom_id.is_zero(ml.quantity):
+                    continue
+                elif not ml.lot_id and not ml.lot_name:
+                    available_move_line_ids.append(ml.id)
+                elif lot_name in lot_id_by_name:
+                    lot_id = lot_id_by_name[lot_name]
+                    assigned_lot_ids.add(lot_id)
+                    free_qty -= ml.quantity
+                    move_lines_commands.append(Command.update(ml.id, {'lot_id': lot_id}))
                 else:
-                    move_line = move.move_line_ids.filtered(lambda line: line.lot_id.id == lot.id)
-                    move_line.quantity = 1
+                    move_lines_commands.append(Command.delete(ml.id))
+
+            for lot in move.lot_ids:
+                if lot.id in assigned_lot_ids:
+                    continue
+                reserved = False
+                quants_to_reserve = self.env['stock.quant']._gather(move.product_id, move.location_id, lot, strict=False)
+                for quant in quants_to_reserve:
+                    if reserved and product.uom_id.compare(free_qty, 0.0) < 0:
+                        continue
+                    if not quant.lot_id or product.uom_id.compare(quant.available_quantity, 0.0) < 0:
+                        continue
+                    available_quantity = product.uom_id._compute_quantity(quant.available_quantity, uom)
+                    quantity_to_reserve = max(min(free_qty, available_quantity), 0.0)
+                    if uom.compare(quantity_to_reserve, 0.0) > 0:
+                        move_line_vals = self._prepare_move_line_vals(quantity=quantity_to_reserve, reserved_quant=quant)
+                        move_line_vals['product_uom_id'] = uom.id
+                        move_lines_commands.append(Command.create(move_line_vals))
+                        reserved = True
+                        free_qty -= quantity_to_reserve
+                # If no reservation has been made from existing quant reserve one unit
+                if not reserved:
+                    move_line_vals = self._prepare_move_line_vals(quantity=1.0)
+                    move_line_vals['lot_id'] = lot.id
+                    move_line_vals['product_uom_id'] = uom.id
+                    move_lines_commands.append(Command.create(move_line_vals))
+            if available_move_line_ids:
+                # Unlink and relink empty move lines to alter the reservation order for the _set_quanity
+                # to handle the unreservation process decreasing these quanties first
+                move_lines_commands.extend(Command.delete(id) for id in available_move_line_ids)
+                available_move_lines = self.env['stock.move.line'].browse(available_move_line_ids)
+                for move_line in available_move_lines:
+                    move_lines_commands.append(Command.create(move_line.copy_data({'quantity': move_line.quantity, 'picked': move_line.picked})[0]))
+                
+            quantity = move.quantity
             move.write({'move_line_ids': move_lines_commands})
+            move.quantity = quantity
+        pass
 
     @api.depends('picking_type_id', 'date', 'priority', 'state')
     def _compute_reservation_date(self):
@@ -1361,26 +1396,63 @@ Please change the quantity done or the rounding precision in your settings.""",
 
     @api.onchange('lot_ids')
     def _onchange_lot_ids(self):
-        quantity = sum(ml.quantity_product_uom for ml in self.move_line_ids.filtered(lambda ml: not ml.lot_id and ml.lot_name))
-        quantity += self.product_id.uom_id._compute_quantity(len(self.lot_ids), self.product_uom)
-        self.update({'quantity': quantity})
+        """
+        Updates the quantity of the move to match the quantity resulting from the `_set_lot_ids`.
+        """
+        if self.product_id.tracking == 'none':
+            return
 
+        quantity = 0
+        free_qty = 0
+        new_lot_names = OrderedSet(lot.name for lot in self.lot_ids if lot.name)
+        for sml in self.move_line_ids:
+            if (sml.lot_id.name or sml.lot_name) in new_lot_names:
+                quantity += sml.quantity
+            else:
+                free_qty += sml.quantity
+
+        old_lot_names = OrderedSet(lot.name for lot in self._origin.lot_ids if lot.name) if self._origin else OrderedSet()
+        extra_lot_names = new_lot_names - old_lot_names
         base_location = self.picking_id.location_id or self.location_id
-        quants = self.env['stock.quant'].sudo().search([
-            ('product_id', '=', self.product_id.id),
-            ('lot_id', 'in', self.lot_ids.ids),
-            ('quantity', '!=', 0),
-            ('location_id.usage', 'in', ('internal', 'transit', 'customer')),
-            ('location_id', 'not any', [('location_id', 'child_of', base_location.id)])
-        ])
 
-        if quants:
-            sn_to_location = ""
-            for quant in quants:
-                sn_to_location += _("\n(%(serial_number)s) exists in location %(location)s", serial_number=quant.lot_id.display_name, location=quant.location_id.display_name)
-            return {
-                'warning': {'title': _('Warning'), 'message': _('Unavailable Serial numbers. Please correct the serial numbers encoded: %(serial_numbers_to_locations)s', serial_numbers_to_locations=sn_to_location)}
-            }
+        if extra_lot_names:
+            extra_lot_ids = {rec['id'] for rec in self.env['stock.lot'].sudo().search_read([('product_id', '=', self.product_id.id), ('name', 'in', extra_lot_names)], ['id'])}
+            quant_domain = Domain([
+                ('product_id', '=', self.product_id.id),
+                ('lot_id', 'in', extra_lot_ids),
+                ('quantity', '!=', 0),
+                ('location_id.usage', 'in', ('internal', 'transit', 'customer')),
+                ('company_id', '=', (False, self.company_id.id)),
+            ])
+
+            available_quant_domain = Domain.AND([quant_domain, Domain('location_id', 'child_of', base_location.id)])
+            quant_by_lot = self.env['stock.quant'].sudo()._read_group(available_quant_domain, ['lot_id'], ['quantity:sum', 'reserved_quantity:sum'])
+            available_quantity_by_lot_name = defaultdict(float)
+            for lot, total_quantity, reserved_quantity in quant_by_lot:
+                available_quantity_by_lot_name[lot.name] += total_quantity - reserved_quantity
+            uom = self.product_uom or self.product_id.uom_id
+            for lot_name in extra_lot_names:
+                if uom.compare(free_qty, 0.0) > 0:
+                    available_quantity = max(available_quantity_by_lot_name[lot_name], 0.0)
+                    qty_to_add = min(available_quantity, free_qty)
+                    if uom.compare(qty_to_add, 0.0) > 0:
+                        quantity += qty_to_add
+                        free_qty -= qty_to_add
+                        continue
+                quantity += 1
+            if uom.compare(free_qty, 0.0) > 0:
+                quantity += free_qty
+            self.update({'quantity': quantity})
+            if self.product_id.tracking == 'serial':
+                problematic_quant_domain = Domain.AND([quant_domain, ~Domain('location_id', 'child_of', base_location.id)])
+                problematic_quants = self.env['stock.quant'].sudo().search(problematic_quant_domain)
+                if problematic_quants:
+                    sn_to_location = ""
+                    for quant in problematic_quants:
+                        sn_to_location += _("\n(%(serial_number)s) exists in location %(location)s", serial_number=quant.lot_id.display_name, location=quant.location_id.display_name)
+                    return {
+                        'warning': {'title': _('Warning'), 'message': _('Unavailable Serial numbers. Please correct the serial numbers encoded: %(serial_numbers_to_locations)s', serial_numbers_to_locations=sn_to_location)}
+                }
 
     def _key_assign_picking(self):
         self.ensure_one()
