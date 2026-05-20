@@ -45,10 +45,10 @@ export class MoveNodePlugin extends Plugin {
 
         this.elementHookMap = new Map();
 
-        this.addDomListener(this.editable, "mousemove", this.onMousemove, true);
+        this.addDomListener(this.editable, "mousemove", this.onMousemove, true, true);
         this.addDomListener(this.editable, "touchmove", this.onMousemove, true);
         this.addDomListener(this.document, "keydown", this.onDocumentKeydown, true);
-        this.addDomListener(this.document, "mousemove", this.onDocumentMousemove, true);
+        this.addDomListener(this.document, "mousemove", this.onDocumentMousemove, true, true);
         this.addDomListener(this.document, "touchmove", this.onDocumentMousemove, true);
 
         // This container help to add zone into which the mouse can activate the move widget.
@@ -250,6 +250,9 @@ export class MoveNodePlugin extends Plugin {
             (node) => !closestElement(node.parentElement, (n) => n === draggableNode)
         );
     }
+    getMoveWidgetOffsets(movableElement) {
+        return { x: 0, y: 0 };
+    }
     setMovableElement(movableElement) {
         this.removeMoveWidget();
         this.currentMovableElement = movableElement;
@@ -257,14 +260,17 @@ export class MoveNodePlugin extends Plugin {
 
         const containerRect = this.widgetContainer.getBoundingClientRect();
         const anchorBlockRect = this.currentMovableElement.getBoundingClientRect();
-        const anchorX =
+        const offsets = this.getMoveWidgetOffsets(this.currentMovableElement);
+        let anchorX =
             this.currentMovableElement.tagName === "LI"
                 ? anchorBlockRect.x - WIDGET_MOVE_SIZE // Prevent overlap bullets.
                 : anchorBlockRect.x;
+        anchorX += offsets.x;
         let anchorY = anchorBlockRect.y;
         if (this.currentMovableElement.tagName.match(/H[1-6]/)) {
             anchorY += (anchorBlockRect.height - WIDGET_MOVE_SIZE) / 2;
         }
+        anchorY += offsets.y;
 
         this.moveWidget = this.document.createElement("div");
         this.moveWidget.className = "oe-sidewidget-move oi oi-draggable";
