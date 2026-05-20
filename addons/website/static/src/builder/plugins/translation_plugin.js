@@ -185,6 +185,17 @@ export class TranslationPlugin extends Plugin {
             /<span [^>]*data-oe-translation-source-sha="([^"]+)"[^>]*>([\s\S]*?)<\/span>/;
         const isEmpty = (el) => !el.hasChildNodes() || el.innerHTML.trim() === "";
         const matchTag = (el) => el.matches("input, select, textarea, img");
+        const placeholderEls = editableEls.filter(
+            (el) =>
+                el.getAttribute("placeholder")?.includes("data-oe-translation-source-sha=") &&
+                el.matches(":not(input, textarea)")
+        );
+        for (const placeholderEl of placeholderEls) {
+            const translation = placeholderEl.getAttribute("placeholder");
+            const match = translation.match(translationRegex);
+            placeholderEl.setAttribute("placeholder", match[2]);
+        }
+
         for (const translatedAttr of translatedAttrs) {
             const filteredEditableEls = editableEls.filter(
                 (editableEl) =>
