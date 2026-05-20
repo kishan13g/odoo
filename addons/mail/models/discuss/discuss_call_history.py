@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import api, models, fields
+from odoo import api, fields, models
 
 
 class DiscussCallHistory(models.Model):
@@ -10,19 +10,20 @@ class DiscussCallHistory(models.Model):
     _explanation = "Stores the history of internal discuss calls (audio/video), tracking the start time, end time, duration, and the associated channel."
 
     channel_id = fields.Many2one("discuss.channel", index=True, required=True, ondelete="cascade")
+    artifact_ids = fields.One2many("mail.call.artifact", "discuss_call_history_id", string="Artifacts")
     duration_hour = fields.Float(compute="_compute_duration_hour")
     start_dt = fields.Datetime(index=True, required=True)
     end_dt = fields.Datetime()
     start_call_message_id = fields.Many2one("mail.message", index=True)
 
     _channel_id_not_null_constraint = models.Constraint(
-        "CHECK (channel_id IS NOT NULL)", "Call history must have a channel"
+        "CHECK (channel_id IS NOT NULL)", "Call history must have a channel",
     )
     _start_dt_is_not_null_constraint = models.Constraint(
-        "CHECK (start_dt IS NOT NULL)", "Call history must have a start date"
+        "CHECK (start_dt IS NOT NULL)", "Call history must have a start date",
     )
     _message_id_unique_constraint = models.Constraint(
-        "UNIQUE (start_call_message_id)", "Messages can only be linked to one call history"
+        "UNIQUE (start_call_message_id)", "Messages can only be linked to one call history",
     )
     _channel_id_end_dt_idx = models.Index("(channel_id, end_dt) WHERE end_dt IS NULL")
 

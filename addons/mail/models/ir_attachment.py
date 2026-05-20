@@ -2,14 +2,20 @@
 
 import contextlib
 
-from odoo import _, models, fields, api
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools.misc import limited_field_access_token, verify_limited_field_access_token
+
 from odoo.addons.mail.tools.discuss import Store
 
 
 class IrAttachment(models.Model):
     _inherit = 'ir.attachment'
+
+    _mail_call_artifact_uniq = models.UniqueIndex(
+        "(res_id) WHERE res_model = 'mail.call.artifact'",
+        message="Only one attachment per call artifact is allowed.",
+    )
 
     thumbnail = fields.Image()
     has_thumbnail = fields.Boolean(compute="_compute_has_thumbnail")
@@ -37,7 +43,7 @@ class IrAttachment(models.Model):
             if attachment.sudo(False).has_access("write"):
                 return True
             return token and verify_limited_field_access_token(
-                attachment, "id", token, scope="attachment_ownership"
+                attachment, "id", token, scope="attachment_ownership",
             )
 
         return all(is_owned(att, tok) for att, tok in zip(self, attachment_tokens, strict=True))
