@@ -1,70 +1,13 @@
 .o-mail-VoiceRecorder {
-    user-select: none;
-    overflow: visible;
-    flex-shrink: 0;
-    height: 28px; // Match standard action button height
-}
-
-.o-mail-VoiceRecorder-elapsed {
-    width: max-content;
-    font-variant-numeric: tabular-nums;
-}
-
-.aspect-ratio-1 {
-    aspect-ratio: 1;
-}
-
-.o-mail-VoiceRecorder-cancel, .o-mail-VoiceRecorder-confirm {
-    flex-shrink: 0;
-
-    .fa {
-        font-size: 1rem;
+    .o-mail-VoiceRecorder-elapsed {
+        width: max-content;
+        font-variant-numeric: tabular-nums;
     }
-}
 
-.o-mail-VoiceRecorder-confirm {
-    color: $primary;
-    opacity: 1;
-
-    &:hover, &:focus, &:active {
-        opacity: 1;
-        text-decoration: none;
-
-        .o-mail-VoiceRecorder-visualizer {
-            background-color: darken($primary, 8%);
-            transform: scale(1.1);
-        }
-    }
-}
-
-.o-mail-VoiceRecorder-visualizer {
-    background-color: $primary;
-    border-radius: 50%;
-    gap: 2px;
-    transition: transform 0.2s, background-color 0.2s;
-}
-
-.o-mail-VoiceRecorder-bar {
-    width: 2px;
-    height: 75%;
-    flex-shrink: 0;
-    align-self: center;
-    background-color: white;
-    border-radius: 4px;
-    transform-origin: center;
-    will-change: transform;
-    transition: transform 0.05s linear;
-}
-
-.o-mail-VoiceRecorder-cancel {
-    color: $danger;
-    border: none;
-    opacity: 0.8;
-    transition: opacity 0.2s, color 0.2s;
-
-    &:hover, &:focus, &:active {
-        color: darken($danger, 15%);
-        opacity: 1;
-        text-decoration: none;
+    .o-mail-VoiceRecorder-bar {
+        width: 2px;
+        transform-origin: center;
+        will-change: transform;
+        transition: transform 0.05s linear;
     }
 }

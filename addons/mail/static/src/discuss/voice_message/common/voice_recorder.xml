@@ -1,20 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="mail.VoiceRecorder">
-        <div class="o-mail-VoiceRecorder d-flex align-items-center align-self-center gap-1">
-            <div class="o-mail-VoiceRecorder-elapsed text-muted ms-auto me-2" t-att-class="{ 'text-danger': this.props.state.limitWarning }">
-                <span class="d-flex text-truncate" t-out="this.props.state.elapsed"/>
-            </div>
-            <button class="btn o-mail-VoiceRecorder-cancel align-self-stretch aspect-ratio-1 p-0 d-flex align-items-center justify-content-center rounded-circle" t-on-click="this.props.state.cancelRecording" t-att-title="this.cancelTitle">
+        <div class="o-mail-VoiceRecorder d-flex align-items-stretch gap-2 flex-shrink-0">
+            <button class="btn btn-secondary rounded-circle border-0 o-hasBtnBg" t-on-click="this.props.state.cancelRecording" t-att-title="this.cancelTitle">
                 <i class="fa fa-times"/>
             </button>
-            <button class="btn o-mail-VoiceRecorder-confirm position-relative align-self-stretch aspect-ratio-1 p-0 d-flex align-items-center justify-content-center rounded-circle" t-on-click="this.props.state.onClick" t-att-title="this.title">
-                <div class="o-mail-VoiceRecorder-visualizer aspect-ratio-1 h-100 d-flex align-items-center justify-content-center">
-                    <t t-foreach="this.props.state.volumes" t-as="vol" t-key="vol_index">
-                        <!-- monitorAudio returns volume ~0.0 to ~1.0, so we boost it for visual impact -->
-                        <div class="o-mail-VoiceRecorder-bar" t-attf-style="transform: scaleY(#{Math.max(0.2, Math.sqrt(vol) * 2)});"/>
-                    </t>
-                </div>
+            <small class="o-mail-VoiceRecorder-elapsed flex-shrink-0 align-self-center" t-att-class="{ 'text-danger': this.props.state.limitWarning }" t-out="this.props.state.elapsed"/>
+            <div class="o-mail-VoiceRecorder-visualizer d-flex align-items-center justify-content-center gap-1 flex-shrink-0 my-2">
+                <t t-foreach="this.props.state.volumes" t-as="vol" t-key="vol_index">
+                    <!-- monitorAudio returns volume ~0.0 to ~1.0, so we boost it for visual impact -->
+                    <div class="o-mail-VoiceRecorder-bar h-100" t-attf-class="{{ this.props.state.limitWarning ? 'bg-danger' : 'bg-900' }}" t-attf-style="transform: scaleY(#{Math.max(0.2, Math.sqrt(vol) * 2)});"/>
+                </t>
+            </div>
+            <button class="btn btn-primary rounded-circle border-0 py-0 text-bg-primary opacity-100 o-px-1_5 o-hasBtnBg" t-on-click="this.props.state.onClick" t-att-title="this.title">
+                <i class="fa fa-fw fa-check"/>
             </button>
         </div>
     </t>
