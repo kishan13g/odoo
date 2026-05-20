@@ -746,9 +746,14 @@ class SaleOrderLine(models.Model):
             combo_prices[combo_line.product_template_id.combo_ids[-1]] += combo_price_delta
         # Add the extra price of this combo item, as well as the extra prices of any `no_variant`
         # attributes to the combo price.
+        extra_price = self.combo_item_id.currency_id._convert(
+            from_amount=self.combo_item_id.extra_price,
+            to_currency=self.currency_id,
+            company=self.company_id,
+            date=self.order_id.date_order)
         return (
             combo_prices[self.combo_item_id.combo_id]
-            + self.combo_item_id.extra_price
+            + extra_price
             + self.product_id._get_no_variant_attributes_price_extra(
                 self.product_no_variant_attribute_value_ids
             )
