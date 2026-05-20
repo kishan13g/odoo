@@ -127,7 +127,7 @@ class DiscussChannelWebclientController(WebclientController):
             )
         if name == "/discuss/create_group":
             resolve_channel = request.env["discuss.channel"]._create_group(
-                params["partners_to"],
+                request.env["res.users"].browse(params["users_to"]),
                 params.get("default_display_mode", False),
                 params.get("name", ""),
             )
