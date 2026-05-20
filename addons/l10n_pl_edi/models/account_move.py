@@ -489,6 +489,7 @@ class AccountMove(models.Model):
             for line_node in move_line_nodes:
                 name = get_value(line_node, '{*}P_7') or '/'
                 tax_name = get_value(line_node, '{*}P_12') or ''
+                quantity = float(get_value(line_node, '{*}P_8B') or 0.0)
 
                 if P_9A := get_value(line_node, '{*}P_9A'):
                     price_unit = float(P_9A)
@@ -500,14 +501,16 @@ class AccountMove(models.Model):
                             raise UserError(self.env._("Purchase tax corresponding to '%s' required for the KSeF import was not found in the system.", tax_name))
                     else:
                         raise UserError(self.env._("Tax corresponding to '%s' required to derive the net unit price from gross price during KSeF import was not found in the mapping.", tax_name))
+                elif P_11 := get_value(line_node, '{*}P_11'):
+                    price_unit = float(P_11) / quantity if quantity else 0.0
                 else:
-                    raise UserError(self.env._("No net or gross unit price found in the FA (3) for the line with product '%s'.", name))
+                    price_unit = 0.0
 
                 lines.append(
                     {
                         'name': name,
                         'uom_name': get_value(line_node, '{*}P_8A') or '',
-                        'quantity': float(get_value(line_node, '{*}P_8B') or 0.0),
+                        'quantity': quantity,
                         'price_unit': price_unit,
                         'tax_name': tax_name,
                     }
