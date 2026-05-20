@@ -9,7 +9,7 @@ from odoo import http
 from odoo.addons.base.tests.common import HttpCaseWithUserPortal, HttpCaseWithUserDemo
 from odoo.exceptions import AccessError, UserError
 
-from odoo.tests import tagged, HttpCase
+from odoo.tests import tagged
 
 from datetime import datetime, timedelta
 
@@ -101,12 +101,3 @@ class TestAuthSignupFlow(HttpCaseWithUserPortal, HttpCaseWithUserDemo):
             u.create_date = datetime.now() - timedelta(days=5, minutes=10)
         with self.registry.cursor() as cr:
             users.with_env(users.env(cr=cr)).send_unregistered_user_reminder(after_days=5, batch_size=100)
-
-
-@tagged('post_install', '-at_install')
-class TestSignupLoggedInCheck(HttpCase):
-    def test_signup_form_for_logged_in_user(self):
-        self.start_tour('/web/signup', 'signup_for_logged_in_user', login="admin")
-
-    def test_signup_form_for_public_user(self):
-        self.start_tour('/web/signup', 'signup_for_public_user', login=None)

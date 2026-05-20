@@ -3,6 +3,7 @@ import { registerWebsitePreviewTour } from "@website/js/tours/tour_utils";
 registerWebsitePreviewTour(
     "auth_signup_warning_hidden_in_edit_mode",
     {
+        url: "/web/signup",
         edition: true,
     },
     () => [
@@ -12,7 +13,7 @@ registerWebsitePreviewTour(
         },
         {
             content: "The signup button should be enabled in edit mode",
-            trigger: ":iframe .oe_login_buttons > button[type='submit']:not(:disabled)",
+            trigger: ":iframe .oe_login_buttons > button[type='submit']:not([disabled])",
         },
     ]
 );

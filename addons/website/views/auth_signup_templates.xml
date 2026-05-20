@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="auth_signup_login" inherit_id="web.login" name="Website Login Warning">
+        <xpath expr="//div[@id='oe_structure_login_top']" position="after">
+            <t t-set="logged_in" t-value="not request.env.user._is_public()"/>
+        </xpath>
+        <xpath expr="//div[hasclass('oe_login_buttons')]/button[@type='submit']" position="before">
+            <p class="alert alert-warning o_logged_in_warning css_editable_mode_hidden" t-if="logged_in" role="alert">
+                You are already logged in.
+            </p>
+        </xpath>
+        <xpath expr="//div[hasclass('oe_login_buttons')]/button[@type='submit']" position="attributes">
+            <attribute name="t-att-disabled">logged_in</attribute>
+        </xpath>
+    </template>
+
+    <template id="auth_signup_signup" inherit_id="auth_signup.signup" name="Website Signup Warning">
+        <xpath expr="//div[@id='oe_structure_signup_top']" position="after">
+            <t t-set="logged_in" t-value="not request.env.user._is_public()"/>
+        </xpath>
+        <xpath expr="//input[@name='redirect']" position="before">
+            <p class="alert alert-warning o_logged_in_warning css_editable_mode_hidden" t-if="logged_in" role="alert">
+                You are already signed in.
+            </p>
+        </xpath>
+        <xpath expr="//div[hasclass('oe_login_buttons')]/button[@type='submit']" position="attributes">
+            <attribute name="t-att-disabled">logged_in</attribute>
+        </xpath>
+    </template>
+</odoo>
