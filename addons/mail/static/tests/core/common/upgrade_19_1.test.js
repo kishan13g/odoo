@@ -206,7 +206,7 @@ test("call auto focus is 'off", async () => {
     await click("[title='Start Call']");
     await click("button[aria-label='Video Settings']");
     await click(".o-discuss-QuickVideoSettings button:has(:text('Advanced Settings'))");
-    await click("button[title='Video']");
+    await contains(".o-mail-TabHeader.o-active[title='Video']");
     await contains("input[title='Auto-focus speaker']:not(:checked)");
     // correct local storage values
     const useCallAutoFocusKey = makeRecordFieldLocalId(Settings.localId(), "useCallAutoFocus");
