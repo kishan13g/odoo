@@ -8,6 +8,7 @@ import wUtils from "@website/js/utils";
 import { useEffect } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
 import { session } from "@web/session";
+import { IconSelector } from "@html_editor/main/media/media_dialog/icon_selector";
 
 /**
  * The goal of this patch is to handle the URL autocomplete in the LinkPopover
@@ -165,4 +166,14 @@ patch(LinkPopover.prototype, {
             }
         }
     },
+});
+
+patch(IconSelector, {
+    mediaExtraClasses: [
+        ...IconSelector.mediaExtraClasses,
+        "rounded-circle",
+        "rounded",
+        "img-thumbnail",
+        "shadow",
+    ],
 });
