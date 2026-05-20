@@ -399,6 +399,14 @@ class BaseModel(metaclass=MetaModel):
     _fields__: dict[str, Field]
     _fields: MappingProxyType[str, Field]
 
+    _fields_update_order__: dict[str, tuple[int, int]]
+    _fields_update_order: MappingProxyType[str, tuple[int, int]]
+    """Field update/inverse order.
+
+    ``{field_name: (write_sequence, field_index)}``
+    Sort by ``field.write_sequence``, then :attr:`_fields` index.
+    """
+
     _auto: bool = False
     """Whether a database table should be created.
     If set to ``False``, override :meth:`~odoo.models.BaseModel.init`
@@ -522,7 +530,11 @@ class BaseModel(metaclass=MetaModel):
     @api.model
     def _post_model_setup__(self):
         """ Method called after the model has been setup. """
-        pass
+        self._fields_update_order__.clear()
+        self._fields_update_order__.update({
+            field.name: (field.write_sequence, i)
+            for i, field in enumerate(self._fields.values())
+        })
 
     @property
     def _table_sql(self) -> SQL:
@@ -3778,7 +3790,7 @@ class BaseModel(metaclass=MetaModel):
         determine_inverses = defaultdict(list)      # {inverse: fields}
         fnames_modifying_relations = []
         protected = set()
-        for fname, value in vals.items():
+        for fname, value in sorted(vals.items(), key=lambda item: self._fields_update_order.get(item[0], (100, 0))):
             field = self._fields.get(fname)
             if not field:
                 raise ValueError("Invalid field %r on model %r" % (fname, self._name))
@@ -3840,11 +3852,7 @@ class BaseModel(metaclass=MetaModel):
 
             real_recs = self.filtered('id')
 
-            # field.write_sequence determines a priority for writing on fields.
-            # Monetary fields need their corresponding currency field in cache
-            # for rounding values. X2many fields must be written last, because
-            # they flush other fields when deleting lines.
-            for field, value in sorted(field_values, key=lambda item: item[0].write_sequence):
+            for field, value in field_values:
                 field.write(self, value)
 
             # determine records depending on new values
@@ -4106,7 +4114,7 @@ class BaseModel(metaclass=MetaModel):
                 if vals := data['cached_only']:
                     data['record']._update_cache(vals)
             # call inverse method for each group of fields
-            for fields in determine_inverses.values():
+            for fields in sorted(determine_inverses.values(), key=lambda fields: min(self._fields_update_order.get(f.name, (100, 0)) for f in fields)):
                 # determine which records to inverse for those fields
                 inv_names = {field.name for field in fields}
                 inv_rec_ids = []
@@ -5478,7 +5486,7 @@ class BaseModel(metaclass=MetaModel):
             raise ValueError("Invalid field %r on model %r" % (e.args[0], self._name))
 
         # convert monetary fields after other columns for correct value rounding
-        for field, value in sorted(field_values, key=lambda item: item[0].write_sequence):
+        for field, value in sorted(field_values, key=lambda item: self._fields_update_order.get(item[0].name, (100, 0))):
             value = field.convert_to_cache(value, self, validate)
             field._update_cache(self, value)
 
