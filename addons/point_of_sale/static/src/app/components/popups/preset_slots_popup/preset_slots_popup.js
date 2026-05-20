@@ -3,7 +3,7 @@ import { Component, onWillStart } from "@odoo/owl";
 import { usePos } from "@point_of_sale/app/hooks/pos_hook";
 import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
-import { formatDate } from "@web/core/l10n/dates";
+import { getDisplayDateInfo } from "@point_of_sale/utils";
 
 const { DateTime } = luxon;
 
@@ -23,6 +23,7 @@ export class PresetSlotsPopup extends Component {
                 "yyyy-MM-dd"
             ),
         });
+        this.getDateInfo = (date) => getDisplayDateInfo(date);
 
         onWillStart(async () => {
             await this.pos.syncPresetSlotAvaibility(this.pos.getOrder().preset_id);
@@ -64,10 +65,6 @@ export class PresetSlotsPopup extends Component {
         };
 
         return periodNames[period];
-    }
-
-    formatedDate(date) {
-        return formatDate(DateTime.fromFormat(date, "yyyy-MM-dd"));
     }
 
     confirm(slot, preset) {
