@@ -66,6 +66,7 @@ export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
         super.setup();
         this.dialog = useService("dialog");
         this.notification = useService("notification");
+
         this.orm = useService("orm");
         this.isInternalUpdate = false;
         this.wasCombo = false;

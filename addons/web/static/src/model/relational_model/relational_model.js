@@ -420,6 +420,8 @@ export class RelationalModel extends Model {
         const currentGroupBy = currentConfig.groupBy;
         const config = Object.assign({}, currentConfig);
 
+        delete config.context.my_key
+
         config.context = "context" in params ? params.context : config.context;
         config.context = { ...config.context };
         if (currentConfig.isMonoRecord) {

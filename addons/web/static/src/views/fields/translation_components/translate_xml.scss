@@ -1,0 +1,25 @@
+.o-translate-full-xml {
+  .o-translate-lang-buttons {
+    background-color: var(--modal-bg);
+    padding-top: var(--modal-padding);
+    padding-bottom: var(--modal-padding);
+  }
+
+  padding: 0 var(--modal-padding) var(--modal-padding);
+  [data-oe-translation-state] {
+    border: 0;
+    width: attr(data-width ch);
+  }
+
+  [data-oe-translation-state='translated'] {
+    direction: var(--ws-translated-dir);
+    background-color: $o-we-translated-content-color;
+  }
+  [data-oe-translation-state='to_translate'] {
+    direction: var(--ws-to-translate-dir);
+    background-color: $o-we-content-to-translate-color;
+  }
+  .o-node-list {
+    list-style-type:none;
+  }
+}
