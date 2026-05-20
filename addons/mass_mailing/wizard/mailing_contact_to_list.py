@@ -5,9 +5,9 @@ from odoo import fields, models
 
 class MailingContactToList(models.TransientModel):
     _name = 'mailing.contact.to.list'
-    _description = "Add Contacts to Mailing List"
+    _description = "Add Mailing Contacts to Mailing List"
 
-    contact_ids = fields.Many2many('mailing.contact', string='Contacts')
+    contact_ids = fields.Many2many('mailing.contact', string='Mailing Contacts')
     mailing_list_id = fields.Many2one('mailing.list', string='Mailing List', required=True)
 
     def action_add_contacts(self):
