@@ -504,13 +504,15 @@ export class TicketScreen extends Component {
     }
     activeOrderFilter(o) {
         const oScreen = o.getScreenData();
-        return (!o.finalized || oScreen.name == "TipScreen") && o.uiState.displayed;
+        return !o.finalized || oScreen.name == "TipScreen";
     }
     getFilteredOrderList() {
         const orderModel = this.pos.models["pos.order"];
         let orders =
             this.state.filter === "SYNCED"
-                ? orderModel.filter((o) => o.finalized && o.uiState.displayed)
+                ? orderModel.filter((o) => o.finalized && o.state !== "cancel")
+                : this.state.filter === "CANCELLED"
+                ? orderModel.filter((o) => o.state === "cancel")
                 : orderModel.filter(this.activeOrderFilter);
 
         if (this.state.filter && !["ACTIVE_ORDERS", "SYNCED"].includes(this.state.filter)) {
@@ -596,7 +598,9 @@ export class TicketScreen extends Component {
         return order.employee_id ? order.employee_id.name : "";
     }
     getStatus(order) {
-        if (
+        if (order.state === "cancel") {
+            return _t("Cancelled");
+        } else if (
             order.finalized &&
             (order.getScreenData().name === "" || this.state.filter === "SYNCED")
         ) {
@@ -604,6 +608,17 @@ export class TicketScreen extends Component {
         } else {
             const screen = order.getScreenData();
             return this._getOrderStates().get(this._getScreenToStatusMap()[screen.name])?.text;
+        }
+    }
+    getStatusDecoration(status) {
+        if (status === "Ongoing" || status === "Payment") {
+            return "info";
+        } else if (status === "Receipt" || status === "Paid") {
+            return "success";
+        } else if (status === "Cancelled") {
+            return "danger";
+        } else {
+            return "secondary";
         }
     }
     /**
@@ -866,25 +881,18 @@ export class TicketScreen extends Component {
     _getOrderStates() {
         // We need the items to be ordered, therefore, Map is used instead of normal object.
         const states = new Map();
-        states.set("ACTIVE_ORDERS", {
-            text: _t("Active"),
-        });
+        states.set("ACTIVE_ORDERS", { text: _t("Active") });
         // The spaces are important to make sure the following states
         // are under the category of `Active`.
-        states.set("ONGOING", {
-            text: _t("Ongoing"),
-            indented: true,
-        });
-        states.set("RECEIPT", {
-            text: _t("Receipt"),
-            indented: true,
-        });
+        states.set("ONGOING", { text: _t("Ongoing"), indented: true });
+        states.set("RECEIPT", { text: _t("Receipt"), indented: true });
         if (this.pos.config.set_tip_after_payment) {
             states.set("OPEN", { text: _t("Open"), indented: true });
             states.set("TIPPING", { text: _t("Tipping"), indented: true });
         } else {
             states.set("PAYMENT", { text: _t("Payment"), indented: true });
         }
+        states.set("CANCELLED", { text: _t("Cancelled") });
         return states;
     }
     //#region SEARCH SYNCED ORDERS
