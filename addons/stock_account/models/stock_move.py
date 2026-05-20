@@ -478,12 +478,17 @@ class StockMove(models.Model):
         return dict(VALUATION_DICT)
 
     def _get_value_from_std_price(self, quantity, std_price=False, at_date=None):
+        forced_std_price = bool(std_price)
         std_price = std_price if std_price else self.product_id.standard_price
         if at_date and self.product_id.cost_method == 'standard':
             std_price = std_price or self.product_id._get_standard_price_at_date(at_date)
         # If multiple lots keep standard_price from product
         elif self.product_id.lot_valuated and len(self.lot_ids) == 1:
             std_price = self.lot_ids.standard_price
+        elif at_date and not forced_std_price and self.product_id.cost_method == 'fifo':
+            valued_qty = self._get_valued_qty()
+            if valued_qty:
+                std_price = self.value / valued_qty
         return {
             'value': std_price * quantity,
             'quantity': quantity,
