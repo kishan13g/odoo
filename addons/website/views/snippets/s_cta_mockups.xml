@@ -6,7 +6,13 @@
         <div class="container">
             <div class="row o_grid_mode" data-row-count="9">
                 <div class="o_grid_item o_grid_item_image g-height-9 g-col-lg-7 col-lg-7" style="grid-area: 1 / 6 / 10 / 13; z-index: 1;">
+<<<<<<< 006a6a1cc6e50bd8b328d0cabb7abbcf610e34bb
                     <img src="/html_editor/image_shape/website.s_cta_mockups_default_image/html_builder/devices/macbook_front.svg" class="img img-fluid" data-shape="html_builder/devices/macbook_front" data-format-mimetype="image/webp" data-file-name="s_cta_mockups.webp" alt=""/>
+||||||| faf62376af2e76c602a4e747149ec7a2eb40eb15
+                    <img src="/web_editor/image_shape/website.s_cta_mockups_default_image/web_editor/devices/macbook_front.svg" class="img img-fluid" data-shape="web_editor/devices/macbook_front" data-original-mimetype="image/jpeg" data-file-name="s_cta_mockups.jpg" alt=""/>
+=======
+                    <img src="/web_editor/image_shape/website.s_cta_mockups_default_image/web_editor/devices/macbook_front.svg" class="img img-fluid" data-shape="web_editor/devices/macbook_front" data-original-mimetype="image/jpeg" data-file-name="s_cta_mockups.jpg" alt="" data-shape-colors=";;#F3F2F2;;"/>
+>>>>>>> 832012792dcff93202eb9b77909c255c27680620
                 </div>
                 <div class="o_grid_item g-height-6 g-col-lg-4 col-lg-4" style="grid-area: 3 / 1 / 9 / 5; z-index: 2;">
                     <h2 class="h3-fs">50,000+ companies trust Odoo.</h2>
@@ -14,7 +20,13 @@
                     <a t-att-href="cta_btn_href" class="btn btn-primary btn-lg"><t t-out="cta_btn_text">Contact us</t></a>
                 </div>
                 <div class="o_grid_item o_grid_item_image o_snippet_mobile_invisible g-height-8 g-col-lg-2 col-lg-2 d-none d-lg-block" style="grid-area: 2 / 6 / 10 / 8; z-index: 3;">
+<<<<<<< 006a6a1cc6e50bd8b328d0cabb7abbcf610e34bb
                     <img src="/html_editor/image_shape/website.s_cta_mockups_default_image_1/html_builder/devices/iphone_front_portrait.svg" class="img img-fluid" data-shape="html_builder/devices/iphone_front_portrait" data-format-mimetype="image/webp" data-file-name="s_cta_mockups_1.webp" alt=""/>
+||||||| faf62376af2e76c602a4e747149ec7a2eb40eb15
+                    <img src="/web_editor/image_shape/website.s_cta_mockups_default_image_1/web_editor/devices/iphone_front_portrait.svg" class="img img-fluid" data-shape="web_editor/devices/iphone_front_portrait" data-original-mimetype="image/jpeg" data-file-name="s_cta_mockups_1.jpg" alt=""/>
+=======
+                    <img src="/web_editor/image_shape/website.s_cta_mockups_default_image_1/web_editor/devices/iphone_front_portrait.svg" class="img img-fluid" data-shape="web_editor/devices/iphone_front_portrait" data-original-mimetype="image/jpeg" data-file-name="s_cta_mockups_1.jpg" alt="" data-shape-colors=";;;;#111827"/>
+>>>>>>> 832012792dcff93202eb9b77909c255c27680620
                 </div>
             </div>
         </div>
