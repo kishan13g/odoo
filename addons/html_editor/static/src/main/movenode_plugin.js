@@ -1,8 +1,9 @@
 import { useNativeDraggable } from "@html_editor/utils/drag_and_drop";
-import { endPos } from "@html_editor/utils/position";
+import { nodeSize } from "@html_editor/utils/position";
 import { Plugin } from "../plugin";
 import { ancestors, closestElement } from "../utils/dom_traversal";
 import { baseContainerGlobalSelector } from "@html_editor/utils/base_container";
+import { getDeepestPosition } from "@html_editor/utils/dom_info";
 
 const WIDGET_CONTAINER_WIDTH = 25;
 const WIDGET_MOVE_SIZE = 20;
@@ -397,7 +398,7 @@ export class MoveNodePlugin extends Plugin {
                 baseContainer.append(br);
                 previousParent.append(baseContainer);
             }
-            const selectionPosition = endPos(movableElement);
+            const selectionPosition = getDeepestPosition(movableElement, nodeSize(movableElement));
             this.dependencies.selection.setSelection({
                 anchorNode: selectionPosition[0],
                 anchorOffset: selectionPosition[1],
