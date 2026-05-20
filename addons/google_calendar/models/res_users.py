@@ -99,7 +99,7 @@ class ResUsers(models.Model):
 
         # Google -> Odoo
         # Fetch events for all calendars, before processing them.
-        for calendar in self.env.user.calendar_ids:
+        for calendar in self.calendar_ids:
             results = self._sync_request(calendar_service, calendar=calendar)
             if not results:
                 continue
@@ -157,14 +157,14 @@ class ResUsers(models.Model):
             recurrences_write_dates = {r.id: r.write_date for r in odoo_recurrences}
             events_write_dates = {e.id: e.write_date for e in odoo_events}
 
-            synced_recurrences |= self.env['calendar.recurrence']._sync_google2odoo(recurrences_to_sync, recurrences_write_dates, calendar)
-            synced_events |= self.env['calendar.event']._sync_google2odoo(events_to_sync, events_write_dates, calendar, default_reminders=default_reminders)
+            synced_recurrences |= self.env['calendar.recurrence']._sync_google2odoo(recurrences_to_sync, calendar, recurrences_write_dates)
+            synced_events |= self.env['calendar.event']._sync_google2odoo(events_to_sync, calendar, events_write_dates, default_reminders=default_reminders)
 
         if not self._check_pending_odoo_records():
             return synced_recurrences or synced_events
 
         # Odoo -> Google
-        for calendar in self.env.user.calendar_ids:
+        for calendar in self.calendar_ids:
             if calendar.is_readonly:
                 continue
             full_sync = events_per_calendar.get(calendar.id, {}).get('full_sync', False)
@@ -186,20 +186,6 @@ class ResUsers(models.Model):
         # Birthday events appear in a separate virtual calendar in the UI of google calendar which can be confusing.
         # They require special handling and are not very useful in business flows so they are ignored for now.
         return google_events.filter(lambda google_event: google_event.eventType != 'birthday')
-
-    def _sync_single_event(self, calendar_service: GoogleCalendarService, odoo_event, event_id):
-        self.ensure_one()
-        results = self._sync_request(calendar_service, event_id)
-        if not results or not results.get('events'):
-            return False
-        event, default_reminders, full_sync = results.values()
-        # Google -> Odoo
-        send_updates = not full_sync
-        event.clear_type_ambiguity(self.env)
-        synced_events = self.env['calendar.event']._sync_google2odoo(event, default_reminders=default_reminders)
-        # Odoo -> Google
-        odoo_event.with_context(send_updates=send_updates)._sync_odoo2google(calendar_service)
-        return bool(odoo_event | synced_events)
 
     def _sync_request(self, calendar_service, event_id=None, calendar=None):
         if self._get_google_sync_status() != "sync_active":

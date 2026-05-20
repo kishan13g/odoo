@@ -41,6 +41,25 @@ class TestSyncGoogle2Odoo(TestSyncGoogle):
             'duration': 20,
         })
 
+        # Patch the _sync_google2odoo method to use the primary calendar for syncing events by default
+        EventModel = type(cls.env['calendar.event'])
+        RecurrenceModel = type(cls.env['calendar.recurrence'])
+        original_event_sync = EventModel._sync_google2odoo
+        original_recurrence_sync = RecurrenceModel._sync_google2odoo
+
+        def sync_primary_calendar(self, google_events, calendar=None, *args, **kwargs):
+            sync_calendar = calendar or self.user_id.get_primary_calendar()
+            return original_event_sync(self, google_events, sync_calendar, *args, **kwargs)
+
+        def sync_primary_calendar_recurrence(self, google_events, calendar=None, *args, **kwargs):
+            sync_calendar = calendar or self.base_event_id.user_id.get_primary_calendar()
+            return original_recurrence_sync(self, google_events, sync_calendar, *args, **kwargs)
+
+        cls._sync_patch = patch.object(EventModel, '_sync_google2odoo', sync_primary_calendar)
+        cls._sync_patch_recurrence = patch.object(RecurrenceModel, '_sync_google2odoo', sync_primary_calendar_recurrence)
+        cls._sync_patch.start()
+        cls._sync_patch_recurrence.start()
+
     def generate_recurring_event(self, mock_dt, **values):
         """ Function Used to return a recurrence created at fake time of 'mock_dt'. """
         rrule = values.pop('rrule', None)
