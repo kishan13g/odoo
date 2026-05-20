@@ -77,6 +77,11 @@ export class SearchBarResults extends Interaction {
             }
         }
 
+        const colEl = this.searchBarEl.closest("div.col");
+        if (colEl) {
+            colEl.style.overflow = "visible";
+        }
+
         // Adjust the menu's position based on the scroll height.
         this.isDropup = false;
         if (this.el.getBoundingClientRect().bottom > document.documentElement.offsetHeight) {
