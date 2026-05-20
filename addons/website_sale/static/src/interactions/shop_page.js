@@ -55,21 +55,13 @@ export class ShopPage extends Interaction {
         }
         const form = ev.currentTarget.closest('form');
         const filters = form.querySelectorAll('input:checked, select');
-        const attributeValues = new Map();
-        const tags = new Set();
-        for (const filter of filters) {
-            if (filter.value) {
-                if (filter.name === 'attribute_value') {
-                    // Group attribute value ids by attribute id.
-                    const [attributeId, attributeValueId] = filter.value.split('-');
-                    const valueIds = attributeValues.get(attributeId) ?? new Set();
-                    valueIds.add(attributeValueId);
-                    attributeValues.set(attributeId, valueIds);
-                } else if (filter.name === 'tags') {
-                    tags.add(filter.value);
-                }
-            }
-        }
+        const attributeValueSlugs = Array.from(filters).filter(
+            filter => filter.name === 'attribute_value' && filter.value
+        ).map(filter => filter.value);
+        const tagSlugs = Array.from(filters).filter(
+            filter => filter.name === 'tags' && filter.value
+        ).map(filter => filter.value);
+        const attributeValueParams = wSaleUtils.getAttributeValueParams(attributeValueSlugs);
         const url = new URL(form.action);
         const searchParams = new URLSearchParams({
             ...Object.fromEntries(wSaleUtils.clearAttributeValueParams(url.searchParams)),

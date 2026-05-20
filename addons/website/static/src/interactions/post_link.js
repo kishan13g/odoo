@@ -14,6 +14,8 @@ export function sendRequest(route, params) {
     const form = document.createElement("form");
     form.setAttribute("action", route);
     form.setAttribute("method", params.method || "POST");
+    // This is an exception for the 404 page create page button, in backend we
+    // want to open the response in the top window not in the iframe.
     if (params.forceTopWindow) {
         form.setAttribute("target", "_top");
     }
@@ -36,11 +38,11 @@ export function sendRequest(route, params) {
     document.body.appendChild(form);
     form.submit();
 }
-
 export class PostLink extends Interaction {
     static selector = ".post_link";
     dynamicSelectors = {
         ...this.dynamicSelectors,
+        // Distinguish _root according to node type.
         _select: () => this.el.matches("select") && this.el,
         _nonSelect: () => !this.el.matches("select") && this.el,
     };
@@ -54,6 +56,7 @@ export class PostLink extends Interaction {
             "t-on-click.prevent": this.onClickPost,
         },
         _select: {
+            // In some browsers the click event is triggered when opening the select.
             "t-on-change.prevent": this.onClickPost,
         },
     };
@@ -80,9 +83,7 @@ function _collectMobileFilterParams(container) {
     const params = new URLSearchParams();
     const filterNames = new Set();
     const tagValues = [];
-    const elements = container.matches("form")
-        ? Array.from(container.elements)
-        : Array.from(container.querySelectorAll("input, select, textarea"));
+    const elements = Array.from(container.querySelectorAll("input, select, textarea"));
     for (const element of elements) {
         if (!element.name || element.disabled) {
             continue;
@@ -132,24 +133,6 @@ function _collectMobileFilterParams(container) {
     return { params, filterNames };
 }
 
-function _clearMobileFilterInputs(container) {
-    const elements = container.matches("form")
-        ? Array.from(container.elements)
-        : Array.from(container.querySelectorAll("input, select, textarea"));
-    for (const element of elements) {
-        if (!element.name || element.disabled || element.type === "hidden") {
-            continue;
-        }
-        if (element.type === "checkbox" || element.type === "radio") {
-            element.checked = false;
-        } else if (element.tagName.toLowerCase() === "select") {
-            element.selectedIndex = 0;
-        } else {
-            element.value = "";
-        }
-    }
-}
-
 function _applyParams(searchParams, params) {
     for (const [name, value] of params.entries()) {
         searchParams.append(name, value);
@@ -168,10 +151,7 @@ function _getFilterDataset(trigger, container) {
 function _buildFilterUrl(trigger, container, params, filterNames) {
     const currentUrl = new URL(window.location.href);
     const dataset = _getFilterDataset(trigger, container);
-    const url = new URL(
-        dataset.filterUrl || container?.action || window.location.pathname,
-        window.location.origin
-    );
+    const url = new URL(dataset.filterUrl, window.location.origin);
     const searchParams = new URLSearchParams(currentUrl.search);
     for (const name of ["page", "prevent_redirect", "tags", "tag", ...filterNames]) {
         searchParams.delete(name);
@@ -182,114 +162,34 @@ function _buildFilterUrl(trigger, container, params, filterNames) {
         url.pathname = `${url.pathname.replace(/\/$/, "")}/${dataset.filterTagPath}/${tags}`;
         searchParams.set("prevent_redirect", "True");
     }
-    for (const pathParam of (dataset.filterPathParams || "")
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean)) {
-        const value = params.get(pathParam);
-        params.delete(pathParam);
-        if (value) {
-            url.pathname += `/${pathParam}/${value}`;
-        }
-    }
     _applyParams(searchParams, params);
     url.search = searchParams.toString();
     return `${url.pathname}${url.search}`;
 }
 
-function _getMobileFilterContainer(trigger) {
-    const form = trigger.closest("form");
-    if (form) {
-        return form;
-    }
-    const offcanvas = trigger.closest(".o_website_offcanvas, .offcanvas");
-    if (offcanvas) {
-        return offcanvas.querySelector("form") || offcanvas;
-    }
-    return null;
-}
+export class MobileFilterButtons extends Interaction {
+    static selector = ".offcanvas-footer";
 
-function _closeMobileFilterOffcanvas(trigger) {
-    const offcanvasEl = trigger.closest(".o_website_offcanvas, .offcanvas");
-    const offcanvas =
-        window.bootstrap?.Offcanvas.getInstance(offcanvasEl) ||
-        (offcanvasEl && window.bootstrap?.Offcanvas.getOrCreateInstance(offcanvasEl));
-    offcanvas?.hide();
-}
-
-class BaseMobileFilterInteraction extends Interaction {
-    _applyFilters() {
-        const container = _getMobileFilterContainer(this.el);
-        if (!container) {
-            return;
-        }
-        const { params, filterNames } = _collectMobileFilterParams(container);
-        _closeMobileFilterOffcanvas(this.el);
-        redirect(_buildFilterUrl(this.el, container, params, filterNames));
-    }
-
-    _clearFilters(redirectAfterClear = false) {
-        const container = _getMobileFilterContainer(this.el);
-        if (!container) {
-            return;
-        }
-        _clearMobileFilterInputs(container);
-        if (!redirectAfterClear) {
-            return;
-        }
-        const { params, filterNames } = _collectMobileFilterParams(container);
-        _closeMobileFilterOffcanvas(this.el);
-        redirect(_buildFilterUrl(this.el, container, params, filterNames));
-    }
-}
-
-export class MobileFilterApply extends BaseMobileFilterInteraction {
-    static selector = ".o_mobile_filter_apply";
     dynamicContent = {
-        _root: {
+        ".o_mobile_filter_apply": {
             "t-on-click.prevent": this.onApplyFilters,
         },
-    };
-
-    onApplyFilters() {
-        this._applyFilters();
-    }
-}
-
-export class MobileFilterClear extends BaseMobileFilterInteraction {
-    static selector = ".o_mobile_filter_clear";
-    dynamicContent = {
-        _root: {
+        ".o_mobile_filter_clear": {
             "t-on-click.prevent": this.onClearFilters,
         },
     };
 
-    onClearFilters() {
-        this._clearFilters(true);
+    onApplyFilters() {
+        const offcanvasEl = this.el.closest(".o_website_offcanvas, .offcanvas");
+        const { params, filterNames } = _collectMobileFilterParams(offcanvasEl);
+        redirect(_buildFilterUrl(this.el, offcanvasEl, params, filterNames));
     }
-}
 
-export class PostMobileLink extends BaseMobileFilterInteraction {
-    static selector = ".post_mobile_link";
-    dynamicContent = {
-        _root: {
-            "t-att-class": () => ({
-                o_post_mobile_link_js_loaded: true,
-            }),
-            "t-on-click.prevent": this.onClickMobile,
-        },
-    };
-
-    onClickMobile() {
-        if (this.el.dataset.filterAction === "clear") {
-            this._clearFilters(true);
-            return;
-        }
-        this._applyFilters();
+    onClearFilters() {
+        const offcanvasEl = this.el.closest(".o_website_offcanvas, .offcanvas");
+        redirect(offcanvasEl.dataset.filterUrl);
     }
 }
 
 registry.category("public.interactions").add("website.post_link", PostLink);
-registry.category("public.interactions").add("website.post_mobile_link", PostMobileLink);
-registry.category("public.interactions").add("website.mobile_filter_apply", MobileFilterApply);
-registry.category("public.interactions").add("website.mobile_filter_clear", MobileFilterClear);
+registry.category("public.interactions").add("website.mobile_filter_buttons", MobileFilterButtons);

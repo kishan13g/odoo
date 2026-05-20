@@ -724,19 +724,17 @@
             <h5 class="offcanvas-title">Filters</h5>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"/>
         </div>
-            <div class="offcanvas-body p-0">
-                <div class="accordion accordion-flush" />
-            </div>
-            <div class="offcanvas-footer border-top p-3 d-flex gap-2">
-                <button type="button" class="btn btn-primary o_mobile_filter_apply"
-                    data-filter-url="/jobs">
-                    Apply Filters
-                </button>
-                <button type="button" class="btn btn-light o_mobile_filter_clear"
-                    data-filter-url="/jobs">
-                    Clear Filters
-                </button>
-            </div>
+        <div class="offcanvas-body p-0">
+            <div class="accordion accordion-flush" />
+        </div>
+        <div class="offcanvas-footer border-top p-3 d-flex gap-2">
+            <button type="button" class="btn btn-primary o_mobile_filter_apply">
+                Apply Filters
+            </button>
+            <button type="button" class="btn btn-light o_mobile_filter_clear">
+                Clear Filters
+            </button>
+        </div>
     </div>
 </template>
 
@@ -813,8 +811,7 @@
                         <t t-set="selection" t-value="filter_item[0]"/>
                         <t t-set="count" t-value="filter_item[1]"/>
                         <t t-if="isinstance(selection, str) and selection == 'all'">
-                            <div
-                                class="d-flex align-items-center justify-content-between text-reset text-decoration-none">
+                            <div class="d-flex align-items-center justify-content-between text-reset text-decoration-none">
                                 <div class="form-check flex-basis-100">
                                     <input
                                         t-attf-id="o_jobs_mobile_#{id_selected_arg}_all"
@@ -835,51 +832,46 @@
                             </div>
                         </t>
                         <t t-elif="selection">
-                                <div
-                                    class="d-flex align-items-center justify-content-between text-reset text-decoration-none">
+                            <div class="d-flex align-items-center justify-content-between text-reset text-decoration-none">
                                 <div class="form-check flex-basis-100">
                                     <input
-                                            t-attf-id="o_jobs_mobile_#{id_selected_arg}_#{selection.id}"
-                                            class="form-check-input"
-                                            type="radio"
-                                            t-att-name="radio_group_name"
-                                            data-filter-role="selected"
-                                            t-att-data-query-name="id_selected_arg"
-                                            t-att-data-clear-query-names="','.join(filter(None, [id_selected_arg, unset_name, all_name, 'country_id' if unset_name == 'is_remote' else '', 'office_id' if unset_name == 'is_remote' else '']))"
-                                            t-att-value="selection.id"
-                                            t-att-checked="bool(selected_filter and selected_filter.id == selection.id)"
-                                        />
-                                        <label class="form-check-label"
-                                            t-attf-for="o_jobs_mobile_#{id_selected_arg}_#{selection.id}"
-                                            t-out="selection.name" />
+                                        t-attf-id="o_jobs_mobile_#{id_selected_arg}_#{selection.id}"
+                                        class="form-check-input"
+                                        type="radio"
+                                        t-att-name="radio_group_name"
+                                        data-filter-role="selected"
+                                        t-att-data-query-name="id_selected_arg"
+                                        t-att-data-clear-query-names="','.join(filter(None, [id_selected_arg, unset_name, all_name, 'country_id' if unset_name == 'is_remote' else '', 'office_id' if unset_name == 'is_remote' else '']))"
+                                        t-att-value="selection.id"
+                                        t-att-checked="bool(selected_filter and selected_filter.id == selection.id)"/>
+                                    <label class="form-check-label"
+                                        t-attf-for="o_jobs_mobile_#{id_selected_arg}_#{selection.id}"
+                                        t-out="selection.name"/>
                                 </div>
                                 <span t-attf-class="badge pagination text-bg-primary ms-2" t-out="count"/>
-                                </div>
+                            </div>
                         </t>
                         <t t-else="">
-                                <div
-                                    class="d-flex align-items-center justify-content-between text-reset text-decoration-none">
+                            <div class="d-flex align-items-center justify-content-between text-reset text-decoration-none">
                                 <div class="form-check flex-basis-100">
                                     <input
-                                            t-attf-id="o_jobs_mobile_#{id_selected_arg}_unset"
-                                            class="form-check-input"
-                                            type="radio"
-                                            t-att-name="radio_group_name"
-                                            data-filter-role="unset"
-                                            t-att-data-query-name="unset_name"
-                                            t-att-data-query-value="unset_value"
-                                            t-att-data-clear-query-names="','.join(filter(None, [id_selected_arg, unset_name, all_name, 'country_id' if unset_name == 'is_remote' else '', 'office_id' if unset_name == 'is_remote' else '']))"
-                                            value="unset"
-                                            t-att-checked="bool(is_unset_selected)"
-                                        />
-                                        <label class="form-check-label"
-                                            t-attf-for="o_jobs_mobile_#{id_selected_arg}_unset">
+                                        t-attf-id="o_jobs_mobile_#{id_selected_arg}_unset"
+                                        class="form-check-input"
+                                        type="radio"
+                                        t-att-name="radio_group_name"
+                                        data-filter-role="unset"
+                                        t-att-data-query-name="unset_name"
+                                        t-att-data-query-value="unset_value"
+                                        t-att-data-clear-query-names="','.join(filter(None, [id_selected_arg, unset_name, all_name, 'country_id' if unset_name == 'is_remote' else '', 'office_id' if unset_name == 'is_remote' else '']))"
+                                        value="unset"
+                                        t-att-checked="bool(is_unset_selected)"/>
+                                    <label class="form-check-label" t-attf-for="o_jobs_mobile_#{id_selected_arg}_unset">
                                         <t t-if="untype_label" t-out="untype_label"/>
                                         <t t-else="">Unspecified <t t-out="filter_label"/></t>
                                     </label>
                                 </div>
                                 <span t-attf-class="badge pagination text-bg-primary ms-2" t-out="count"/>
-                                </div>
+                            </div>
                         </t>
                     </li>
                 </ul>
@@ -915,19 +907,19 @@
     </xpath>
     <xpath expr="//div[hasclass('accordion-flush')]" position="inside">
         <t t-call="website_hr_recruitment.job_filter_base_mobile"
-                filter_label.translate="Countries"
-                selected_filter="country_id"
-                is_unset_selected="is_remote"
-                id_selected_arg.f="country_id"
-                all_arg.f="all_countries=1"
-                all_name.f="all_countries"
-                all_value.f="1"
-                unset_arg.f="is_remote=1"
-                unset_name.f="is_remote"
-                unset_value.f="1"
-                non_filter_params.f="#{current_department_param}#{current_office_param}#{current_employment_type_param}#{current_industry_param}"
-                count_per_filter="count_per_country"
-                dropdown_id.f="countriesDropdown" />
+            filter_label.translate="Countries"
+            selected_filter="country_id"
+            is_unset_selected="is_remote"
+            id_selected_arg.f="country_id"
+            all_arg.f="all_countries=1"
+            all_name.f="all_countries"
+            all_value.f="1"
+            unset_arg.f="is_remote=1"
+            unset_name.f="is_remote"
+            unset_value.f="1"
+            non_filter_params.f="#{current_department_param}#{current_office_param}#{current_employment_type_param}#{current_industry_param}"
+            count_per_filter="count_per_country"
+            dropdown_id.f="countriesDropdown"/>
     </xpath>
 </template>
 
@@ -946,19 +938,19 @@
     </xpath>
     <xpath expr="//div[hasclass('accordion-flush')]" position="inside">
         <t t-call="website_hr_recruitment.job_filter_base_mobile"
-                filter_label.translate="Industries"
-                selected_filter="industry_id"
-                is_unset_selected="is_industry_untyped"
-                id_selected_arg.f="industry_id"
-                all_arg.f="all_industries=1"
-                all_name.f="all_industries"
-                all_value.f="1"
-                unset_arg.f="is_industry_untyped=1"
-                unset_name.f="is_industry_untyped"
-                unset_value.f="1"
-                non_filter_params.f="#{current_department_param}#{current_office_param}#{current_employment_type_param}#{current_country_param}"
-                count_per_filter="count_per_industry"
-                dropdown_id.f="industriesDropdown" />
+            filter_label.translate="Industries"
+            selected_filter="industry_id"
+            is_unset_selected="is_industry_untyped"
+            id_selected_arg.f="industry_id"
+            all_arg.f="all_industries=1"
+            all_name.f="all_industries"
+            all_value.f="1"
+            unset_arg.f="is_industry_untyped=1"
+            unset_name.f="is_industry_untyped"
+            unset_value.f="1"
+            non_filter_params.f="#{current_department_param}#{current_office_param}#{current_employment_type_param}#{current_country_param}"
+            count_per_filter="count_per_industry"
+            dropdown_id.f="industriesDropdown"/>
     </xpath>
 </template>
 
@@ -978,20 +970,20 @@
     </xpath>
     <xpath expr="//div[hasclass('accordion-flush')]" position="inside">
         <t t-call="website_hr_recruitment.job_filter_base_mobile"
-                filter_label.translate="Offices"
-                selected_filter="office_id"
-                is_unset_selected="is_remote"
-                id_selected_arg.f="office_id"
-                all_arg.f="all_offices=1"
-                all_name.f="all_offices"
-                all_value.f="1"
-                unset_arg.f="is_remote=1"
-                unset_name.f="is_remote"
-                unset_value.f="1"
-                non_filter_params.f="#{current_department_param}#{current_employment_type_param}#{current_industry_param}#{current_country_param}"
-                count_per_filter="count_per_office"
-                dropdown_id.f="officesDropdown"
-                untype_label.translate="Remote" />
+            filter_label.translate="Offices"
+            selected_filter="office_id"
+            is_unset_selected="is_remote"
+            id_selected_arg.f="office_id"
+            all_arg.f="all_offices=1"
+            all_name.f="all_offices"
+            all_value.f="1"
+            unset_arg.f="is_remote=1"
+            unset_name.f="is_remote"
+            unset_value.f="1"
+            non_filter_params.f="#{current_department_param}#{current_employment_type_param}#{current_industry_param}#{current_country_param}"
+            count_per_filter="count_per_office"
+            dropdown_id.f="officesDropdown"
+            untype_label.translate="Remote"/>
     </xpath>
 </template>
 
@@ -1011,20 +1003,20 @@
     </xpath>
     <xpath expr="//div[hasclass('accordion-flush')]" position="inside">
         <t t-call="website_hr_recruitment.job_filter_base_mobile"
-                filter_label.translate="Departments"
-                selected_filter="department_id"
-                is_unset_selected="is_other_department"
-                id_selected_arg.f="department_id"
-                all_arg.f="all_departments=1"
-                all_name.f="all_departments"
-                all_value.f="1"
-                unset_arg.f="is_other_department=1"
-                unset_name.f="is_other_department"
-                unset_value.f="1"
-                non_filter_params.f="#{current_country_param}#{current_office_param}#{current_employment_type_param}#{current_industry_param}"
-                count_per_filter="count_per_department"
-                dropdown_id.f="departmentsDropdown"
-                untype_label.translate="Others" />
+            filter_label.translate="Departments"
+            selected_filter="department_id"
+            is_unset_selected="is_other_department"
+            id_selected_arg.f="department_id"
+            all_arg.f="all_departments=1"
+            all_name.f="all_departments"
+            all_value.f="1"
+            unset_arg.f="is_other_department=1"
+            unset_name.f="is_other_department"
+            unset_value.f="1"
+            non_filter_params.f="#{current_country_param}#{current_office_param}#{current_employment_type_param}#{current_industry_param}"
+            count_per_filter="count_per_department"
+            dropdown_id.f="departmentsDropdown"
+            untype_label.translate="Others"/>
     </xpath>
 </template>
 
@@ -1043,19 +1035,19 @@
     </xpath>
     <xpath expr="//div[hasclass('accordion-flush')]" position="inside">
         <t t-call="website_hr_recruitment.job_filter_base_mobile"
-                filter_label.translate="Types"
-                selected_filter="employee_type_id"
-                is_unset_selected="is_untyped"
-                id_selected_arg.f="employee_type_id"
-                all_arg.f="all_employment_types=1"
-                all_name.f="all_employment_types"
-                all_value.f="1"
-                unset_arg.f="is_untyped=1"
-                unset_name.f="is_untyped"
-                unset_value.f="1"
-                non_filter_params.f="#{current_country_param}#{current_department_param}#{current_office_param}#{current_industry_param}"
-                count_per_filter="count_per_employment_type"
-                dropdown_id.f="employmentDropdown" />
+            filter_label.translate="Types"
+            selected_filter="employee_type_id"
+            is_unset_selected="is_untyped"
+            id_selected_arg.f="employee_type_id"
+            all_arg.f="all_employment_types=1"
+            all_name.f="all_employment_types"
+            all_value.f="1"
+            unset_arg.f="is_untyped=1"
+            unset_name.f="is_untyped"
+            unset_value.f="1"
+            non_filter_params.f="#{current_country_param}#{current_department_param}#{current_office_param}#{current_industry_param}"
+            count_per_filter="count_per_employment_type"
+            dropdown_id.f="employmentDropdown"/>
     </xpath>
 </template>
 

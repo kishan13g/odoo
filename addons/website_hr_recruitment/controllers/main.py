@@ -224,28 +224,3 @@ class WebsiteHrRecruitment(WebsiteForm):
         if record._name == "hr.applicant" and not request.session.uid:
             return False
         return super()._should_log_authenticate_message(record)
-
-    @http.route('/jobs/filter', type='http', auth='public', website=True)
-    def jobs_filter(self, **kw):
-        """Generic filter handler that redirects to /jobs with appropriate query parameters."""
-        params = []
-        
-        # Handle standard filter parameters
-        if kw.get('country_id'):
-            params.append(f"country_id={kw.get('country_id')}")
-        if kw.get('department_id'):
-            params.append(f"department_id={kw.get('department_id')}")
-        if kw.get('office_id'):
-            params.append(f"office_id={kw.get('office_id')}")
-        if kw.get('employee_type_id'):
-            params.append(f"employee_type_id={kw.get('employee_type_id')}")
-        if kw.get('industry_id'):
-            params.append(f"industry_id={kw.get('industry_id')}")
-        if kw.get('is_remote'):
-            params.append(f"is_remote={kw.get('is_remote')}")
-        if kw.get('search'):
-            params.append(f"search={kw.get('search')}")
-        
-        query_string = '&'.join(params)
-        redirect_url = f'/jobs?{query_string}' if query_string else '/jobs'
-        return request.redirect(redirect_url)
