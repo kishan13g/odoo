@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "@web/owl2/utils";
 import { _t } from "@web/core/l10n/translation";
-import { browser } from "@web/core/browser/browser";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_service";
 import { Pager } from "@web/core/pager/pager";
 import { useService } from "@web/core/utils/hooks";
@@ -18,8 +17,6 @@ import { Transition } from "@web/core/transition";
 import { Breadcrumbs } from "../breadcrumbs/breadcrumbs";
 
 import { Component, onMounted } from "@odoo/owl";
-
-const STICKY_CLASS = "o_mobile_sticky";
 
 /**
  * @typedef EmbeddedAction
@@ -203,7 +200,6 @@ export class ControlPanel extends Component {
             const scrollingEl = this.getScrollingElement();
             this.scrollingElementResizeObserver.observe(scrollingEl);
             scrollingEl.addEventListener("scroll", this.onScrollThrottledBound);
-            this.root.el.style.top = "0px";
             this.scrollingElementHeight = scrollingEl.scrollHeight;
             return () => {
                 this.scrollingElementResizeObserver.unobserve(scrollingEl);
@@ -244,9 +240,8 @@ export class ControlPanel extends Component {
             ) {
                 return;
             }
-            this.oldScrollTop = 0;
             this.lastScrollTop = 0;
-            this.initialScrollTop = this.getScrollingElement().scrollTop;
+            this.currentTranslateY = 0;
         });
 
         useSortable({
@@ -262,12 +257,9 @@ export class ControlPanel extends Component {
     }
 
     scrollingElementResizeObserver = new ResizeObserver((entries) => {
-        for (const entry of entries) {
-            if (this.scrollingElementHeight !== entry.target.scrollingElementHeight) {
-                this.oldScrollTop +=
-                    entry.target.scrollingElementHeight - this.scrollingElementHeight;
-                this.scrollingElementHeight = entry.target.scrollingElementHeight;
-            }
+        this.stickyElements = {
+            controlPanel: this.root.el,
+            navbar: document.querySelector(".o_navbar"),
         }
     });
 
@@ -371,41 +363,29 @@ export class ControlPanel extends Component {
     }
 
     /**
-     * Show or hide the control panel on the top screen.
+     * Show or hide the control panel on the top screen
      * The function is throttled to avoid refreshing the scroll position more
      * often than necessary.
      */
     onScrollThrottled() {
-        if (this.isScrolling) {
-            return;
-        }
-        this.isScrolling = true;
-        browser.requestAnimationFrame(() => (this.isScrolling = false));
-
         const scrollTop = this.getScrollingElement().scrollTop;
-        const delta = Math.round(scrollTop - this.oldScrollTop);
+        const { controlPanel, navbar } = this.stickyElements;
+        const delta = scrollTop - this.lastScrollTop;
 
-        if (scrollTop > this.initialScrollTop) {
-            // Beneath initial position => sticky display
-            this.root.el.classList.add(STICKY_CLASS);
-            if (delta <= 0) {
-                // Going up | not moving
-                this.lastScrollTop = Math.min(0, this.lastScrollTop - delta);
-            } else {
-                // Going down
-                this.lastScrollTop = Math.max(
-                    -this.root.el.offsetHeight,
-                    -this.root.el.offsetTop - delta
-                );
-            }
-            this.root.el.style.top = `${this.lastScrollTop}px`;
-        } else {
-            // Above initial position => standard display
-            this.root.el.classList.remove(STICKY_CLASS);
-            this.lastScrollTop = 0;
-        }
+        const navbarHeight = navbar?.clientHeight || 0;
+        const controlPanelHeight = controlPanel.clientHeight;
+        const maxTranslate = navbarHeight + controlPanelHeight;
 
-        this.oldScrollTop = scrollTop;
+        this.currentTranslateY = Math.min(
+            maxTranslate,
+            Math.max(0, this.currentTranslateY + delta)
+        );
+
+        const translate = `translateY(-${this.currentTranslateY}px)`;
+        controlPanel.style.setProperty("transform", translate);
+        navbar?.style.setProperty("transform", translate);
+
+        this.lastScrollTop = scrollTop;
     }
 
     isViewAvailable(view) {
