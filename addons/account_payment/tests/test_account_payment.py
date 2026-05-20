@@ -210,16 +210,16 @@ class TestAccountPayment(AccountPaymentCommon):
         child_tx_2 = source_tx._create_child_transaction(source_tx.amount - 100)
         self.assertEqual(
             source_tx.state,
-            "authorized",
+            'authorized',
             msg="The source transaction should be authorized when the total processed amount of its"
-            " children is not equal to the source amount.",
+                " children is not equal to the source amount.",
         )
         child_tx_2.with_context(payment_safe_write=True)._set_canceled()
         self.assertEqual(
             source_tx.state,
-            "done",
+            'done',
             msg="The source transaction should be done when the total processed amount of its"
-            " children is equal to the source amount.",
+                " children is equal to the source amount.",
         )
         self._run_post_processing(child_tx_1)
         self.assertTrue(child_tx_1.payment_id, msg="Child transactions should create payments.")

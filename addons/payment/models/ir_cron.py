@@ -13,5 +13,5 @@ class IrCron(models.AbstractModel):
         try:
             processing_cron.lock_for_update(allow_referencing=True)  # Lock first to avoid UserError
         except LockError:  # The cron is already running
-            return  # Nothing to do; wait for processing done notification
+            return  # Nothing to do; wait for the processing done notification
         processing_cron.sudo().method_direct_trigger()  # In sudo mode to run as superuser

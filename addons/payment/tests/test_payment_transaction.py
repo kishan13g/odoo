@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 from odoo.tools import mute_logger
 
@@ -20,6 +20,14 @@ class TestPaymentTransaction(PaymentCommon):
         self.provider.state = "test"  # Will work with anything other than 'enabled'
         tx = self._create_transaction("redirect")
         self.assertFalse(tx.is_live)
+
+    def test_write_guard_prevents_writing_on_transactions(self):
+        tx = self._create_transaction("redirect")
+        self.assertRaises(UserError, tx.write, {})
+
+    def test_write_guard_can_be_bypassed(self):
+        tx = self._create_transaction("redirect")
+        self._assert_does_not_raise(UserError, tx.with_context(payment_safe_write=True).write, {})
 
     def test_capture_allowed_for_authorized_users(self):
         """Test that users who have access to a transaction can capture it."""
@@ -253,6 +261,21 @@ class TestPaymentTransaction(PaymentCommon):
             msg="The whole amount of the source transaction has been processed, it's state is now "
             "'done'.",
         )
+
+    def test_recording_payment_data_registers_payload(self):
+        tx = self._create_transaction("redirect")
+        payload = {"key": "value"}
+        tx._record(payload)
+        payment_data = self.env["payment.data"].search([("transaction_id", "=", tx.id)])
+        self.assertEqual(len(payment_data), 1)
+        self.assertDictEqual(payment_data.payload, payload)
+
+    def test_recording_payment_data_triggers_processing_cron(self):
+        tx = self._create_transaction("redirect")
+        IrCron = self.registry["ir.cron"]
+        with patch.object(IrCron, "_trigger") as trigger_mock:
+            tx._record({"key", "value"})
+        self.assertEqual(trigger_mock.call_count, 1)
 
     def test_validate_amount_skips_validation_transactions(self):
         """Test that the amount validation is skipped for validation transactions."""

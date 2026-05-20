@@ -174,9 +174,9 @@ class PaymentCommon(BaseCommon):
         guard is only relevant for the business logic but not for the test setup. It must not be
         used as a mock for business logic that must be safeguarded against concurrent writes.
 
-        :param recordset transaction: The transaction to update
+        :param payment.transaction transaction: The transaction to update
         :param dict values: The values to update the transaction with
-        :return: The updated transaction with the original context
+        :return: The updated transaction with its original context restored
         :rtype: payment.transaction
         """
         transaction.with_context(payment_safe_write=True).write(values)
@@ -236,7 +236,7 @@ class PaymentCommon(BaseCommon):
 
         Use this method to apply updates sent to a controller, or after passing them to `_record()`.
 
-        By running the process through the cron, this method bypasses the write guard.
+        By running the processing through the cron, this method bypasses the write guard.
 
         :rtype: None
         """
@@ -246,8 +246,6 @@ class PaymentCommon(BaseCommon):
 
     def _run_post_processing(self, transactions):
         """Run the post-processing of the given transactions while bypassing the write guard.
-
-        Use this method instead of calling `_post_process()` directly in tests.
 
         :param payment.transaction transactions: The transactions to post-process.
         :rtype: None

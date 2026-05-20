@@ -17,7 +17,7 @@ class TestPaymentCaptureWizard(PaymentCommon):
 
         child_tx_1 = source_tx.child_transaction_ids
         self.assertEqual(child_tx_1.state, "draft")
-        child_tx_1.with_context(payment_safe_write=True)._set_done()
+        self._update_transaction(child_tx_1, state="done")
 
         self.env["payment.capture.wizard"].create({
             "transaction_ids": source_tx.ids
