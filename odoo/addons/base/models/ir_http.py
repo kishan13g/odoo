@@ -155,7 +155,7 @@ class IrHttp(models.AbstractModel):
                 pass
         uni = unicodedata.normalize('NFKD', value)
         slugified_segments = []
-        for slug in re.split('-|_| ', uni):
+        for slug in re.split(r'[-_/\\\s]+', uni):
             slug = re.sub(r'([^\w])+', '', slug)
             if slug:
                 slugified_segments.append(slug.lower())

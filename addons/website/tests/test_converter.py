@@ -136,3 +136,15 @@ class TestTitleToSlug(BaseCase):
             "do-you-know-馬丁娜-a-la-海灘",
             self._slugify(" Do (YOU) ☞☞ know '馬丁娜 à la 海灘' ? ")
         )
+
+    def test_slash_separator(self):
+        self.assertEqual(
+            "foo-bar",
+            self._slugify("foo/bar")
+        )
+
+    def test_backslash_separator(self):
+        self.assertEqual(
+            "foo-bar",
+            self._slugify(r"foo\bar")
+        )
