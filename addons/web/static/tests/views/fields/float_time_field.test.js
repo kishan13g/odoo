@@ -110,6 +110,32 @@ test("FloatTimeField with invalid value", async () => {
     expect(".o_duration_popover").toHaveText("6h 30m");
 });
 
+test("FloatTimeField with formula", async () => {
+    await mountView({
+        type: "form",
+        resModel: "foo",
+        arch: `
+            <form>
+                <field name="qux" widget="float_time"/>
+            </form>`,
+    });
+
+    await contains(".o_field_float_time[name=qux] input").edit("=2*3");
+    expect(".o_duration_popover").toHaveText("6h");
+    await clickSave();
+    expect(".o_field_float_time[name=qux] input").toHaveValue("6h");
+    
+    await contains(".o_field_float_time[name=qux] input").edit("=2*");
+    expect(".o_duration_popover").toHaveText("0h");
+    await clickSave();
+    expect(".o_field_float_time[name=qux] input").toHaveValue("0h");
+    
+    await contains(".o_field_float_time[name=qux] input").edit("=2l");
+    expect(".o_duration_popover").toHaveText("0h");
+    await clickSave();
+    expect(".o_field_float_time[name=qux] input").toHaveValue("0h");
+});
+
 test("float_time field does not have an inputmode attribute", async () => {
     await mountView({
         type: "form",

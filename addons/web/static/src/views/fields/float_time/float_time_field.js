@@ -4,7 +4,7 @@ import { formatFloatTime } from "../formatters";
 import { useInputField } from "../input_field_hook";
 import { standardFieldProps } from "../standard_field_props";
 import { useNumpadDecimal } from "../numpad_decimal_hook";
-import { parseFloatTime } from "../parsers";
+import { InvalidNumberError, parseFloatTime } from "../parsers";
 
 import { Component, useState } from "@odoo/owl";
 import { usePopover } from "@web/core/popover/popover_hook";
@@ -26,7 +26,16 @@ export class FloatTimeField extends Component {
         this.inputFloatTimeRef = useInputField({
             getValue: () => this.formattedValue,
             refName: "numpadDecimal",
-            parse: (v) => parseFloatTime(v, this.props.unit),
+            parse: (v) => {
+                try {
+                    return parseFloatTime(v, this.props.unit);
+                } catch (error) {
+                    if ([EvalError, InvalidNumberError].every(e => !(error instanceof e))) {
+                        throw error;
+                    }
+                }
+                return 0;
+            },
         });
 
         this.state = useState({
@@ -40,7 +49,16 @@ export class FloatTimeField extends Component {
 
     onValueChange(ev) {
         const currentInput = ev.target.value;
-        this.state.formattedResult = formatFloatTime(parseFloatTime(currentInput, this.props.unit), {
+        let parsedValue = 0;
+        try {
+            parsedValue = parseFloatTime(currentInput, this.props.unit);
+        } catch (error) {
+            if ([EvalError, InvalidNumberError].every(e => !(error instanceof e))) {
+                throw error;
+            }
+        }
+
+        this.state.formattedResult = formatFloatTime(parsedValue, {
             showSeconds: this.props.showSeconds,
             numeric: this.props.numeric,
             unit: this.props.unit,
