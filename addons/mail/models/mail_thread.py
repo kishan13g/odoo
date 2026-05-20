@@ -521,12 +521,17 @@ class MailThread(models.AbstractModel):
         Current heuristic is: limited to comments of current user, if no
         notification was send. """
         messages_su = messages.sudo()
-        if any(message_su.author_id != self.env.user.partner_id for message_su in messages_su):
+        # own messages only
+        if any(not message_su.is_current_user_or_guest_author for message_su in messages_su):
             raise exceptions.UserError(_("You cannot modify messages beloging to other people."))
+        # do not modify messages sent by email/sms/whatsapp, as otherwise displayed
+        # content would not match sent content
         if messages_su.notification_ids.filtered(lambda n: n.notification_type != 'inbox'):
             raise exceptions.UserError(_("You cannot modify messages already sent to external people."))
-        if any(message_su.message_type != 'comment' for message_su in messages_su):
-            raise exceptions.UserError(_("Only messages type comment can have their content updated"))
+        # message_type: 'comment' (user input) and 'notification' (generated messages
+        # from current author like rating messages, ...)
+        if any(message_su.message_type not in ('comment', 'notification') for message_su in messages_su):
+            raise exceptions.UserError(_("Only 'comment' or 'notification' messagess can be updated."))
 
     # ------------------------------------------------------
     # TRACKING / LOG
@@ -3181,6 +3186,17 @@ class MailThread(models.AbstractModel):
             'subtype_id',
         }
 
+    def _get_message_update_valid_field_names(self):
+        """ Subset of valid message fields (or quasi-fields) that users are
+        allowed to update. Access to message is granted via '_check_can_update_message_content'
+        . """
+        return {
+            'attachment_ids',
+            'body',
+            'partner_ids',
+            'scheduled_date',  # not a field, but used for mail.message.schedule
+        }
+
     def _get_message_create_ignore_field_names(self):
         """Some fields should be silently ignored when creating a mail.message,
         without raising an exception. Those fields are generally handled in
@@ -5047,7 +5063,7 @@ class MailThread(models.AbstractModel):
         :param str body: new body (None to skip its update);
         :param list attachment_ids: list of new attachments IDs, replacing old one (None
           to skip its update);
-        :param list attachment_ids: list of new partner IDs that are mentioned;
+        :param list partner_ids: list of new partner IDs that are mentioned;
         :param bool strict: whether to check for allowance before updating
           content. This should be skipped only when really necessary as it
           creates issues with already-sent notifications, lack of content
@@ -5057,7 +5073,13 @@ class MailThread(models.AbstractModel):
         See content of this method for more details about supported keys.
         """
         self.ensure_one()
-        self._check_can_update_message_content(message.sudo())
+        self._check_can_update_message_content(message)
+
+        # preliminary value safety check
+        self._raise_for_invalid_parameters(
+            {'attachment_ids', 'body', 'partner_ids'} | set(kwargs.keys()),
+            restricting_names=self._get_message_update_valid_field_names(),
+        )
 
         msg_values = {}
         if body is not None:
@@ -5093,8 +5115,11 @@ class MailThread(models.AbstractModel):
             message.attachment_ids._delete_and_notify()
         if partner_ids is not None:
             msg_values.update({"partner_ids": [int(pid) for pid in partner_ids] or False})
+
         if msg_values:
-            message.write(msg_values)
+            # sudo: access check done above
+            message.sudo().write(msg_values)
+
         if message._filter_empty():
             self._clean_empty_message(message)
 

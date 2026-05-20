@@ -123,6 +123,8 @@ class MailThread(models.AbstractModel):
             raise ValueError(_('Wrong rating value. A rate should be between 0 and 5 (received %d).', rate))
         if token:
             rating = self.env['rating.rating'].search([('access_token', '=', token)], limit=1)
+        elif rating and not self.env.su:
+            rating = rating.with_user(self.env.user)  # avoid issue with is_current_user_or_guest_author
         if not rating:
             raise ValueError(_('Invalid token or rating.'))
 
