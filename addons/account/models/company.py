@@ -964,20 +964,23 @@ class ResCompany(models.Model):
         if self.env.context.get('chart_template_load'):
             # No automatic install during the loading of a chart_template
             return False
-        if res := super().install_l10n_modules():
-            env = self.env
-            env.flush_all()
-            env.transaction.reset()
-            for company in self.filtered(lambda c: c.country_id and not c.chart_template):
-                template_code = company.parent_id.chart_template or self.env['account.chart.template']._guess_chart_template(company.country_id)
-                if template_code != 'generic_coa':
-                    @self.env.cr.precommit.add
-                    def try_loading(template_code=template_code, company=company):
-                        env['account.chart.template'].try_loading(
-                            template_code,
-                            env['res.company'].browse(company.id),
-                        )
-        return res
+        return super().install_l10n_modules()
+
+    def post_l10n_modules_install(self):
+        if self.env.context.get('import_dryrun'):
+            return
+        env = self.env
+        env.flush_all()
+        env.transaction.reset()
+        for company in self.filtered(lambda c: c.country_id and not c.chart_template):
+            template_code = company.parent_id.chart_template or self.env['account.chart.template']._guess_chart_template(company.country_id)
+            if template_code != 'generic_coa':
+                @self.env.cr.precommit.add
+                def try_loading(template_code=template_code, company=company):
+                    env['account.chart.template'].try_loading(
+                        template_code,
+                        env['res.company'].browse(company.id),
+                    )
 
     def _existing_accounting(self) -> bool:
         """Return True iff some accounting entries have already been made for the current company."""
