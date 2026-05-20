@@ -51,7 +51,6 @@ class DiscussChannel(models.Model):
     _description = 'Discussion Channel'
     _mail_flat_thread = False
     _mail_post_access = 'read'
-    _mail_message_reaction_access = "read"
     _inherit = ["mail.thread", "bus.sync.mixin"]
 
     MAX_BOUNCE_LIMIT = 10
@@ -1107,6 +1106,7 @@ class DiscussChannel(models.Model):
         super()._message_update_content(message, **kwargs)
 
     def _check_can_update_message_content(self, message):
+        # TDE: to remove
         # Don't call super in this override as we want to ignore the mail.thread behavior completely
         if not message.message_type == 'comment':
             raise UserError(_("Only messages type comment can have their content updated on model 'discuss.channel'"))
