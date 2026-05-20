@@ -2570,4 +2570,46 @@ class TestSyncGoogle2Odoo(TestSyncGoogle):
         events = recurrence.calendar_event_ids.sorted('start')
         self.assertEqual(len(events), 3, "The new recurrence must have three events.")
         check_organizer_as_single_attendee(self, recurrence, self.organizer_user)
+
+    @patch_api
+    def test_recurrence_rrule_until_no_extra_event_on_boundary_day(self):
+        """
+        Google's RRULE UNTIL is a UTC datetime. When the UTC cutoff falls before midnight
+        in the user's local timezone, _rrule_parse stores only the date part (dropping the
+        time component), and _get_rrule reconstructs UNTIL as local midnight — one full day
+        later. This causes Odoo to generate one extra occurrence on the boundary day that
+        Google excludes.
+        """
+        google_id = 'test_rrule_until_tz_boundary_rec'
+        # Weekly Thursdays starting 2026-04-09 at 12:00 Buenos Aires (= 15:00 UTC)
+        # UNTIL=20260514T025959Z = 2026-05-13 23:59:59 Buenos Aires (last valid occurrence: May 7)
+        values = [{
+            'id': google_id,
+            'summary': 'Weekly Thursday meeting',
+            'recurrence': ['RRULE:FREQ=WEEKLY;WKST=SU;UNTIL=20260514T025959Z;BYDAY=TH'],
+            'start': {'dateTime': '2026-04-09T12:00:00-03:00', 'timeZone': 'America/Argentina/Buenos_Aires'},
+            'end': {'dateTime': '2026-04-09T13:00:00-03:00', 'timeZone': 'America/Argentina/Buenos_Aires'},
+            'reminders': {'useDefault': True},
+            'organizer': {'email': self.organizer_user.partner_id.email, 'self': True},
+            'attendees': [{'email': self.organizer_user.partner_id.email, 'responseStatus': 'accepted'}],
+            'updated': self.now,
+        }]
+        self.env['calendar.recurrence'].with_user(self.organizer_user)._sync_google2odoo(GoogleEvent(values))
+        recurrence = self.env['calendar.recurrence'].search([('google_id', '=', google_id)])
+        self.assertTrue(recurrence, "The recurrence should have been created")
+
+        starts = recurrence.calendar_event_ids.mapped('start')
+
+        # May 14 at 15:00 UTC is after UNTIL (20260514T025959Z) —> must not exist
+        self.assertNotIn(
+            datetime(2026, 5, 14, 15, 0, 0),
+            starts,
+            "No event should be created on 2026-05-14: it falls after Google's UNTIL",
+        )
+        # May 7 at 15:00 UTC is the last valid Thursday —> must exist
+        self.assertIn(
+            datetime(2026, 5, 7, 15, 0, 0),
+            starts,
+            "2026-05-07 should be the last occurrence of the series",
+        )
         self.assertGoogleAPINotCalled()

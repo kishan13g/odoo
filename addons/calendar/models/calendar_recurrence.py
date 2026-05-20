@@ -216,7 +216,7 @@ class RecurrenceRule(models.Model):
     def _inverse_rrule(self):
         for recurrence in self:
             if recurrence.rrule:
-                values = self._rrule_parse(recurrence.rrule, recurrence.dtstart)
+                values = recurrence._rrule_parse(recurrence.rrule, recurrence.dtstart, tz=recurrence.event_tz)
                 recurrence.with_context(dont_notify=True).write(values)
 
     def _reconcile_events(self, ranges):
@@ -391,7 +391,7 @@ class RecurrenceRule(models.Model):
         return str(self._get_rrule()) if self.rrule_type else ''
 
     @api.model
-    def _rrule_parse(self, rule_str, date_start):
+    def _rrule_parse(self, rule_str, date_start, tz=None):
         # LUL TODO clean this mess
         data = {}
         day_list = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
@@ -412,7 +412,13 @@ class RecurrenceRule(models.Model):
         data['rrule_type'] = freq_to_select(rule._freq)
         data['count'] = rule._count
         data['interval'] = rule._interval
-        data['until'] = rule._until
+        if rule._until and rule._until.tzinfo:
+            # rule._until is UTC-aware (e.g. from Google's UNTIL=...Z)
+            # Convert to the event's local timezone so we store the correct boundary date
+            timezone = pytz.timezone(tz) if tz else pytz.utc
+            data['until'] = rule._until.astimezone(timezone).date()
+        else:
+            data['until'] = rule._until
         # Repeat weekly
         if rule._byweekday:
             for weekday in day_list:
