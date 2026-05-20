@@ -1,0 +1,591 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <data>
+        <!-- Outer template: renders 4 copies per picking with different languages -->
+        <template id="report_cmr">
+            <t t-call="web.html_container">
+                <t t-foreach="docs" t-as="o">
+                    <t t-call="stock_fleet.report_cmr_picking_copies"/>
+                </t>
+            </t>
+        </template>
+
+        <!-- Sub-template: 4 copies for a single picking (`o` must be in context) -->
+        <template id="report_cmr_picking_copies">
+            <t t-set="consignee_id" t-value="o.sale_id.partner_id if 'sale_id' in o._fields and o.sale_id else o.partner_id"/>
+            <t t-set="carrier_id" t-value="o.carrier_id if 'carrier_id' in o._fields else False"/>
+
+            <div class="article" t-att-data-oe-model="o and o._name" t-att-data-oe-id="o and o.id" t-att-data-oe-lang="o and o.env.context.get('lang')">
+                <!-- Copy 1: Sender language -->
+                <t t-set="copy_label" t-value="'copy_sender'"/>
+                <t t-set="copy_lang_code" t-value="o.company_id.partner_id.lang or 'en_US'"/>
+                <t t-call="stock_fleet.report_cmr_document"/>
+
+                <!-- Copy 2: Consignee language -->
+                <t t-set="copy_label" t-value="'copy_consignee'"/>
+                <t t-set="copy_lang_code" t-value="consignee_id.lang if consignee_id else 'en_US'"/>
+                <t t-call="stock_fleet.report_cmr_document"/>
+
+                <!-- Copy 3: Carrier language -->
+                <t t-set="copy_label" t-value="'copy_carrier'"/>
+                <t t-set="copy_lang_code" t-value="carrier_id.lang if carrier_id else 'en_US'"/>
+                <t t-call="stock_fleet.report_cmr_document"/>
+
+                <!-- Copy 4: English -->
+                <t t-set="copy_label" t-value="'copy_extra'"/>
+                <t t-set="copy_lang_code" t-value="'en_US'"/>
+                <t t-call="stock_fleet.report_cmr_document"/>
+            </div>
+        </template>
+
+        <!-- Helper: renders a translated label below the English one (only for non-English copies) -->
+        <template id="report_cmr_translated_label">
+            <span class="cmr-translated">
+                <t t-if="label_key == 'copy_sender'">Copy for the sender</t>
+                <t t-elif="label_key == 'copy_consignee'">Copy for the consignee</t>
+                <t t-elif="label_key == 'copy_carrier'">Copy for the carrier</t>
+                <t t-elif="label_key == 'box1'">Sender (name, address, country)</t>
+                <t t-elif="label_key == 'box2'">Consignee (name, address, country)</t>
+                <t t-elif="label_key == 'box3'">Place of delivery of the goods (place, country)</t>
+                <t t-elif="label_key == 'box4'">Place and date of taking over the goods (place, country, date)</t>
+                <t t-elif="label_key == 'box5'">Annexed documents</t>
+                <t t-elif="label_key == 'box6'">Marks and Nos.</t>
+                <t t-elif="label_key == 'box7'">Number of packages</t>
+                <t t-elif="label_key == 'box8'">Method of packing</t>
+                <t t-elif="label_key == 'box9'">Nature of the goods</t>
+                <t t-elif="label_key == 'box10'">Statistical No.</t>
+                <t t-elif="label_key == 'box11'">Gross weight kg</t>
+                <t t-elif="label_key == 'box12'">Volume m³</t>
+                <t t-elif="label_key == 'box13'">Sender's instructions (customs and other formalities)</t>
+                <t t-elif="label_key == 'box14'">Directions as to freight payment</t>
+                <t t-elif="label_key == 'box15'">Cash on delivery</t>
+                <t t-elif="label_key == 'box16'">Carrier (name, address, country)</t>
+                <t t-elif="label_key == 'box17'">Successive carriers (name, address, country)</t>
+                <t t-elif="label_key == 'box18'">Carrier's reservations and observations</t>
+                <t t-elif="label_key == 'box19'">Special agreements</t>
+                <t t-elif="label_key == 'box20'">To be paid by</t>
+                <t t-elif="label_key == 'box21'">Established in / on</t>
+                <t t-elif="label_key == 'box22'">Signature and stamp of the sender</t>
+                <t t-elif="label_key == 'box23'">Signature and stamp of the carrier</t>
+                <t t-elif="label_key == 'box24'">Signature and stamp of the consignee</t>
+                <t t-elif="label_key == 'name'">Name</t>
+                <t t-elif="label_key == 'address'">Address</t>
+                <t t-elif="label_key == 'date'">Date</t>
+                <t t-elif="label_key == 'cmr_title'">CMR INTERNATIONAL CONSIGNMENT NOTE</t>
+                <t t-elif="label_key == 'cmr_desc'">This carriage is subject notwithstanding any clause to the contrary, to the convention on the contact for the international carriage of goods by road (CMR)</t>
+                <t t-elif="label_key == 'time_of_arrival'">Time of Arrival</t>
+                <t t-elif="label_key == 'time_of_departure'">Time of departure</t>
+                <t t-elif="label_key == 'freight_paid'">Freight paid</t>
+                <t t-elif="label_key == 'freight_to_be_paid'">Freight to be paid</t>
+                <t t-elif="label_key == 'tractor'">Tractor licence plate</t>
+                <t t-elif="label_key == 'trailer'">Trailer licence plate</t>
+                <t t-elif="label_key == 'class'">Class</t>
+                <t t-elif="label_key == 'number'">Number</t>
+                <t t-elif="label_key == 'letter'">Letter</t>
+                <t t-elif="label_key == 'sender'">Sender</t>
+                <t t-elif="label_key == 'consignee'">Consignee</t>
+                <t t-elif="label_key == 'carriage_charges'">Carriage charges</t>
+                <t t-elif="label_key == 'reductions'">Reductions</t>
+                <t t-elif="label_key == 'balance'">Balance</t>
+                <t t-elif="label_key == 'supplement_charges'">Supplement charges</t>
+                <t t-elif="label_key == 'miscellaneous'">Miscellaneous</t>
+                <t t-elif="label_key == 'total_to_be_paid'">Total to be paid</t>
+                <t t-elif="label_key == 'loading_list'">See the attached loading list of products</t>
+                <t t-elif="label_key == 'loading_list_title'">The loading list of products</t>
+            </span>
+        </template>
+
+        <!-- Sub-template: goods table (shared by main CMR and loading list).
+             Context must provide: goods_packages, goods_packageless, goods_first_row_class,
+             kg_uom_id, weight_factor, volume_uom_id, volume_factor, packages_weight,
+             copy_lang_code, o -->
+        <template id="report_cmr_goods_table">
+            <table class="cmr-goods">
+                <colgroup>
+                    <col class="cmr-col-marks"/>
+                    <col class="cmr-col-packages"/>
+                    <col class="cmr-col-packing"/>
+                    <col class="cmr-col-nature"/>
+                    <col class="cmr-col-statno"/>
+                    <col class="cmr-col-weight"/>
+                    <col class="cmr-col-volume"/>
+                </colgroup>
+                <thead>
+                    <tr t-attf-class="{{goods_first_row_class}}">
+                        <th>6. Marks and Nos.<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'box6'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></th>
+                        <th>7. Number of packages<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'box7'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></th>
+                        <th>8. Method of packing<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'box8'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></th>
+                        <th>9. Nature of the goods<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'box9'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></th>
+                        <th>10. Statistical No.<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'box10'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></th>
+                        <th>11. Gross weight kg<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'box11'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></th>
+                        <th>12. Volume m³<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'box12'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></th>
+                    </tr>
+                </thead>
+                <tbody class="cmr-goods-body">
+                    <t t-if="show_loading_list_note">
+                        <tr>
+                            <td/><td/><td/>
+                            <td class="cmr-annex-note">See the attached loading list of products<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'loading_list'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                            <td/><td/><td/>
+                        </tr>
+                    </t>
+                    <t t-else="">
+                        <!-- One row per outermost package -->
+                        <t t-foreach="goods_packages" t-as="package">
+                            <t t-set="package_move_lines" t-value="package.move_line_ids.filtered(lambda ml: ml.picking_id.id == o.id)"/>
+                            <tr>
+                                <td/>
+                                <td><t t-out="len(package.move_line_ids.result_package_id)"/></td>
+                                <td><t t-if="package.package_type_id" t-out="package.package_type_id.name"/></td>
+                                <td>
+                                    <t t-foreach="package_move_lines.product_id" t-as="prod">
+                                        <t t-out="prod.name"/><br/>
+                                    </t>
+                                </td>
+                                <td>
+                                    <t t-foreach="package_move_lines.product_id" t-as="prod">
+                                        <t t-if="'hs_code' in prod._fields" t-out="prod.hs_code"/><br/>
+                                    </t>
+                                </td>
+                                <td><t t-out="kg_uom_id.round((package.shipping_weight if 'shipping_weight' in package._fields and package.shipping_weight else packages_weight.get(package, 0)) * weight_factor)"/></td>
+                                <!-- TODO: use packages' volume instead of products' volume -->
+                                <td><t t-out="volume_uom_id.round(volume_factor * sum(ml.quantity * ml.product_id.volume for ml in package_move_lines))"/></td>
+                            </tr>
+                        </t>
+                        <!-- One row per packageless product -->
+                        <t t-foreach="goods_packageless" t-as="ml">
+                            <tr>
+                                <td/>
+                                <td/>
+                                <td/>
+                                <td><t t-out="ml.product_id.name"/></td>
+                                <td><t t-if="'hs_code' in ml.product_id._fields" t-out="ml.product_id.hs_code"/></td>
+                                <td><t t-out="kg_uom_id.round(ml.quantity * ml.product_id.weight * weight_factor)"/></td>
+                                <td><t t-out="volume_uom_id.round(ml.quantity * ml.product_id.volume * volume_factor)"/></td>
+                            </tr>
+                        </t>
+                    </t>
+                </tbody>
+                <tbody class="cmr-goods-totals">
+                    <tr>
+                        <td>Class<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'class'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                        <td>Number<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'number'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                        <td>Letter<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'letter'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                        <td>ADR</td>
+                        <td>&#8721;</td>
+                        <td><t t-out="kg_uom_id.round(o.shipping_weight * weight_factor)"/></td>
+                        <td><t t-out="volume_uom_id.round(o.shipping_volume * volume_factor)"/></td>
+                    </tr>
+                </tbody>
+            </table>
+        </template>
+
+        <!-- Document template: always rendered in English, with translated subtitles via t-call -->
+        <template id="report_cmr_document">
+            <div t-attf-class="o_report_cmr page cmr-copy-{{copy_label}}">
+                    <!-- Goods rows and overflow detection — hoisted so box 5 can reference needs_loading_list -->
+                    <t t-set="outermost_packages" t-value="o.move_line_ids.result_package_id.outermost_package_id"/>
+                    <t t-set="packageless_moves_lines" t-value="o.move_line_ids.filtered(lambda ml: not ml.result_package_id)"/>
+                    <t t-set="weight_uom_id" t-value="o.env['product.template']._get_weight_uom_id_from_ir_config_parameter()"/>
+                    <t t-set="kg_uom_id" t-value="o.env.ref('uom.product_uom_kgm')"/>
+                    <t t-set="weight_factor" t-value="1 if weight_uom_id == kg_uom_id else 0.454"/>
+                    <t t-set="volume_uom_id" t-value="o.env['product.template']._get_volume_uom_id_from_ir_config_parameter()"/>
+                    <t t-set="cubic_meter_uom_id" t-value="o.env.ref('uom.product_uom_cubic_meter')"/>
+                    <t t-set="volume_factor" t-value="1 if volume_uom_id == cubic_meter_uom_id else 0.028"/>
+                    <t t-set="packages_weight" t-value="outermost_packages._get_weight(o.id)"/>
+                    <t t-set="cmr_max_rows" t-value="10"/>
+                    <t t-set="needs_loading_list" t-value="len(outermost_packages) + len(packageless_moves_lines) > cmr_max_rows"/>
+
+                    <!-- Header line -->
+                    <table class="cmr-header-line">
+                        <colgroup>
+                            <col class="cmr-col-half"/>
+                            <col class="cmr-col-half"/>
+                        </colgroup>
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <span t-if="copy_label == 'copy_sender'">Copy for the sender</span>
+                                    <span t-if="copy_label == 'copy_consignee'">Copy for the consignee</span>
+                                    <span t-if="copy_label == 'copy_carrier'">Copy for the carrier</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="copy_label"/>
+                                        <br/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                    <!-- (<span t-out="copy_lang_code"/>) -->
+                                </td>
+                                <td class="cmr-text-left">Reference No.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- Top section: 2 columns, 4 rows -->
+                    <table class="cmr-top">
+                        <colgroup>
+                            <col class="cmr-col-left"/>
+                            <col class="cmr-col-right"/>
+                        </colgroup>
+                        <tbody>
+                            <tr class="cmr-row-1">
+                                <td>
+                                    <span class="cmr-label">1. Sender (name, address, country)</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="'box1'"/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                    <div class="cmr-value">
+                                        <span class="cmr-field-label">Name<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'name'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>: </span>
+                                        <span t-field="o.company_id.name"/>
+                                    </div>
+                                    <div class="cmr-value">
+                                        <span class="cmr-field-label">Address<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'address'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>: </span>
+                                        <t t-if="o.company_id">
+                                            <span t-field="o.company_id.street"/><br/>
+                                            <span class="cmr-field-label-spacer">Address: </span>
+                                            <span t-field="o.company_id.zip"/> <span t-field="o.company_id.city"/>, <span t-field="o.company_id.country_id.name"/>
+                                        </t>
+                                    </div>
+                                </td>
+                                <td class="cmr-intl-box">
+                                    <span class="cmr-intl-subtitle">CMR INTERNATIONAL CONSIGNMENT NOTE</span>
+                                    <span class="cmr-intl-text">This carriage is subject notwithstanding any clause to the contrary, to the convention on the contact for the international carriage of goods by road (CMR)</span>
+                                    <br/>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <div class="cmr-intl-subtitle">
+                                            <t t-set="label_key" t-value="'cmr_title'"/>
+                                            <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                        </div>
+                                        <div class="cmr-intl-text">
+                                            <t t-set="label_key" t-value="'cmr_desc'"/>
+                                            <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                        </div>
+                                    </t>
+                                </td>
+                            </tr>
+                            <tr class="cmr-row-2">
+                                <td>
+                                    <span class="cmr-label">2. Consignee (name, address, country)</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="'box2'"/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                    <div class="cmr-value">
+                                        <span class="cmr-field-label">Name<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'name'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>: </span>
+                                        <span t-out="consignee_id.name"/>
+                                    </div>
+                                    <div class="cmr-value">
+                                        <span class="cmr-field-label">Address<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'address'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>: </span>
+                                        <t t-if="consignee_id">
+                                            <span t-out="consignee_id.street"/><br/>
+                                            <span class="cmr-field-label-spacer">Address: </span>
+                                            <span t-out="consignee_id.zip"/> <span t-out="consignee_id.city"/>, <span t-out="consignee_id.country_id.name"/>
+                                        </t>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="cmr-label">16. Carrier (name, address, country)</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="'box16'"/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                    <div class="cmr-value">
+                                        <span class="cmr-field-label">Name<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'name'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>: </span>
+                                        <t t-if="carrier_id">
+                                            <span t-out="carrier_id.name"/>
+                                        </t>
+                                    </div>
+                                    <div class="cmr-value">
+                                        <span class="cmr-field-label">Address<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'address'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>: </span>
+                                        <t t-if="carrier_id">
+                                            <span t-out="carrier_id.street"/><br/>
+                                            <span class="cmr-field-label-spacer">Address: </span>
+                                            <span t-out="carrier_id.zip"/> <span t-out="carrier_id.city"/>, <span t-out="carrier_id.country_id.name"/>
+                                        </t>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr class="cmr-row-3">
+                                <td>
+                                    <span class="cmr-label">3. Place of delivery of the goods (place, country)</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="'box3'"/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                    <div class="cmr-value">
+                                        <span class="cmr-field-label">Address<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'address'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>: </span>
+                                        <t t-if="o.partner_id">
+                                            <span t-field="o.partner_id.street"/><br/>
+                                            <span class="cmr-field-label-spacer">Address: </span>
+                                            <span t-field="o.partner_id.zip"/> <span t-field="o.partner_id.city"/>, <span t-field="o.partner_id.country_id.name"/>
+                                        </t>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="cmr-label">17. Successive carriers (name, address, country)</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="'box17'"/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                </td>
+                            </tr>
+                            <tr class="cmr-row-4">
+                                <td class="cmr-stacked-cell">
+                                    <table>
+                                        <tbody>
+                                            <tr>
+                                                <td>
+                                                    <span class="cmr-label">4. Place and date of taking over the goods (place, country, date)</span>
+                                                    <t t-if="not copy_lang_code.startswith('en')">
+                                                        <t t-set="label_key" t-value="'box4'"/>
+                                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                                    </t>
+                                                    <t t-set="warehouse_partner_id" t-value="o.picking_type_id.warehouse_id.partner_id"/>
+                                                    <div class="cmr-value">
+                                                        <span class="cmr-field-label">Address<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'address'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>: </span>
+                                                        <t t-if="warehouse_partner_id">
+                                                            <span t-field="warehouse_partner_id.street"/><br/>
+                                                            <span class="cmr-field-label-spacer">Address: </span>
+                                                            <span t-field="warehouse_partner_id.zip"/> <span t-field="warehouse_partner_id.city"/>, <span t-field="warehouse_partner_id.country_id.name"/><br/>
+                                                        </t>
+                                                        <span class="cmr-field-label">Date<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'date'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>: </span><br/>
+                                                        <div class="cmr-split-row">
+                                                            <div><span class="cmr-field-label">Time of arrival</span><t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'time_of_arrival'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>:</div>
+                                                            <div><span class="cmr-field-label">Time of departure</span><t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'time_of_departure'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>:</div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td>
+                                                    <span class="cmr-label">5. Annexed documents</span>
+                                                    <t t-if="not copy_lang_code.startswith('en')">
+                                                        <t t-set="label_key" t-value="'box5'"/>
+                                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                                    </t>
+                                                    <t t-if="needs_loading_list">
+                                                        <div class="cmr-value cmr-annex-note">See the attached loading list of products<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'loading_list'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></div>
+                                                    </t>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </td>
+                                <td>
+                                    <span class="cmr-label">18. Carrier's reservations and observations</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="'box18'"/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- Goods table: boxes 6-12 -->
+                    <t t-set="goods_packages" t-value="outermost_packages"/>
+                    <t t-set="goods_packageless" t-value="packageless_moves_lines"/>
+                    <t t-set="goods_first_row_class" t-value="''"/>
+                    <t t-set="show_loading_list_note" t-value="needs_loading_list"/>
+                    <t t-call="stock_fleet.report_cmr_goods_table"/>
+
+                    <!-- Boxes 13/14 (left) + Boxes 19/20 (right) | Box 21 (left) + Box 15 (right) -->
+                    <table class="cmr-goods-footer">
+                        <colgroup>
+                            <col class="cmr-col-left"/>
+                            <col class="cmr-col-right"/>
+                        </colgroup>
+                        <tbody>
+                            <tr>
+                                <td class="cmr-left-stack">
+                                    <table>
+                                        <tbody>
+                                            <tr>
+                                                <td class="cmr-box-13">
+                                                    <span class="cmr-label">13. Sender's instructions (customs and other formalities)</span>
+                                                    <t t-if="not copy_lang_code.startswith('en')">
+                                                        <t t-set="label_key" t-value="'box13'"/>
+                                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                                    </t>
+                                                    <div class="cmr-value" t-field="o.note"/>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td class="cmr-box-14">
+                                                    <span class="cmr-label">14. Directions as to freight payment</span>
+                                                    <t t-if="not copy_lang_code.startswith('en')">
+                                                        <t t-set="label_key" t-value="'box14'"/>
+                                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                                    </t>
+                                                    <span class="cmr-checkbox">
+                                                        <span class="cmr-checkbox-icon">&#9744;</span>Freight paid
+                                                        <t t-if="not copy_lang_code.startswith('en')">
+                                                            / <t t-set="label_key" t-value="'freight_paid'"/>
+                                                            <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                                        </t>
+                                                    </span>
+                                                    <span class="cmr-checkbox">
+                                                        <span class="cmr-checkbox-icon">&#9744;</span>Freight to be paid
+                                                        <t t-if="not copy_lang_code.startswith('en')">
+                                                            / <t t-set="label_key" t-value="'freight_to_be_paid'"/>
+                                                            <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                                        </t>
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </td>
+                                <td class="cmr-right-stack">
+                                    <table>
+                                        <tbody>
+                                            <tr>
+                                                <td class="cmr-box-19" colspan="3">
+                                                    <span class="cmr-label">19. Special agreements</span>
+                                                    <t t-if="not copy_lang_code.startswith('en')">
+                                                        <t t-set="label_key" t-value="'box19'"/>
+                                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                                    </t>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                    <table class="cmr-charges-table">
+                                        <colgroup>
+                                            <col class="cmr-col-charge-label"/>
+                                            <col class="cmr-col-sender"/>
+                                            <col class="cmr-col-consignee"/>
+                                        </colgroup>
+                                        <thead>
+                                            <tr>
+                                                <th>20. To be paid by<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'box20'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></th>
+                                                <th>Sender<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'sender'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></th>
+                                                <th>Consignee<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'consignee'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td>Carriage charges<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'carriage_charges'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                                                <td/>
+                                                <td/>
+                                            </tr>
+                                            <tr>
+                                                <td>Reductions<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'reductions'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                                                <td/>
+                                                <td/>
+                                            </tr>
+                                            <tr>
+                                                <td>Balance<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'balance'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                                                <td/>
+                                                <td/>
+                                            </tr>
+                                            <tr>
+                                                <td>Supplement charges<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'supplement_charges'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                                                <td/>
+                                                <td/>
+                                            </tr>
+                                            <tr>
+                                                <td>Miscellaneous<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'miscellaneous'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                                                <td/>
+                                                <td/>
+                                            </tr>
+                                            <tr>
+                                                <td>Total to be paid<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'total_to_be_paid'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                                                <td/>
+                                                <td/>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="cmr-box-21">
+                                    <span class="cmr-label">21. Established in / on</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="'box21'"/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                    <div class="cmr-value cmr-split-row">
+                                        <div><b>In:</b> <span t-field="o.picking_type_id.warehouse_id.partner_id.city"/>, <span t-field="o.picking_type_id.warehouse_id.partner_id.country_id.name"/></div>
+                                        <div><b>on:</b></div>
+                                    </div>
+                                </td>
+                                <td class="cmr-box-15">
+                                    <span class="cmr-label">15. Cash on delivery</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="'box15'"/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- Signatures section: boxes 22-24 -->
+                    <table class="cmr-signatures">
+                        <colgroup>
+                            <col class="cmr-col-sig"/>
+                            <col class="cmr-col-sig"/>
+                            <col class="cmr-col-sig"/>
+                        </colgroup>
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <span class="cmr-label">22. Signature and stamp of the sender</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="'box22'"/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                </td>
+                                <td class="cmr-box-23">
+                                    <span class="cmr-label">23. Signature and stamp of the carrier</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="'box23'"/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                    <table class="cmr-licence-table">
+                                        <tbody>
+                                            <tr>
+                                                <td>Tractor licence plate<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'tractor'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                                                <td>Trailer licence plate<t t-if="not copy_lang_code.startswith('en')"><br/><t t-set="label_key" t-value="'trailer'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </td>
+                                <td>
+                                    <span class="cmr-label">24. Signature and stamp of the consignee</span>
+                                    <t t-if="not copy_lang_code.startswith('en')">
+                                        <t t-set="label_key" t-value="'box24'"/>
+                                        <t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/>
+                                    </t>
+                                    <div class="cmr-value">
+                                        <span class="cmr-field-label">Address: </span><br/>
+                                        <span class="cmr-field-label-spacer">Address: </span><br/>
+                                        <span class="cmr-field-label">Date: </span><br/>
+                                        <div class="cmr-split-row">
+                                            <div><span class="cmr-field-label">Time of arrival</span><t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'time_of_arrival'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>:</div>
+                                            <div><span class="cmr-field-label">Time of departure</span><t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'time_of_departure'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t>:</div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+            </div>
+            <!-- Loading list page: appended after main CMR when goods rows exceed cmr_max_rows.
+                 Shares the o_report_cmr class to inherit all styles and color themes. -->
+            <t t-if="needs_loading_list">
+                <div t-attf-class="o_report_cmr page cmr-copy-{{copy_label}} cmr-loading-list">
+                    <div class="cmr-ll-header">
+                        <span class="cmr-ll-title">The loading list of products<t t-if="not copy_lang_code.startswith('en')"> / <t t-set="label_key" t-value="'loading_list_title'"/><t t-call="stock_fleet.report_cmr_translated_label" t-lang="copy_lang_code"/></t></span>
+                    </div>
+                    <t t-set="goods_packages" t-value="outermost_packages"/>
+                    <t t-set="goods_packageless" t-value="packageless_moves_lines"/>
+                    <t t-set="goods_first_row_class" t-value="'cmr-row-1'"/>
+                    <t t-set="show_loading_list_note" t-value="False"/>
+                    <t t-call="stock_fleet.report_cmr_goods_table"/>
+                </div>
+            </t>
+        </template>
+    </data>
+</odoo>

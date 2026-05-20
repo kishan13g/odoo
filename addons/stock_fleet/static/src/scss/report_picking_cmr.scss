@@ -1,0 +1,203 @@
+.o_report_cmr {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 9pt;
+    page-break-after: always;
+
+    &:last-child { page-break-after: auto; }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        border: 0; // neutralize wkhtmltopdf's default table border
+    }
+
+    // Universal cell borders: left + right + bottom (no top).
+    // Top edge is drawn by .cmr-top; stacked tables share the previous table's
+    // bottom as their top, so no doubling. Color inherits via currentColor from
+    // the copy theme set on the container.
+    td, th {
+        border-left: 1px solid;
+        border-right: 1px solid;
+        border-bottom: 1px solid;
+        padding: 3px 5px;
+        vertical-align: top;
+    }
+
+    // border-top on a <table> element renders at the top of the nearest block
+    // container in wkhtmltopdf, not at the table's own top edge — it floats above
+    // the header line. Apply the top edge to the first-row cells instead.
+    .cmr-row-1 td, .cmr-row-1 th { border-top: 1px solid; }
+
+    // Cells wrapping nested tables: zero padding so inner table fills the cell.
+    // Suppress the inner cells' outermost borders to avoid double-painting over
+    // the outer cell's borders (wkhtmltopdf stacks them at the same coordinate).
+    .cmr-stacked-cell,
+    .cmr-left-stack,
+    .cmr-right-stack {
+        padding: 0;
+
+        > table td:first-child, > table th:first-child { border-left: none; }
+        > table td:last-child,  > table th:last-child  { border-right: none; }
+        > table:last-child tr:last-child td { border-bottom: none; }
+    }
+    .cmr-stacked-cell > table,
+    .cmr-left-stack > table { height: 100%; }
+
+    // Header line: borderless banner above the form
+    .cmr-header-line td {
+        border: none;
+        padding: 1px 5px;
+        font-size: 8pt;
+        line-height: 1.1;
+    }
+
+    // Column widths
+    .cmr-col-half, .cmr-col-left, .cmr-col-right { width: 50%; }
+    .cmr-col-sig { width: 33.33%; }
+    .cmr-col-charge-label { width: 40%; }
+    .cmr-col-sender, .cmr-col-consignee { width: 30%; }
+
+    // Typography
+    .cmr-label {
+        display: block;
+        font-size: 7.5pt;
+        font-weight: bold;
+        line-height: 1.05;
+        margin: 0;
+    }
+    // Inline by default so " / translation" flows on the same line as its label.
+    // When a translation immediately follows a section header it gets its own tight
+    // block line via the sibling rule below.
+    .cmr-translated {
+        display: inline;
+        font-size: 6pt;
+        font-weight: bold;
+        line-height: 1.05;
+        color: #3d3d3d;
+    }
+    .cmr-label + .cmr-translated { display: block; }
+    .cmr-intl-box .cmr-translated,
+    .cmr-checkbox .cmr-translated,
+    .cmr-licence-table .cmr-translated,
+    .cmr-annex-note .cmr-translated { font-weight: normal; }
+    .cmr-value {
+        font-size: 7pt;
+        margin: 1px 0;
+    }
+    .cmr-label + .cmr-value,
+    .cmr-translated + .cmr-value { margin-top: 10px; }
+    .cmr-field-label,
+    .cmr-field-label-spacer { font-size: 6.5pt; font-weight: bold; }
+    .cmr-field-label-spacer { visibility: hidden; }
+    .cmr-split-row {
+        overflow: hidden;
+        div { float: left; width: 50%; }
+    }
+    .cmr-intl-box { text-align: center; padding: 0.5em; }
+    .cmr-intl-subtitle { display: block; font-size: 8pt; font-weight: normal; }
+    .cmr-intl-text { display: block; font-size: 7pt; }
+
+    // Cell heights — keep the report's vertical proportions stable across pickings
+    .cmr-top td { height: 5.5em; }
+    .cmr-stacked-cell td { height: 2.75em; }
+    .cmr-box-13 { height: 5.5em; }
+    .cmr-box-19 { height: 3em; }
+    .cmr-box-21, .cmr-box-15 { height: 3.5em; }
+    .cmr-signatures td { height: 11em; }
+    .cmr-signatures { padding-bottom: 4em; }
+
+    // Goods table — auto column widths, tighter typography
+    .cmr-goods {
+        table-layout: auto;
+        th, .cmr-goods-totals td {
+            font-size: 6.5pt;
+            font-weight: bold;
+            padding: 4px 2px;
+        }
+        th { text-align: center; line-height: 1.1; padding: 6px 2px; }
+        td { height: 1.5em; }
+        .cmr-goods-body td {
+            height: auto;
+            font-size: 6.5pt;
+            padding: 3px 2px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .cmr-goods-totals td {
+            line-height: 1.2;
+            &:nth-last-child(-n+2) { text-align: center; }
+        }
+    }
+
+    // Freight payment checkboxes (box 14): inline-block so both sit on one row,
+    // margin-top separates the group from the title/translation above.
+    .cmr-checkbox {
+        display: inline-block;
+        font-size: 7pt;
+        margin-top: 3px;
+        margin-right: 1.5em;
+    }
+    .cmr-checkbox-icon {
+        font-size: 9pt;
+        vertical-align: middle;
+    }
+
+    // Charges table (box 20)
+    .cmr-charges-table {
+        th, td {
+            font-size: 7.5pt;
+            padding: 1px 3px;
+            line-height: 1.1;
+        }
+        thead th { font-weight: bold; padding: 5px 3px; }
+        tbody td:first-child { font-weight: bold; padding: 4px 3px; }
+    }
+
+    // Box 23 removes side padding so the licence sub-table sits flush with cell edges;
+    // the label gets its own side padding to stay indented.
+    .cmr-box-23 {
+        padding: 0;
+        .cmr-label { padding: 3px 5px 0; }
+    }
+
+    // Licence plate sub-table (box 23): full-width with no left/right cell borders
+    // (they would double-paint over box 23's edges). Border-top draws the top line;
+    // the middle divider comes from td:first-child's right border. Space below the
+    // table is provided naturally by box 23's 10em cell height.
+    .cmr-licence-table {
+        margin-top: 1.5em;
+        td {
+            height: auto; // override the 10em inherited from .cmr-signatures td
+            border-left: none;
+            border-right: none;
+            border-top: 1px solid;
+            padding-bottom: 3.5em;
+            font-size: 7pt;
+            line-height: 1.1;
+        }
+        td:first-child { border-right: 1px solid; }
+    }
+
+    // Loading list page: header bar + full goods table replica
+    &.cmr-loading-list {
+        .cmr-ll-header {
+            font-size: 8pt;
+            font-weight: bold;
+            padding: 4px 5px;
+            margin-bottom: 0;
+            .cmr-translated { font-weight: bold; }
+        }
+    }
+
+    // Copy color themes — set `color` on the container; every border and
+    // .cmr-translated inherit it automatically via currentColor.
+    @mixin cmr-copy-theme($color) {
+        color: $color;
+        .cmr-translated { color: $color; }
+    }
+
+    &.cmr-copy-copy_sender    { @include cmr-copy-theme(#cc0000); }
+    &.cmr-copy-copy_consignee { @include cmr-copy-theme(#0044cc); }
+    &.cmr-copy-copy_carrier   { @include cmr-copy-theme(#006600); }
+}
