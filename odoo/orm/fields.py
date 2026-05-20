@@ -122,6 +122,13 @@ class Field[T]:
         ``default=None`` to discard default values for the field
     :type default: value or callable
 
+    :param str default_init: the function that can initialize the column in the database;
+
+        The function can initialize the column in the database. It should
+        register a callback in `model.pool.post_init`.
+        The function returns a list of ids to recompute (can be nothing).
+        The ORM cannot be used in this function!
+
     :param str groups: comma-separated list of group xml ids (string); this
         restricts the field access to the users of the given groups only
 
@@ -296,6 +303,7 @@ class Field[T]:
     related: str | None = None          # sequence of field names, for related fields
     company_dependent: bool = False     # whether ``self`` is company-dependent (property field)
     default: Callable[[BaseModel], T] | T | None = None  # default(recs) returns the default value
+    default_init: str | Callable[[BaseModel], list[IdType] | bool | None] | None = None  # initializes the newly created column
 
     string: str | None = None           # field label
     export_string_translation: bool = True  # whether the field label translations are exported
@@ -693,6 +701,16 @@ class Field[T]:
             # being on the abstract model) are assigned an XML id
             delegate_field = model._fields[self.related.split('.')[0]]
             self._modules = tuple({*self._modules, *delegate_field._modules, *field._modules})
+
+        if (
+            self.related.count('.') == 1
+            and self.related_field.store
+            and not self.related_field.compute
+            and self.related_field.column_type
+            and not self.default_init
+        ):
+            # optimization for computing simple related fields like 'foo_id.bar'
+            self.default_init = self._init_field_related
 
     def _compute_related(self, records: BaseModel) -> None:
         """ Compute the related field ``self`` on ``records``. """
@@ -1149,72 +1167,34 @@ class Field[T]:
         """ Prescribed column order in table. """
         return 0 if self.column_type is None else sql.SQL_ORDER_BY_TYPE[self.column_type[0]]
 
-    def update_db(self, model: BaseModel, columns: dict[str, dict[str, typing.Any]]) -> bool:
+    def update_db(self, model: BaseModel, columns: dict[str, dict[str, typing.Any]]):
         """ Update the database schema to implement this field.
 
             :param model: an instance of the field's model
             :param columns: a dict mapping column names to their configuration in database
-            :return: ``True`` if the field must be recomputed on existing rows
         """
         if not self.column_type:
             return False
 
         column = columns.get(self.name)
 
-        # create/update the column, not null constraint; the index will be
-        # managed by registry.check_indexes()
+        # create/update the column, initialize it and not null constraint.
+        # The index will be managed by registry.check_indexes().
         self.update_db_column(model, column)
-        self.update_db_notnull(model, column)
 
-        # optimization for computing simple related fields like 'foo_id.bar'
-        if (
-            not column
-            and self.related and self.related.count('.') == 1
-            and self.related_field.store and not self.related_field.compute
-            and not (self.related_field.type == 'binary' and self.related_field.attachment)
-            and self.related_field.type not in ('one2many', 'many2many')
-        ):
-            join_field = model._fields[self.related.split('.')[0]]
-            if (
-                join_field.type == 'many2one'
-                and join_field.store and not join_field.compute
-            ):
-                model.pool.post_init(self.update_db_related, model)
-                # discard the "classical" computation
-                return False
+        # initialization of values and computed values for new columns
+        def has_rows():  # XXX is this even needed? init_column makes mostly 1 query
+            model.env.cr.execute(SQL('SELECT 1 FROM %s LIMIT 1', SQL.identifier(model._table)))
+            return bool(self.env.cr.rowcount)
+        if not column and has_rows():
+            model._init_column(self.name)
 
-        return not column
-
-    def update_db_column(self, model: BaseModel, column: dict[str, typing.Any]):
-        """ Create/update the column corresponding to ``self``.
-
-            :param model: an instance of the field's model
-            :param column: the column's configuration (dict) if it exists, or ``None``
-        """
-        if not column:
-            # the column does not exist, create it
-            sql.create_column(model.env.cr, model._table, self.name, self.column_type[1], self.string)
-            return
-        if column['udt_name'] == self.column_type[0]:
-            return
-        self._convert_db_column(model, column)
-
-    def _convert_db_column(self, model: BaseModel, column: dict[str, typing.Any]):
-        """ Convert the given database column to the type of the field. """
-        sql.convert_column(model.env.cr, model._table, self.name, self.column_type[1])
-
-    def update_db_notnull(self, model: BaseModel, column: dict[str, typing.Any]):
-        """ Add or remove the NOT NULL constraint on ``self``.
-
-            :param model: an instance of the field's model
-            :param column: the column's configuration (dict) if it exists, or ``None``
-        """
+        # null handling
         has_notnull = column and column['is_nullable'] == 'NO'
 
-        if not column or (self.required and not has_notnull):
-            # the column is new or it becomes required; initialize its values
-            if model._table_has_rows():
-                model._init_column(self.name)
+        if column and self.required and not has_notnull and has_rows():
+            # the column becomes required; initialize remaining values
+            model._init_column(self.name)
 
         if self.required and not has_notnull:
             # _init_column may delay computations in post-init phase
@@ -1242,7 +1222,36 @@ class Field[T]:
         elif not self.required and has_notnull:
             sql.drop_not_null(model.env.cr, model._table, self.name)
 
-    def update_db_related(self, model: BaseModel) -> None:
+    def update_db_column(self, model: BaseModel, column: dict[str, typing.Any]):
+        """ Create/update the column corresponding to ``self``.
+
+            :param model: an instance of the field's model
+            :param column: the column's configuration (dict) if it exists, or ``None``
+        """
+        if not column:
+            # the column does not exist, create it
+            sql.create_column(model.env.cr, model._table, self.name, self.column_type[1], self.string)
+            return
+        if column['udt_name'] == self.column_type[0]:
+            return
+        self._convert_db_column(model, column)
+
+    def _convert_db_column(self, model: BaseModel, column: dict[str, typing.Any]):
+        """ Convert the given database column to the type of the field. """
+        sql.convert_column(model.env.cr, model._table, self.name, self.column_type[1])
+
+    def _init_field_related(self, model: BaseModel) -> bool:
+        join_field = model._fields[self.related.split('.')[0]]
+        if (
+            join_field.type == 'many2one'
+            and join_field.store and not join_field.compute
+        ):
+            model.pool.post_init(self._update_db_related, model)
+            # discard the "classical" computation
+            return False
+        return True
+
+    def _update_db_related(self, model: BaseModel) -> None:
         """ Compute a stored related field directly in SQL. """
         comodel = model.env[self.related_field.model_name]
         join_field, comodel_field = self.related.split('.')
@@ -1250,7 +1259,9 @@ class Field[T]:
             """ UPDATE %(model_table)s AS x
                 SET %(model_field)s = y.%(comodel_field)s
                 FROM %(comodel_table)s AS y
-                WHERE x.%(join_field)s = y.id """,
+                WHERE x.%(join_field)s = y.id
+                AND x.%(model_field)s IS NULL
+            """,
             model_table=SQL.identifier(model._table),
             model_field=SQL.identifier(self.name),
             comodel_table=SQL.identifier(comodel._table),

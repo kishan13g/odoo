@@ -2410,13 +2410,16 @@ class BaseModel(metaclass=MetaModel):
             if row['attnotnull']:
                 sql.drop_not_null(cr, self._table, row['attname'])
 
-    def _init_column(self, column_name):
+    def _init_column(self, column_name):  # XXX deprecate and move to Field.default_init? (~15 overrides)
         """ Initialize the value of the given column for existing rows. """
         # get the default value; ideally, we should use default_get(), but it
         # fails due to ir.default not being ready
         field = self._fields[column_name]
+        to_recompute = True
         if field.default:
             value = field.default(self)
+            if value is not None:  # we have a default, do not recompute fields
+                to_recompute = False
             value = field.convert_to_write(value, self)
             value = field.convert_to_column_insert(value, self)
         else:
@@ -2434,8 +2437,25 @@ class BaseModel(metaclass=MetaModel):
                 field=SQL.identifier(column_name),
                 value=value,
             ))
+        # Check if we have a default init
+        if field.default_init:
+            # XXX careful, the function should update only uninitialized (null) values!
+            _logger.debug("Table '%s': call %s for column %s", self._table, field.default_init, column_name)
+            to_recompute = determine(field.default_init, self)
+        # Mark computed fields to recompute
+        if to_recompute and field.compute:
+            _logger.info("Prepare computation of %s", field)
+            if isinstance(to_recompute, list):
+                records = self.browse(to_recompute)
+            else:
+                cr = self.env.cr
+                cr.execute(SQL('SELECT id FROM %s WHERE %s IS NULL', SQL.identifier(self._table), SQL.identifier(column_name)))
+                records = self.browse(row[0] for row in cr.fetchall())
+            if records:
+                self.env.add_to_compute(field, records)
 
     @ormcache()
+    @deprecated("Since 20.0, this is not needed")
     def _table_has_rows(self) -> bool:
         """ Return whether the model's table has rows. This method should only
             be used when updating the database schema (:meth:`~._auto_init`).
@@ -2506,27 +2526,13 @@ class BaseModel(metaclass=MetaModel):
 
             # update the database schema for fields
             columns = sql.table_columns(cr, self._table)
-            fields_to_compute = []
 
             for field in sorted(self._fields.values(), key=lambda f: f.column_order):
                 if not field.store:
                     continue
                 if field.manual and not update_custom_fields:
                     continue            # don't update custom fields
-                new = field.update_db(self, columns)
-                if new and field.compute:
-                    fields_to_compute.append(field)
-
-            if fields_to_compute:
-                # mark existing records for computation now, so that computed
-                # required fields are flushed before the NOT NULL constraint is
-                # added to the database
-                cr.execute(SQL('SELECT id FROM %s', SQL.identifier(self._table)))
-                records = self.browse(row[0] for row in cr.fetchall())
-                if records:
-                    for field in fields_to_compute:
-                        _logger.info("Prepare computation of %s", field)
-                        self.env.add_to_compute(field, records)
+                field.update_db(self, columns)
 
         if self._auto:
             self._add_sql_constraints()
