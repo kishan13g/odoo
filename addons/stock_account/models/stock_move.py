@@ -126,7 +126,7 @@ class StockMove(models.Model):
             for move in moves:
                 move.remaining_qty = remaining_by_product.get(move.product_id, {}).get(move, 0)
 
-    @api.depends('value', 'remaining_qty')
+    @api.depends('value', 'remaining_qty', 'product_id.standard_price')
     def _compute_remaining_value(self):
         for move in self:
             if not move.is_in:
@@ -174,7 +174,7 @@ class StockMove(models.Model):
         moves = super()._action_done(cancel_backorder=cancel_backorder)
         moves_out = moves_out.exists()
         moves_in = moves.filtered(lambda m: m.is_in or m.is_dropship)
-        moves_in._set_value()
+        moves_in.with_context(std_price_incremental_recompute=True)._set_value()
         moves._create_account_move()
         # Update standard price on outgoing fifo or lot valuated average products
         moves_out.product_id.filtered(lambda p: p.cost_method == 'fifo' or (p.cost_method == 'average' and p.lot_valuated))._update_standard_price()
@@ -293,6 +293,8 @@ class StockMove(models.Model):
         products_to_recompute = set()
         lots_to_recompute = set()
         fifo_qty_processed = defaultdict(float)
+        extra_value_by_product = defaultdict(float)
+        extra_qty_by_product = defaultdict(float)
 
         for move in self:
             move = move.with_company(move.company_id)
@@ -307,6 +309,10 @@ class StockMove(models.Model):
                     lots_to_recompute.update(move.move_line_ids.lot_id.ids)
             if move.is_in:
                 move.value = move.sudo()._get_value()
+                if self.env.context.get('std_price_incremental_recompute'):
+                    # fast path: add extra_value/extra_qty to standard price (only realtime)
+                    extra_value_by_product[move.product_id] += move.value
+                    extra_qty_by_product[move.product_id] += move._get_valued_qty()
                 continue
             # Outgoing moves
             if not move._is_out():
@@ -334,7 +340,10 @@ class StockMove(models.Model):
                 move.value = move.product_id.standard_price * move._get_valued_qty()
 
         # Recompute the standard price
-        self.env['product.product'].browse(products_to_recompute)._update_standard_price()
+        self.env['product.product'].browse(products_to_recompute)._update_standard_price(
+            extra_value=extra_value_by_product,
+            extra_quantity=extra_qty_by_product,
+        )
         self.env['stock.lot'].browse(lots_to_recompute)._update_standard_price()
 
     def _get_value(self, forced_std_price=False, at_date=False, ignore_manual_update=False):
