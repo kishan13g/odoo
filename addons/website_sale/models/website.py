@@ -282,6 +282,14 @@ class Website(models.Model):
         check_company=True,
     )
 
+    extra_step_category_ids = fields.Many2many(
+        "product.public.category",
+        relation="website_extra_step_category_rel",
+        string="Extra Step Categories",
+        help="If set, the extra step is only shown when the cart contains "
+        "products from these eCommerce categories.",
+    )
+
     # === COMPUTE METHODS ===#
 
     def _compute_pricelist_ids(self):
@@ -1011,9 +1019,21 @@ class Website(models.Model):
         )
 
     def _get_allowed_steps_domain(self):
-        return [("website_id", "=", self.id), ("is_published", "=", True)]
+        domain = [("website_id", "=", self.id), ("is_published", "=", True)]
+        restricted_categories = self.extra_step_category_ids
+        order_sudo = request.cart if request else None
+        if restricted_categories and order_sudo:
+            order_categories = order_sudo.order_line.product_id.public_categ_ids
+            if not (order_categories & restricted_categories):
+                domain += [("step_href", "!=", "/shop/extra_info")]
+        return domain
 
     def _get_checkout_steps(self):
+        """Return the steps displayed in the checkout breadcrumb wizard.
+
+        Distinct from :meth:`_get_checkout_step_values`, which resolves the
+        currently active step for the request being served.
+        """
         return (
             self
             .env["website.checkout.step"]
