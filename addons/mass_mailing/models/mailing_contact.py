@@ -293,24 +293,27 @@ class MailingContact(models.Model):
         a click implies open."""
         res_ids = self.env['mailing.trace'].search(trace_domain).mapped('res_id')
         contacts = self.env['mailing.contact'].search([('id', 'in', res_ids)])
-        for contact in contacts:
-            contact.last_replied_datetime = fields.Datetime.now()
-            contact.last_opened_datetime = fields.Datetime.now()
+        contacts.write({
+            'last_replied_datetime': fields.Datetime.now(),
+            'last_opened_datetime': fields.Datetime.now()}
+        )
 
     def set_opened(self, trace_domain):
         res_ids = self.env['mailing.trace'].search(trace_domain).mapped('res_id')
         contacts = self.env['mailing.contact'].search([('id', 'in', res_ids)])
-        for contact in contacts:
-            contact.last_opened_datetime = fields.Datetime.now()
+        contacts.write({
+            'last_opened_datetime': fields.Datetime.now()}
+        )
 
     def set_clicked(self, trace_domain):
         """Update both the last_clicked_datetime and the last_opened_datetime, as
         a click implies open."""
         res_ids = self.env['mailing.trace'].search(trace_domain).mapped('res_id')
         contacts = self.env['mailing.contact'].search([('id', 'in', res_ids)])
-        for contact in contacts:
-            contact.last_clicked_datetime = fields.Datetime.now()
-            contact.last_opened_datetime = fields.Datetime.now()
+        contacts.write({
+            'last_clicked_datetime': fields.Datetime.now(),
+            'last_opened_datetime': fields.Datetime.now()}
+        )
 
     @api.model
     def get_import_templates(self):
