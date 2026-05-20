@@ -90,7 +90,8 @@ class WebsiteSeoMetadata(models.AbstractModel):
         return {
             'opengraph_meta': opengraph_meta,
             'twitter_meta': twitter_meta,
-            'meta_description': self.website_meta_description,
+            'meta_description': self.website_meta_description or default_meta.get('default_meta_description'),
+            'default_meta_description': default_meta.get('default_meta_description'),
         }
 
     def _get_website_meta_translations(self):

@@ -994,9 +994,8 @@ export class OptimizeSEODialog extends Component {
             const storedDescription = this.canEditDescription
                 ? this.data.website_meta_description
                 : "";
-            const isDefaultLang = this.data.lang?.code === this.data.default_lang_code;
-            seoContext.description =
-                storedDescription || (isDefaultLang ? this.getMeta({ name: "description" }) : "");
+            this.isDefaultLang = this.data.lang?.code === this.data.default_lang_code;
+            seoContext.description = storedDescription || this.getMeta({ name: "description" });
             this.previewDescription = _t(
                 "Your page description should be between 50 and 160 characters long."
             );
