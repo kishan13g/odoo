@@ -14,8 +14,16 @@
 
 .att_container {
     font-variant-numeric: tabular-nums;
+    min-width: 22rem;
 
     .o_wrap_btn_sign_out {
         background: var(--#{$prefix}popover-bg);
+    }
+}
+
+.att_container {
+    .o_attendance_review_box,
+    .o_attendance_review_summary {
+        background-color: $o-gray-100;
     }
 }
