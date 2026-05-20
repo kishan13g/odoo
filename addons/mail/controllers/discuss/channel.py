@@ -76,10 +76,10 @@ class DiscussChannelWebclientController(WebclientController):
             )
             self._add_has_unpinned_channels_to_store(store)
         if name == "discuss.channel":
-            channels = request.env["discuss.channel"].search([("id", "in", params)])
+            channels = request.env["discuss.channel"].search_fetch([("id", "in", params)])
             request.update_context(channels=request.env.context["channels"] | channels)
         if name == "/discuss/channel/members":
-            channel = request.env["discuss.channel"].search([("id", "=", params["channel_id"])])
+            channel = request.env["discuss.channel"].search_fetch([("id", "=", params["channel_id"])])
             if channel:
                 search_term = params.get("search_term")
                 known_member_ids = params.get("known_member_ids", [])
@@ -95,12 +95,12 @@ class DiscussChannelWebclientController(WebclientController):
                 )
                 store.add(channel, ["member_count"]).add(unknown_members, "_store_member_fields")
         if name == "/discuss/channel/favorite":
-            if member := request.env["discuss.channel.member"].search(
+            if member := request.env["discuss.channel.member"].search_fetch(
                 [("channel_id", "=", params["channel_id"]), ("is_self", "=", True)],
             ):
                 member.is_favorite = params["is_favorite"]
         if name == "/discuss/channel/messages":
-            channel = request.env["discuss.channel"].search([("id", "=", params["channel_id"])])
+            channel = request.env["discuss.channel"].search_fetch([("id", "=", params["channel_id"])])
             if channel:
                 messages = self._resolve_messages(
                     store,
@@ -160,14 +160,14 @@ class DiscussChannelWebclientController(WebclientController):
 class ChannelController(http.Controller):
     @mail_route("/discuss/channel/update_avatar", methods=["POST"], type="jsonrpc")
     def discuss_channel_avatar_update(self, channel_id, data):
-        channel = request.env["discuss.channel"].search([("id", "=", channel_id)])
+        channel = request.env["discuss.channel"].search_fetch([("id", "=", channel_id)])
         if not channel or not data:
             raise NotFound()
         channel.write({"image_128": data})
 
     @mail_route("/discuss/channel/mark_as_read", methods=["POST"], type="jsonrpc", auth="public")
     def discuss_channel_mark_as_read(self, channel_id, last_message_id):
-        member = request.env["discuss.channel.member"].search([
+        member = request.env["discuss.channel.member"].search_fetch([
             ("channel_id", "=", channel_id),
             ("is_self", "=", True),
         ])
@@ -177,7 +177,7 @@ class ChannelController(http.Controller):
 
     @mail_route("/discuss/channel/set_new_message_separator", methods=["POST"], type="jsonrpc", auth="public")
     def discuss_channel_set_new_message_separator(self, channel_id, message_id):
-        member = request.env["discuss.channel.member"].search([
+        member = request.env["discuss.channel.member"].search_fetch([
             ("channel_id", "=", channel_id),
             ("is_self", "=", True),
         ])
@@ -187,7 +187,7 @@ class ChannelController(http.Controller):
 
     @mail_route("/discuss/channel/notify_typing", methods=["POST"], type="jsonrpc", auth="public")
     def discuss_channel_notify_typing(self, channel_id, is_typing):
-        channel = request.env["discuss.channel"].search([("id", "=", channel_id)])
+        channel = request.env["discuss.channel"].search_fetch([("id", "=", channel_id)])
         if not channel:
             raise request.not_found()
         # Do not create member automatically when setting typing to `False`
@@ -204,7 +204,7 @@ class ChannelController(http.Controller):
         :param limit: maximum number of attachments to return
         :param before: id of the attachment from which to load older attachments
         """
-        channel = request.env["discuss.channel"].search([("id", "=", channel_id)])
+        channel = request.env["discuss.channel"].search_fetch([("id", "=", channel_id)])
         if not channel:
             raise NotFound()
         domain = [
@@ -220,7 +220,7 @@ class ChannelController(http.Controller):
 
     @mail_route("/discuss/channel/sub_channel/create", methods=["POST"], type="jsonrpc", auth="public")
     def discuss_channel_sub_channel_create(self, parent_channel_id, from_message_id=None, name=None):
-        channel = request.env["discuss.channel"].search([("id", "=", parent_channel_id)])
+        channel = request.env["discuss.channel"].search_fetch([("id", "=", parent_channel_id)])
         if not channel:
             raise NotFound()
         if channel.is_readonly and not channel.can_self_edit_readonly_channel:
@@ -243,7 +243,7 @@ class ChannelController(http.Controller):
             domain.append(("id", "<", before))
         if search_term:
             domain.append(("name", "ilike", search_term))
-        sub_channels = request.env["discuss.channel"].search(domain, order="id desc", limit=limit)
+        sub_channels = request.env["discuss.channel"].search_fetch(domain, order="id desc", limit=limit)
         store = Store()
         store.add(sub_channels, "_store_channel_fields")
         store.add(sub_channels._get_last_messages(), "_store_message_fields")
@@ -279,14 +279,14 @@ class ChannelController(http.Controller):
 
     @mail_route("/discuss/channel/remove_member", methods=["POST"], type="jsonrpc", auth="public")
     def discuss_channel_remove_member(self, member_id):
-        channel_member = request.env["discuss.channel.member"].search([("id", "=", member_id)])
+        channel_member = request.env["discuss.channel.member"].search_fetch([("id", "=", member_id)])
         if not channel_member:
             raise NotFound()
         channel_member.unlink()
 
     @mail_route("/discuss/channel/member/set_role", methods=["POST"], type="jsonrpc", auth="public")
     def discuss_channel_set_channel_member_role(self, member_id, channel_role):
-        channel_member = request.env["discuss.channel.member"].search([("id", "=", member_id)])
+        channel_member = request.env["discuss.channel.member"].search_fetch([("id", "=", member_id)])
         if not channel_member:
             raise NotFound()
         channel = channel_member.channel_id
