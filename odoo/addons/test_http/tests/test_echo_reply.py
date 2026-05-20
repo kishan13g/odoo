@@ -32,17 +32,16 @@ class TestHttpEchoReplyHttpNoDB(TestHttpBase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.text, "{'race': 'Asgard', 'commander': 'Thor'}")
 
-    @mute_logger('odoo.http')
     def test_echohttp4_post_json_nodb(self):
         payload = json.dumps({'commander': 'Thor'})
         res = self.nodb_url_open('/test_http/echo-http-post', data=payload, headers=CT_JSON)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.text, '{}')
 
+    @mute_logger('odoo.http')
     def test_echohttp5_post_csrf(self):
         res = self.nodb_url_open('/test_http/echo-http-csrf?race=Asgard', data={'commander': 'Thor'})
-        self.assertEqual(res.status_code, 303)
-        self.assertURLEqual(res.headers.get('Location'), '/web/database/selector')
+        self.assertEqual(res.status_code, 400)
 
     def test_echohttp6_json_over_http(self):
         payload = json.dumps({'commander': 'Thor'})
@@ -51,6 +50,11 @@ class TestHttpEchoReplyHttpNoDB(TestHttpBase):
         self.assertEqual(res.text, payload)
         mimetype = res.headers['Content-Type'].partition(';')[0]
         self.assertEqual(mimetype, 'application/json')
+
+    def test_public_nodb(self):
+        res = self.nodb_url_open('/test_http/42/setname', data={'name': 'bob'})
+        self.assertEqual(res.status_code, 303)
+        self.assertURLEqual(res.headers.get('Location'), '/web/database/selector')
 
 
 @tagged('post_install', '-at_install')
@@ -144,13 +148,13 @@ class TestHttpEchoReplyHttpWithDB(TestHttpBase):
 
     @mute_logger('odoo.http')
     def test_echohttp5_post_no_csrf(self):
-        res = self.db_url_open('/test_http/echo-http-csrf?race=Asgard', data={'commander': 'Thor'})
+        res = self.db_url_open('/test_http/echo-http-csrf?race=Asgard', data={'commander': 'Thor'}, headers={'Sec-Fetch-Site': 'cross-site'})
         self.assertEqual(res.status_code, 400)
         self.assertIn("Session expired (invalid CSRF token)", res.text)
 
     @mute_logger('odoo.http')
     def test_echohttp6_post_bad_csrf(self):
-        res = self.db_url_open('/test_http/echo-http-csrf?race=Asgard', data={'commander': 'Thor', 'csrf_token': 'bad token'})
+        res = self.db_url_open('/test_http/echo-http-csrf?race=Asgard', data={'commander': 'Thor', 'csrf_token': 'bad token'}, headers={'Sec-Fetch-Site': 'cross-site'})
         self.assertEqual(res.status_code, 400)
         self.assertIn("Session expired (invalid CSRF token)", res.text)
 
