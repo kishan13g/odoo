@@ -41,6 +41,7 @@ export class ForecastedHeader extends Component {
             }
             return minProduct;
         }, null);
+        if (!product) return null;
         const today = new Date(Date.now());
         product.leadtime["today"] = today.toLocaleDateString();
         product.leadtime["earliestPossibleArrival"] = this.addDays(today, product.leadtime.total_delay);
@@ -48,6 +49,7 @@ export class ForecastedHeader extends Component {
     }
 
     get leadTimeShort() {
+        if (!this.leadTime) return "";
         let short = " " + (this.leadTime.total_delay) + " day(s)";
         if (this.leadTime.total_delay != 0) {
             short += " (" + this.leadTime.earliestPossibleArrival + ")";
@@ -72,7 +74,7 @@ export class ForecastedHeader extends Component {
     }
 
     get uom() {
-        return Object.values(this.products)[0].uom;
+        return Object.values(this.products)[0]?.uom || "";
     }
 
     addDays(date, days) {
