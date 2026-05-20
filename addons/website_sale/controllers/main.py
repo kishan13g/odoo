@@ -503,7 +503,9 @@ class WebsiteSale(payment_portal.PaymentPortal):
         on_sale_ids = set()
         sold_out_ids = set()
         if "sale" in ribbon_assign_values:
-            sales_prices = search_product._get_sales_prices(website)
+            sales_prices = search_product._get_sales_prices(
+                request.pricelist, request.fiscal_position, website
+            )
             on_sale_ids = {pid for pid, pv in sales_prices.items() if "base_price" in pv}
         if "out_of_stock" in ribbon_assign_values:
             sold_out_ids = {p.id for p in search_product if p._is_sold_out()}
