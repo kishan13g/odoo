@@ -86,7 +86,7 @@ export class AdditionalIdentifiersList extends AdditionalIdentifiersCommon {
 
     onUpdateValue(identifierType, event) {
         const currentVal = event.target.value.trim();
-        if (currentVal === "") {
+        if (currentVal === "" && identifierType != "FR_SIREN") {
             delete this.state.identifiers[identifierType];
         } else {
             this.state.identifiers[identifierType] = currentVal;

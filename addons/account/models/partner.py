@@ -13,6 +13,7 @@ from odoo.fields import Domain
 from odoo.tools import SQL, unique
 from odoo.tools.translate import LazyGettext
 from odoo.addons.account.models.account_move import BYPASS_LOCK_CHECK
+from odoo.addons.account.tools.country_groups import FR_AND_DOM_TOM
 from odoo.addons.account.tools.partner_identifiers import (
     get_additional_identifiers_metadata_of_country,
     get_deduced_identifiers,
@@ -940,6 +941,10 @@ class ResPartner(models.Model):
     def _get_additional_identifier(self, identifier_type):
         """Convenience getter for an entry of the JSON."""
         self.ensure_one()
+        partner = self.commercial_partner_id
+        if 'FR_SIREN' not in (self.additional_identifiers or {}) and partner.country_code in FR_AND_DOM_TOM:
+            self.additional_identifiers = {'FR_SIREN': ''}
+
         return (self.additional_identifiers or {}).get(identifier_type)
 
     def _set_additional_identifier(self, identifier_type, value):
@@ -1019,6 +1024,8 @@ class ResPartner(models.Model):
                 _logger.warning(" Skipped %s: identifier %s is not in supported identifiers.", value, key)
                 continue
             if not value:
+                if key == 'FR_SIREN':
+                    cleaned[key] = ''
                 continue
             result = validate_identifier(key, value)
             if not result['valid']:
