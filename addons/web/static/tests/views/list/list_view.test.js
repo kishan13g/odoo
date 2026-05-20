@@ -17954,6 +17954,77 @@ test(`Properties: selection`, async () => {
     expect.verifySteps(["web_save"]);
 });
 
+test(`Properties: grouped selection order`, async () => {
+    const definition = {
+        type: "selection",
+        name: "property_selection",
+        string: "Property selection",
+        selection: [
+            ["0000000000000001", "Alpha"],
+            ["0000000000000002", "beta"],
+            ["0000000000000003", "Charlie"],
+            ["0000000000000004", "delta"],
+        ],
+    };
+    Bar._records[0].definitions = [definition];
+
+    // Mock property definition RPC used by RelationalModel._getPropertyDefinition
+    onRpc("get_property_definition", ({ args }) => ({
+        name: args[0],
+        propertyName: args[0].split(".").slice(1).join("."),
+        type: "selection",
+        selection: [
+            ["0000000000000001", "Alpha"],
+            ["0000000000000002", "beta"],
+            ["0000000000000003", "Charlie"],
+            ["0000000000000004", "delta"],
+        ],
+        comodel: "bar",
+    }));
+
+    onRpc("web_read_group", ({ kwargs }) => {
+        expect(kwargs.groupby).toEqual(["properties.property_selection"]);
+        return {
+            groups: [
+                {
+                    __count: 1,
+                    __extra_domain: [],
+                    "properties.property_selection": "0000000000000002",
+                },
+                {
+                    __count: 1,
+                    __extra_domain: [],
+                    "properties.property_selection": "0000000000000001",
+                },
+                {
+                    __count: 1,
+                    __extra_domain: [],
+                    "properties.property_selection": "0000000000000004",
+                },
+                {
+                    __count: 1,
+                    __extra_domain: [],
+                    "properties.property_selection": "0000000000000003",
+                },
+            ],
+            length: 4,
+        };
+    });
+
+    await mountView({
+        resModel: "foo",
+        type: "list",
+        arch: `
+            <list>
+                <field name="id"/>
+            </list>
+        `,
+        groupBy: ["properties.property_selection"],
+    });
+
+    expect(queryAllTexts(`.o_group_name`)).toEqual(["Alpha", "Charlie", "beta", "delta"]);
+});
+
 test(`Properties: tags`, async () => {
     const clickFieldDropdownItem = async (fieldName, itemContent, options) => {
         const dropdowns = queryAll(
