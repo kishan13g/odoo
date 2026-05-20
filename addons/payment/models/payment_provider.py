@@ -13,6 +13,7 @@ from odoo.addons.payment.logging import get_payment_logger
 
 # Pass the possibly empty set of sensitive keys to the logger in case a provider module extends it.
 _logger = get_payment_logger(__name__, sensitive_keys=SENSITIVE_KEYS)
+DIGITAL_WALLETS = {"apple_pay", "google_pay"}
 
 
 class PaymentProvider(models.Model):
@@ -493,6 +494,12 @@ class PaymentProvider(models.Model):
         """
         self.ensure_one()
         return set()
+
+    def _get_display_payment_brands(self, payment_method):
+        self.ensure_one()
+        pbs = payment_method.brand_ids or payment_method
+        pbs = pbs.filtered(lambda pm: pm.code not in DIGITAL_WALLETS)
+        return pbs[:4]
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_master_data(self):
