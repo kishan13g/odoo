@@ -4,7 +4,7 @@ from collections import defaultdict
 
 from odoo import fields, models, _
 from odoo.addons.l10n_es.tools.http_adapter import PatchedHTTPAdapter
-from odoo.tools import html_escape, zeep
+from odoo.tools import get_quarter_number, html_escape, zeep
 
 import math
 import json
@@ -194,6 +194,12 @@ class AccountEdiFormat(models.Model):
     def _l10n_es_edi_get_partner_info(self, partner):
         return partner._l10n_es_edi_get_partner_info()
 
+    def _l10n_es_edi_get_invoice_periodo(self, invoice):
+        invoice.ensure_one()
+        if invoice.company_id.fields_get(['account_tax_periodicity']) and invoice.company_id.account_tax_periodicity == 'trimester':
+            return f'{get_quarter_number(invoice.date)}T'
+        return str(invoice.date.month).zfill(2)
+
     def _l10n_es_edi_get_invoices_info(self, invoices):
         eu_country_codes = set(self.env.ref('base.europe').country_ids.mapped('code'))
 
@@ -205,7 +211,7 @@ class AccountEdiFormat(models.Model):
             info = {
                 'PeriodoLiquidacion': {
                     'Ejercicio': str(invoice.date.year),
-                    'Periodo': str(invoice.date.month).zfill(2),
+                    'Periodo': self._l10n_es_edi_get_invoice_periodo(invoice),
                 },
                 'IDFactura': {
                     'FechaExpedicionFacturaEmisor': invoice.invoice_date.strftime('%d-%m-%Y'),
