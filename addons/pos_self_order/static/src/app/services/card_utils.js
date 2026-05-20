@@ -192,8 +192,9 @@ export function getOrderLineValues(
     }
 
     if (values.price_extra > 0) {
+        const pricelist = selfOrder.getPricelistForOrder(currentOrder);
         const price = values.product_id.getPrice(
-            currentOrder.pricelist_id,
+            pricelist,
             values.qty,
             values.price_extra,
             false,
