@@ -31,6 +31,16 @@
                        (0, 0, {'view_mode': 'list', 'view_id': ref('product_view_list_qty')})]"/>
     </record>
 
+    <record id="product_uom_action_view_list" model="ir.actions.act_window">
+        <field name="name">Packaging Barcodes</field>
+        <field name="res_model">product.uom</field>
+        <field name="view_mode">list</field>
+        <field name="domain">
+            ([('uom_id', '=', active_id)] if context.get('default_uom_id') else [])
+            + ([('product_id', 'in', context.get('product_ids'))] if context.get('product_ids') else [])
+        </field>
+    </record>
+
     <!-- base structure of product.template, common with product.product -->
     <record id="product_template_form_view" model="ir.ui.view">
         <field name="name">product.template.common.form</field>
@@ -182,13 +192,34 @@
                         <page string="Sales" name="sales" invisible="1 or not sale_ok">
                             <group name="sale" class="o_label_nowrap">
                                 <group string="Upsell &amp; Cross-Sell" name="upsell" invisible="product_variant_count != 1">
-                                    <field
-                                        name="uom_ids"
-                                        widget="many2many_uom_tags"
-                                        options="{'no_quick_create': True, 'on_tag_click': 'open_form'}"
-                                        groups="uom.group_uom"
-                                        force_save="1"
-                                        context="{'product_id': product_variant_id if product_variant_count == 1 else False, 'product_ids': product_variant_ids, 'show_variant_name': product_variant_count > 1}"/>
+                                    <label for="uom_ids" groups="uom.group_uom"/>
+                                    <div groups="uom.group_uom">
+                                        <field
+                                            name="uom_ids"
+                                            widget="many2many_uom_tags"
+                                            force_save="1"
+                                            context="{
+                                                'product_id': product_variant_id if product_variant_count == 1 else False,
+                                                'default_product_id': product_variant_id,
+                                                'product_ids': product_variant_ids,
+                                                'has_variants': product_variant_count > 1,
+                                            }"
+                                            options="{'no_quick_create': True, 'on_tag_click': 'open_form'}"
+                                        />
+                                        <button
+                                            string="Barcodes"
+                                            name="%(product_uom_action_view_list)d"
+                                            type="action"
+                                            icon="oi-arrow-right"
+                                            context="{
+                                                'default_product_id': product_variant_id,
+                                                'product_ids': product_variant_ids,
+                                                'uom_ids': uom_ids,
+                                            }"
+                                            class="oe_link pt-0"
+                                            invisible="type != 'consu' or not uom_ids or not product_variant_count"
+                                        />
+                                    </div>
                                 </group>
                                 <group string="Short Description" name="description">
                                     <field colspan="2" name="description_sale" nolabel="1" placeholder="This note is added to sales orders and invoices."/>
@@ -473,7 +504,7 @@
                         readonly="1"
                         sum="Total Forecasted"
                     />
-                    <field name="uom_id" groups="uom.group_uom" optional="show" readonly="1"/>
+                    <field name="uom_id" groups="uom.group_uom" optional="show" readonly="1" options="{'no_open': True}"/>
                     <field
                         name="extra_uom_ids"
                         widget="many2many_uom_tags"
@@ -572,16 +603,32 @@
                         invisible="product_variant_count == 1"
                     />
                 </field>
+                <label for="uom_ids" position="replace">
+                    <label for="extra_uom_ids" invisible="product_variant_count == 1"/>
+                </label>
+                <div groups="uom.group_uom" position="attributes">
+                    <attribute name="invisible">product_variant_count == 1</attribute>
+                </div>
                 <field name="uom_ids" position="replace">
                 <field
                     name="extra_uom_ids"
                     widget="many2many_uom_tags"
                     options="{'no_quick_create': True, 'on_tag_click': 'open_form'}"
                     groups="uom.group_uom"
-                    invisible="product_variant_count == 1"
                     context="{'product_id': id}"
                 />
                 </field>
+                <button name="%(product_uom_action_view_list)d" position="attributes">
+                    <attribute name="invisible">type != 'consu' or not extra_uom_ids</attribute>
+                    <attribute name="context">
+                        {
+                            'create': True,
+                            'default_product_id': id,
+                            'uom_ids': extra_uom_ids,
+                            'product_ids': [id],
+                        }
+                    </attribute>
+                </button>
             </field>
         </record>
 
