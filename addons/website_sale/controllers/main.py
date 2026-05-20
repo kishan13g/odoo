@@ -248,7 +248,15 @@ class WebsiteSale(payment_portal.PaymentPortal):
         return fuzzy_search_term, product_count, search_result
 
     def _shop_get_query_url_kwargs(
-        self, search, min_price, max_price, order=None, tags=None, **_kwargs
+        self,
+        search,
+        min_price,
+        max_price,
+        order=None,
+        tags=None,
+        on_sale=None,
+        in_stock=None,
+        **_kwargs,
     ):
         return {
             "search": search,
@@ -257,6 +265,8 @@ class WebsiteSale(payment_portal.PaymentPortal):
             "order": order,
             "tags": tags,
             **request.session.get("attribute_value_params", {}),
+            "on_sale": on_sale,
+            "in_stock": in_stock,
         }
 
     def _get_additional_shop_values(self, _values, **_kwargs):
@@ -288,7 +298,18 @@ class WebsiteSale(payment_portal.PaymentPortal):
         # Return a 404 instead of a 403 error in case of an access error.
         handle_params_access_error=lambda e, **_kwargs: NotFound.code,  # noqa: ARG005
     )
-    def shop(self, page=0, category=None, search="", min_price=0.0, max_price=0.0, tags="", **post):
+    def shop(
+        self,
+        page=0,
+        category=None,
+        search="",
+        min_price=0.0,
+        max_price=0.0,
+        tags="",
+        on_sale=None,
+        in_stock=None,
+        **post,
+    ):
         if not request.website.has_ecommerce_access():
             return request.redirect(f"/web/login?redirect={request.httprequest.path}")
 
@@ -363,7 +384,10 @@ class WebsiteSale(payment_portal.PaymentPortal):
 
         url = category.website_url if category else SHOP_PATH
         keep = QueryURL(
-            url, **self._shop_get_query_url_kwargs(search, min_price, max_price, **post)
+            url,
+            **self._shop_get_query_url_kwargs(
+                search, min_price, max_price, on_sale=on_sale, in_stock=in_stock, **post
+            ),
         )
 
         # Check if we need to refresh the cached pricelist
@@ -468,6 +492,38 @@ class WebsiteSale(payment_portal.PaymentPortal):
                     )
                     post["max_price"] = max_price
 
+        # Dynamic ribbon filters ("On sale" / "In stock")
+        on_sale_active = on_sale == "1"
+        in_stock_active = in_stock == "1"
+        auto_assign_ribbons = (
+            request.env["product.ribbon"].sudo().search([("assign", "!=", "manual")])
+        )
+        ribbon_assign_values = set(auto_assign_ribbons.mapped("assign"))
+
+        on_sale_ids = set()
+        sold_out_ids = set()
+        if "sale" in ribbon_assign_values:
+            sales_prices = search_product._get_sales_prices(
+                request.pricelist, request.fiscal_position, website
+            )
+            on_sale_ids = {pid for pid, pv in sales_prices.items() if "base_price" in pv}
+        if "out_of_stock" in ribbon_assign_values:
+            sold_out_ids = {p.id for p in search_product if p._is_sold_out()}
+
+        show_on_sale_filter = bool(on_sale_ids) or (
+            "sale" in ribbon_assign_values and on_sale_active
+        )
+        show_in_stock_filter = bool(sold_out_ids) or (
+            "out_of_stock" in ribbon_assign_values and in_stock_active
+        )
+
+        if on_sale_active and "sale" in ribbon_assign_values:
+            search_product = search_product.filtered(lambda p: p.id in on_sale_ids)
+        if in_stock_active and "out_of_stock" in ribbon_assign_values:
+            search_product = search_product.filtered(lambda p: p.id not in sold_out_ids)
+        if on_sale_active or in_stock_active:
+            product_count = len(search_product)
+
         ProductTag = request.env["product.tag"]
         if filter_by_tags_enabled and search_product:
             all_tags = ProductTag.search_fetch(
@@ -566,10 +622,11 @@ class WebsiteSale(payment_portal.PaymentPortal):
         product_query_params = self._get_product_query_params(**post)
 
         values = {
-            "auto_assign_ribbons": self
-            .env["product.ribbon"]
-            .sudo()
-            .search([("assign", "!=", "manual")]),
+            "auto_assign_ribbons": auto_assign_ribbons,
+            "show_on_sale_filter": show_on_sale_filter,
+            "show_in_stock_filter": show_in_stock_filter,
+            "on_sale_active": on_sale_active,
+            "in_stock_active": in_stock_active,
             "search": fuzzy_search_term or search,
             "original_search": fuzzy_search_term and search,
             "order": post.get("order", ""),
