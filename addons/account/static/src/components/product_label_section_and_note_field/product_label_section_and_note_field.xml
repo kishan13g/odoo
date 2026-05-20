@@ -28,7 +28,7 @@
                 />
             </t>
             <t t-else="">
-                <div class="d-flex align-items-center gap-1">
+                <div name="m2o_product" class="d-flex align-items-center gap-1">
                     <Many2One cssClass="'flex-grow-1'" t-props="this.m2oProps" t-on-keydown="this.onM2oInputKeydown"/>
                 </div>
                 <div

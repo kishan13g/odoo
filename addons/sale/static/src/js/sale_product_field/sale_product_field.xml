@@ -3,10 +3,10 @@
 <templates xml:space="preserve">
 
     <t t-name="sale.SaleProductField" t-inherit="account.ProductLabelSectionAndNoteField" t-inherit-mode="primary">
-        <Many2One position="after">
+        <div name="m2o_product" position="inside">
             <!-- Show configuration button for custom lines/products -->
             <button
-                t-if="!this.props.readonly and this.hasConfigurationButton"
+                t-if="this.state.showConfigurationButton and this.hasConfigurationButton and !this.props.record.isInEdition"
                 type="button"
                 class="btn btn-secondary fa fa-pencil px-2"
                 tabindex="-1"
@@ -15,7 +15,12 @@
                 t-att-data-tooltip="this.configurationButtonHelp"
                 t-on-click="this.onEditConfiguration"
             />
-        </Many2One>
+        </div>
+
+        <div name="m2o_product" position="attributes">
+            <attribute name="t-on-mouseenter">this.onHoverProduct</attribute>
+            <attribute name="t-on-mouseleave">this.onLeaveProduct</attribute>
+        </div>
     </t>
 
 </templates>

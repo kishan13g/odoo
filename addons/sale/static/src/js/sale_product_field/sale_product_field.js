@@ -5,7 +5,7 @@ import {
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { patch } from "@web/core/utils/patch";
-import { useLayoutEffect } from "@web/owl2/utils";
+import { useLayoutEffect, useState } from "@web/owl2/utils";
 import { saleProductMixin } from "../sale_product_mixin";
 
 export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
@@ -20,6 +20,10 @@ export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
         this.isInternalUpdate = false;
         this.wasCombo = false;
         let isMounted = false;
+        this.state = useState({
+            ...this.state,
+            showConfigurationButton: false,
+        });
         useLayoutEffect(
             (value) => {
                 if (!isMounted) {
@@ -147,6 +151,14 @@ export class SaleOrderLineProductField extends ProductLabelSectionAndNoteField {
 
     get value() {
         return this.props.record.data[this.props.name];
+    }
+
+    onHoverProduct() {
+        this.state.showConfigurationButton = true;
+    }
+
+    onLeaveProduct() {
+        this.state.showConfigurationButton = false;
     }
 
     // Hooks for saleProductMixin

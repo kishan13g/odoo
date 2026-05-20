@@ -729,8 +729,11 @@
                                         'partner_id': parent.partner_id,
                                     }"
                                     optional="hide"
-                                    widget="sol_product_many2one"/>
-                                <field name="product_template_id"
+                                    widget="sol_product_many2one"
+                                    width="400px"
+                                />
+                                <field
+                                    name="product_template_id"
                                     string="Product"
                                     readonly="id and not product_updatable"
                                     required="mandatory_product and not display_type and not is_downpayment"
@@ -741,13 +744,15 @@
                                     }"
                                     optional="hide"
                                     widget="sol_product_many2one"
-                                    placeholder="Type to find a product..."/>
+                                    placeholder="Type to find a product..."
+                                    width="400px"
+                                />
                                 <field
                                     name="name"
                                     string=""
                                     widget="sol_label_text"
                                     rows="1"
-                                    width="350px"
+                                    width="400px"
                                 />
                                 <field
                                     name="analytic_distribution"
@@ -1296,7 +1301,7 @@
         <field name="state">code</field>
         <field name="code">records.action_confirm()</field>
     </record>
-    
+
     <record id="model_sale_order_action_share" model="ir.actions.server">
         <field name="name">Share</field>
         <field name="model_id" ref="sale.model_sale_order"/>

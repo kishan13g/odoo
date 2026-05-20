@@ -70,6 +70,12 @@ class TestSaleFlowTourPostInstall(TestSaleCommon, HttpCase):
                 ],
             })
         )
+
+        # For preventing indeterministic behaviour of tour where default unit `Units` is chaged to
+        # Product's default unit through onchange, if we keep both as Units we wouldn't know if
+        # onchange was completed or not
+        self.product.uom_id = self.uom_dozen
+
         sale_order.action_confirm()
         self.start_tour(
             "/odoo", "test_basic_sale_flow_with_minimal_access_rights", login="SuperSaleWoman"
