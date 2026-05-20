@@ -817,6 +817,17 @@ class TestCRMLead(TestCrmCommon):
         # self.assertFalse(new_team.alias_id.alias_name)
         # self.assertFalse(new_team.alias_name)
 
+    def test_crm_team_unassigned_count(self):
+        """Test that lead_unassigned_count only counts unassigned opportunities,
+        not unassigned leads, so the kanban link matches the opportunities
+        pipeline it opens."""
+        self.env['crm.lead'].create([
+            {'name': 'unassigned lead', 'type': 'lead', 'team_id': self.sales_team_1.id, 'user_id': False},
+            {'name': 'unassigned opp', 'type': 'opportunity', 'team_id': self.sales_team_1.id, 'user_id': False},
+            {'name': 'assigned opp', 'type': 'opportunity', 'team_id': self.sales_team_1.id, 'user_id': self.env.user.id},
+        ])
+        self.assertEqual(self.sales_team_1.lead_unassigned_count, 1)
+
     @users('user_sales_manager')
     def test_crm_team_alias_helper(self):
         """Test that the help message is the right one if we are on multiple team with different settings."""
