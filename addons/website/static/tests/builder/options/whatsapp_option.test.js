@@ -15,7 +15,7 @@ test("Drop Whatsapp snippet and verify snippet options", async () => {
     await contains(":iframe .s_whatsapp").click();
     // Notification badge
     await contains("[data-label='Show Notification'] input").click();
-    expect(":iframe .s_whatsapp .notification-badge").toHaveClass("d-none");
+    expect(":iframe .s_whatsapp .wa-notification-badge").toHaveClass("d-none");
 
     // Cta mode
     await contains("[data-label='Show CTA'] input").click();
@@ -28,30 +28,30 @@ test("Drop Whatsapp snippet and verify snippet options", async () => {
     expect(":iframe .s_whatsapp .wa-fab").toHaveClass("rounded");
 
     await click("[data-label='Layout'] button");
-    await contains("[data-class-action='rounded-empty-circle']").click();
-    expect(":iframe .s_whatsapp .wa-fab").toHaveClass("rounded-empty-circle");
+    await contains("[data-class-action='wa-fab-circle']").click();
+    expect(":iframe .s_whatsapp .wa-fab").toHaveClass("wa-fab-circle");
 
     await click("[data-label='Layout'] button");
     await contains("[data-class-action='rounded-circle']").click();
     expect(":iframe .s_whatsapp .wa-fab").toHaveClass("rounded-circle");
 
     // Position
-    await contains("[data-class-action='o_pos_left']").click();
-    expect(":iframe .s_whatsapp .wa-fab").toHaveClass("o_pos_left");
+    await contains("[data-class-action='wa-pos-left']").click();
+    expect(":iframe .s_whatsapp .wa-fab").toHaveClass("wa-pos-left");
     expect(":iframe .s_whatsapp").toHaveStyle({
-        left: "25px",
+        left: "24px",
     });
 
     // Size
     await click("[data-label='Size'] button");
-    await contains("[data-class-action='fa-2x']").click();
-    expect(":iframe .s_whatsapp .wa-fab").toHaveClass("fa-2x");
+    await contains("[data-class-action='fs-3']").click();
+    expect(":iframe .s_whatsapp .wa-fab > i").toHaveClass("fs-3");
 
     await click("[data-label='Size'] button");
-    await contains("[data-class-action='fa-3x']").click();
-    expect(":iframe .s_whatsapp .wa-fab").toHaveClass("fa-3x");
+    await contains("[data-class-action='fs-2']").click();
+    expect(":iframe .s_whatsapp .wa-fab > i").toHaveClass("fs-2");
 
     // Color
     await contains("[data-class-action='no_icon_color'] input").click();
-    expect(":iframe .s_whatsapp").toHaveClass("no_icon_color");
+    expect(":iframe .s_whatsapp .wa-fab").toHaveClass("no_icon_color");
 });
