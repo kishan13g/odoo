@@ -364,8 +364,8 @@ export class KanbanController extends Component {
 
     getExportableFields() {
         return Object.keys(this.model.root.config.activeFields)
-            .map((e) => this.props.fields[e])
-            .filter((field) => field.type !== "properties");
+            .map((e) => this.model.root.fields[e])
+            .filter((field) => field && field.type !== "properties" && !field.relatedPropertyField);
     }
 
     async onSelectionChanged() {

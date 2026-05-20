@@ -30,8 +30,10 @@ async function exportAllAction() {
 }
 const openExportDialog = async () => {
     if (getMockEnv().isSmall) {
-        await pointerDown(".o_data_row:nth-child(1)");
+        await pointerDown(".o_data_row:nth-child(1), .o_kanban_record:nth-child(1)");
         await runAllTimers();
+    } else if (queryFirst(".o_kanban_view")) {
+        await contains(".o_kanban_record").click({ altKey: true });
     } else {
         await contains(".o_list_record_selector input[type='checkbox']").click();
     }
@@ -1158,13 +1160,24 @@ test("Export dialog: fields displayed in same Order as list view when export", a
     });
 });
 
-test("Export dialog: no raw properties fields in default export list", async () => {
+test("Export dialog in list view: no raw properties fields and properties in default export list", async () => {
     User._fields.properties_definition = fields.PropertiesDefinition();
     Partner._fields.user_id = fields.Many2one({ relation: "res.users" });
     Partner._fields.properties = fields.Properties({
         definition_record: "user_id",
         definition_record_field: "properties_definition",
     });
+
+    User._records = [
+        {
+            id: 1,
+            properties_definition: [{ name: "my_char", string: "My Char", type: "char" }],
+        },
+    ];
+
+    Partner._records[0].user_id = 1;
+    Partner._records[0].properties = { my_char: "hello" };
+
     onRpc("/web/export/formats", () => [{ tag: "csv", label: "CSV" }]);
     onRpc("/web/export/get_fields", async (request) => [
         ...fetchedFields.root,
@@ -1174,6 +1187,13 @@ test("Export dialog: no raw properties fields in default export list", async () 
             required: false,
             value: "properties",
             id: "properties",
+        },
+        {
+            field_type: "char",
+            string: "My Char",
+            required: false,
+            value: "properties.my_char",
+            id: "properties.my_char",
         },
     ]);
 
@@ -1189,6 +1209,75 @@ test("Export dialog: no raw properties fields in default export list", async () 
     });
 
     await openExportDialog();
-    expect(".modal .o_export_field").toHaveCount(1);
-    expect(".modal .o_export_field").toHaveText("Foo");
+    expect(queryAllTexts(".o_left_field_panel .o_export_tree_item")).toEqual([
+        "Activities",
+        "Foo",
+        "Bar",
+        "Properties",
+        "My Char",
+    ]);
+    expect(queryAllTexts(".o_right_field_panel .o_export_field")).toEqual(["Foo"]);
+});
+
+test("Export dialog in kanban view: no raw properties fields and properties in default export list", async () => {
+    User._fields.properties_definition = fields.PropertiesDefinition();
+    Partner._fields.user_id = fields.Many2one({ relation: "res.users" });
+    Partner._fields.properties = fields.Properties({
+        definition_record: "user_id",
+        definition_record_field: "properties_definition",
+    });
+
+    User._records = [
+        {
+            id: 1,
+            properties_definition: [{ name: "my_char", string: "My Char", type: "char" }],
+        },
+    ];
+
+    Partner._records[0].user_id = 1;
+    Partner._records[0].properties = { my_char: "hello" };
+
+    onRpc("/web/export/formats", () => [{ tag: "xls", label: "Excel" }]);
+    onRpc("/web/export/get_fields", async (request) => [
+        ...fetchedFields.root,
+        {
+            field_type: "properties",
+            string: "Properties",
+            required: false,
+            value: "properties",
+            id: "properties",
+        },
+        {
+            field_type: "char",
+            string: "My Char",
+            required: false,
+            value: "properties.my_char",
+            id: "properties.my_char",
+        },
+    ]);
+
+    await mountView({
+        type: "kanban",
+        resModel: "partner",
+        arch: `
+            <kanban>
+                <templates>
+                    <t t-name="card">
+                        <field name="foo"/>
+                        <field name="properties"/>
+                    </t>
+                </templates>
+            </kanban>`,
+        loadActionMenus: true,
+    });
+
+    await openExportDialog();
+    expect(queryAllTexts(".o_left_field_panel .o_export_tree_item")).toEqual([
+        "Activities",
+        "Foo",
+        "Bar",
+        "Properties",
+        "My Char",
+    ]);
+    expect(queryAllTexts(".o_right_field_panel .o_export_field")).toEqual(["Foo"]);
 });
