@@ -573,6 +573,9 @@ class HrVersion(models.Model):
                     date_version_end -= relativedelta(days=1)
 
             date_version_end = date_version_end or date.max
+            if version.contract_date_end and version.contract_date_end < version.date_version:
+                vals = {'contract_date_end': False, 'contract_date_start': version.date_version}
+                version.with_context(sync_contract_dates=True).write(vals)
             date_contract_end = version.contract_date_end or date.max
             date_departure = version.departure_date or date.max
             version.date_end = False
