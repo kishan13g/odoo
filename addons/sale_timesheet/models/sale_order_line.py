@@ -62,6 +62,22 @@ class SaleOrderLine(models.Model):
                 remaining_hours = line.product_uom_id._compute_quantity(qty_left, uom_hour, round=False)
             line.remaining_hours = remaining_hours
 
+    @api.depends('product_id.invoice_policy', 'product_uom_id', 'project_id.allow_timesheets', 'task_id.project_id.allow_timesheets')
+    def _compute_qty_delivered_method(self):
+        super()._compute_qty_delivered_method()
+        uom_hour = self.env.ref('uom.product_uom_hour')
+        for line in self.filtered(lambda sol: sol.qty_delivered_method == 'timesheet'):
+            if (
+                line.product_id.invoice_policy == 'order'
+                and line.product_uom_id
+                and not line.product_uom_id._has_common_reference(uom_hour)
+                and not (
+                    (line.project_id and line.project_id.allow_timesheets)
+                    or (line.task_id and line.task_id.project_id.allow_timesheets)
+                )
+            ):
+                line.qty_delivered_method = 'manual'
+
     @api.depends('analytic_line_ids.project_id', 'project_id.pricing_type')
     def _compute_qty_delivered(self):
         super()._compute_qty_delivered()
