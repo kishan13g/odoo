@@ -730,6 +730,7 @@ class HrEmployee(models.Model):
     def _store_avatar_card_fields(self, res: Store.FieldList):
         super()._store_avatar_card_fields(res)
         res.attr("leave_date_to")
+        res.attr("avatar_leave_summary", lambda employee: employee.get_avatar_leave_summary())
 
     def _store_im_status_fields(self, res: Store.FieldList):
         super()._store_im_status_fields(res)
@@ -807,3 +808,47 @@ class HrEmployee(models.Model):
         hour_to = max((att['hour_to'] for att in filtered_attendances), default=default_end)
 
         return (hour_from, hour_to)
+
+    def get_avatar_leave_summary(self):
+        self.ensure_one()
+
+        leave_data = self.env['hr.leave']._read_group(
+            domain=[
+                ('employee_id', '=', self.id),
+                ('state', 'in', ['confirm', 'validate1', 'validate']),
+            ],
+            groupby=['work_entry_type_id'],
+            aggregates=['number_of_days:sum', 'number_of_hours:sum'],
+        )
+
+        allocation_data = self.env['hr.leave.allocation']._read_group(
+            domain=[('employee_id', '=', self.id)],
+            groupby=['work_entry_type_id'],
+            aggregates=['number_of_days:sum', 'number_of_hours_display:sum'],
+        )
+
+        leaves_summary = {}
+        for work_entry_type, days_sum, hours_sum in allocation_data:
+            leaves_allocated = hours_sum if work_entry_type.unit_of_measure == 'hour' else days_sum
+            leaves_summary[work_entry_type.id] = {
+                'display_name': work_entry_type.name,
+                'leaves_taken': 0,
+                'remaining_leaves': leaves_allocated,
+                'requires_allocation': work_entry_type.requires_allocation,
+                'max_leaves': leaves_allocated,
+                'unit': work_entry_type.unit_of_measure,
+            }
+
+        for work_entry_type, days_sum, hours_sum in leave_data:
+            leaves_taken = hours_sum if work_entry_type.unit_of_measure == 'hour' else days_sum
+            leaves_allocated = leaves_summary.get(work_entry_type.id, {}).get('max_leaves', 0)
+            leaves_summary[work_entry_type.id] = {
+                'display_name': work_entry_type.name,
+                'leaves_taken': leaves_taken,
+                'remaining_leaves': leaves_allocated - leaves_taken,
+                'requires_allocation': work_entry_type.requires_allocation,
+                'max_leaves': leaves_allocated,
+                'unit': work_entry_type.unit_of_measure,
+            }
+
+        return sorted(leaves_summary.values(), key=lambda x: x['remaining_leaves'])
