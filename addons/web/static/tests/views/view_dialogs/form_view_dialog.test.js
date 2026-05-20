@@ -27,6 +27,7 @@ class Partner extends models.Model {
         string: "Instruments",
         relation: "instrument",
     });
+    badassery_id = fields.Many2one({ relation: "badassery" }); 
     method1() {}
     method2() {}
     _records = [
@@ -46,7 +47,9 @@ class Instrument extends models.Model {
 }
 
 class Badassery extends models.Model {
+    name = fields.Char({ string: "name" });
     level = fields.Char({ string: "level" });
+    instrument_id = fields.Many2one({ relation: "instrument" });
 
     _records = [{ id: 1, level: "Awsome" }];
 }
@@ -583,4 +586,77 @@ test("display a dialog if onchange result is a warning from within a dialog", as
     expect(".modal:not(.o_inactive_modal) .modal-title").toHaveText("Create Instruments");
 
     expect.verifySteps(["onchange warning"]);
+});
+
+test.tags("desktop");
+test("badges_many2one badassery_id options update correctly after Save & New with different instrument", async () => {
+    Instrument._records = [
+        { id: 1, name: "Guitar", badassery: [] },
+        { id: 2, name: "Piano", badassery: [] },
+    ];
+    Badassery._records = [
+        { id: 1 ,name: "Rock" ,level: "Rock", instrument_id: 1 },
+        { id: 2, name: "Blues", level: "Blues", instrument_id: 1 },
+        { id: 3, name: "Classical", level: "Classical", instrument_id: 2 },
+        { id: 4, name: "Jazz", level: "Jazz", instrument_id: 2 },
+    ];
+    Partner._records[0].instrument = false;
+    Partner._records[0].badassery_id = false;
+
+    Partner._views.form = /* xml */ `
+        <form string="Partner">
+            <sheet>
+                <group>
+                    <field name="instrument" widget="badges_many2one"/>
+                    <field name="badassery_id"
+                           widget="badges_many2one"
+                           domain="[('instrument_id', '=', instrument)]"/>
+                </group>
+            </sheet>
+        </form>
+    `;
+
+    await mountWithCleanup(WebClient);
+    getService("dialog").add(FormViewDialog, {
+        resModel: "partner",
+        resId: 1,
+        isToMany: true,
+    });
+    await animationFrame();
+
+    expect(".o_dialog .o_form_view").toHaveCount(1);
+    expect(".o_dialog .modal-footer .o_form_button_save_new").toHaveCount(1, {
+        message: "Save & New button should be present in the footer",
+    });
+
+    await click(
+        [...document.querySelectorAll(".o_dialog [name='instrument'] .o_selection_badge")]
+            .find((b) => b.querySelector("span").textContent.trim() === "Guitar")
+    );
+    await animationFrame();
+
+    expect(
+        queryAllTexts(".o_dialog [name='badassery_id'] .o_selection_badge > span")
+    ).toEqual(["Rock", "Blues"], {
+        message: "Guitar selected, badassery_id should show Rock and Blues",
+    });
+
+    await click(".o_dialog .modal-footer .o_form_button_save_new");
+    await animationFrame();
+
+    expect(".o_dialog .o_form_view").toHaveCount(1, {
+        message: "dialog should remain open after Save & New",
+    });
+
+    await click(
+        [...document.querySelectorAll(".o_dialog [name='instrument'] .o_selection_badge")]
+            .find((b) => b.querySelector("span").textContent.trim() === "Piano")
+    );
+    await animationFrame();
+
+    expect(
+        queryAllTexts(".o_dialog [name='badassery_id'] .o_selection_badge > span")
+    ).toEqual(["Classical", "Jazz"], {
+        message: "Piano selected on new record, badassery_id should show Classical and Jazz, not Guitar's Rock and Blues",
+    });
 });
