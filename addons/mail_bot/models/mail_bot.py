@@ -22,6 +22,7 @@ class MailBot(models.AbstractModel):
         """
         channel.ensure_one()
         odoobot_id = self.env['ir.model.data']._xmlid_to_res_id("base.partner_root")
+        message = message or self.env['mail.message']
         if message.author_id.id == odoobot_id or message.message_type != "comment" and not command:
             return
         body = (message.body or '').replace("\xa0", " ").strip().lower().strip(".!")
