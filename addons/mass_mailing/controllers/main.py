@@ -400,7 +400,7 @@ class MassMailController(http.Controller):
         if not consteq(token, expected_token):
             raise Unauthorized()
 
-        request.env['mailing.contact'].set_opened([('mail_mail_id_int', '=', mail_id)])
+        request.env['mailing.contact'].sudo().set_opened([('mail_mail_id_int', '=', mail_id)])
         request.env['mailing.trace'].sudo().set_opened(domain=[('mail_mail_id_int', 'in', [mail_id])])
         response = Response()
         response.mimetype = 'image/gif'
