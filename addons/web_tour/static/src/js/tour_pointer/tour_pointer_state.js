@@ -26,12 +26,16 @@ import { getScrollParent } from "@web_tour/js/utils/tour_utils";
  */
 
 class Intersection {
-    constructor() {
+    /**
+     * @param {() => void} [onChange] called when targetPosition changes
+     */
+    constructor(onChange) {
         /** @type {Element | null} */
         this.currentTarget = null;
         this.rootBounds = null;
         /** @type {IntersectionPosition} */
         this._targetPosition = "unknown";
+        this._onChange = onChange;
         this._observer = new IntersectionObserver((observations) =>
             this._handleObservations(observations)
         );
@@ -44,6 +48,7 @@ class Intersection {
         }
         const observation = observations[observations.length - 1];
         this.rootBounds = observation.rootBounds;
+        const previousPosition = this._targetPosition;
         if (this.rootBounds && this.currentTarget) {
             if (observation.isIntersecting) {
                 this._targetPosition = "in";
@@ -63,6 +68,9 @@ class Intersection {
             }
         } else {
             this._targetPosition = "unknown";
+        }
+        if (this._targetPosition !== previousPosition) {
+            this._onChange?.();
         }
     }
 
@@ -108,6 +116,7 @@ export function createPointerState() {
      * @param {boolean} [isZone] will border de zone. e.g.: a dropzone
      */
     const pointTo = (anchor, step, isZone) => {
+        _lastPointToArgs = [anchor, step, isZone];
         intersection.setTarget(anchor);
         if (anchor) {
             let { tooltipPosition, content } = step;
@@ -215,7 +224,12 @@ export function createPointerState() {
 
     /** @type {TourPointerState} */
     const state = reactive({});
-    const intersection = new Intersection();
+    let _lastPointToArgs;
+    const intersection = new Intersection(() => {
+        if (_lastPointToArgs) {
+            pointTo(..._lastPointToArgs);
+        }
+    });
     const floatingAnchor = document.createElement("div");
     floatingAnchor.className = "position-fixed";
 
